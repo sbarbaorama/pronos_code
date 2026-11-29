@@ -189,6 +189,7 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .elenco li>span:first-child{min-width:0}.elenco li>span:last-child{text-align:right}
 .elenco small{display:block}.elenco .pick small{display:inline}
 
+.affiancate{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 /* pannello */
 .pan-testa{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--card);z-index:2}
 .pan-tabs{display:flex;gap:4px;flex:1}

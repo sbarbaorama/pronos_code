@@ -1,5 +1,5 @@
 // Crea bolletta: filtri su tutte le scelte, bolletta automatica e aggiunta alla multipla.
-import { $, esc, state, save, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, fmtQuando, clsV, plur, ICONE } from "./base.js";
+import { $, esc, state, save, criteriAuto, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, fmtQuando, clsV, plur, ICONE } from "./base.js";
 import { applyFilters, defaultFilters, facets, descrizioneFiltri, migliorePerPartita, esportaScelte, csvExcel, gambaDa } from "../builder.js";
 import { METRICHE } from "../dati.js";
 import { formatCell, isoGiorno, nomeGiorno } from "../model.js";
@@ -187,7 +187,7 @@ azioni.auto = () => {
   const a = state.auto, ob = num(a.obiettivo);
   if (!(ob > 1)) { toast("Scrivi una quota obiettivo maggiore di 1"); return; }
   state.proposte = proponi(a.soloFiltrate ? applyFilters(state.pool, { ...state.fil, escludiInMultipla: false }) : state.pool,
-    { obiettivo: ob, gambe: Number(a.gambe) || 0, probMin: num(a.probMin) ?? 0, valoreMin: num(a.valoreMin), evitaContrasti: a.evitaContrasti });
+    { obiettivo: ob, gambe: Number(a.gambe) || 0, ...criteriAuto() });
   renderProposte();
 };
 azioni["auto-usa"] = (d) => {

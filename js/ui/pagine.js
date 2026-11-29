@@ -1,9 +1,10 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, state, save, azioni, disegna, cardScelta, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
+import { $, esc, state, save, criteriAuto, azioni, disegna, cardScelta, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
 import { statoDati, formatCell, nomeGiorno } from "../model.js";
 import { migliorePerPartita } from "../builder.js";
 import { METRICHE } from "../dati.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, PERIODI } from "../storico.js";
+import { consigliate } from "../auto.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 import { lista } from "./sezione.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
@@ -17,7 +18,8 @@ export function renderOggi() {
     box.innerHTML = state.caricamento ? scheletro(8) : vuoto(state.cfg.token ? "Nessun dato dalla VM." : 'Per iniziare collega il repository in <button type="button" class="lk" data-az="impostazioni">Impostazioni</button>.');
     return;
   }
-  const st = statoDati(state.feed), { pool } = state;
+  const st = statoDati(state.feed), { pool } = state, cr = criteriAuto(), cons = consigliate(pool, cr);
+  const criteri = [`probabilità da ${fmtPct(cr.probMin)}`, `valore da ${fmtPct(cr.valoreMin ?? 0)}`, ...(cr.evitaContrasti ? ["senza contrasti"] : []), "una per partita"].join(", ");
   const valore = migliorePerPartita(pool.filter((r) => r.valore > 0 && r.prob >= 55 && !r.contrasti.length), "valore").sort((a, b) => b.valore - a.valore).slice(0, 5);
   const sicure = migliorePerPartita(pool.filter((r) => r.quota > 1 && r.prob >= 70 && !r.contrasti.length), "prob").sort((a, b) => b.prob - a.prob).slice(0, 5);
   const accordo = migliorePerPartita(pool.filter((r) => r.consenso >= 3), "consenso").sort((a, b) => b.consenso - a.consenso || (b.prob ?? 0) - (a.prob ?? 0)).slice(0, 5);
@@ -33,6 +35,8 @@ export function renderOggi() {
       <div class="riquadro"><span>Partite da giocare</span><b>${state.partite.length}</b><small>${plur(pool.length, "scelta", "scelte")} in ${plur(conta.length, "sezione", "sezioni")}</small></div>
       <div class="riquadro"><span>Con valore positivo</span><b>${new Set(pool.filter((r) => r.valore > 0).map((r) => r.ref)).size}</b><small>partite</small></div>
       <div class="riquadro"><span>Scelte in contrasto</span><b>${state.partite.filter((p) => p.scelte.some((r) => r.contrasti.length)).length}</b><small>partite</small></div></div>
+    ${blocco("Scommesse consigliate", `Stessi criteri della Bolletta automatica: ${criteri}, dalla migliore per probabilità × quota. Sono stime dei modelli. <button type="button" class="lk" data-az="criteri">Cambia i criteri</button>`,
+      cons.length ? `<div class="schede affiancate">${cons.map((r) => cardScelta(r)).join("")}</div>` : vuoto("Nessuna scommessa rispetta i criteri, per ora."))}
     <div class="griglia-oggi">${blocco("Prossime partite", "", prossime.length ? elenco(prossime) : vuoto("Nessuna partita ancora da giocare."))}
       ${pref.length ? blocco("I tuoi preferiti", "", elenco(pref)) : ""}
       ${blocco("Miglior valore", "Quota più alta del dovuto secondo i modelli, probabilità da 55%, senza contrasti.", schede(valore))}
@@ -40,6 +44,12 @@ export function renderOggi() {
       ${blocco("Sezioni d'accordo", "La stessa scelta in almeno tre sezioni. Alcune usano gli stessi modelli: non sono conferme del tutto indipendenti.", schede(accordo))}
       ${contro.length ? blocco("Scelte che si contraddicono", "Sulla stessa partita due scelte, entrambe date almeno al 50%, non possono vincere insieme. Contano anche quelle senza probabilità.", `<ul class="elenco">${contro.map((p) => `<li><span>${linkPartita(p.ref, p.partita)}<small>${esc(fmtQuando(p.quando))}</small></span><span class="contr-t">${esc([...new Set(p.scelte.filter((r) => r.contrasti.length).map((r) => r.selezione))].join(" / "))}</span></li>`).join("")}</ul>`) : ""}</div>`;
 }
+
+azioni.criteri = () => {
+  azioni.vista({ v: "costruttore" });
+  $("auto").open = true;
+  $("auto").scrollIntoView({ block: "center" });
+};
 
 // --- scheda della partita -----------------------------------------------------------------------
 let aperta = null;

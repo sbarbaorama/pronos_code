@@ -3,11 +3,11 @@
 const TOLL = [0.9, 1.15]; // quota accettata: da -10% a +15% dell'obiettivo
 const FASCIO = 200;
 
-// {obiettivo, gambe (0 = da 2 a 8), probMin, valoreMin, quotaMin, evitaContrasti} -> al massimo 3 proposte
-// {scelte, quota, prob, valore, vicina}. Ricerca "a fascio": si tengono solo le strade piu' promettenti.
-export function proponi(pool, { obiettivo, gambe = 0, probMin = 60, valoreMin = null, quotaMin = 1.05, evitaContrasti = true, quante = 3 } = {}) {
-  const T = Math.log(obiettivo);
-  if (!(T > 0)) return [];
+// "Resa": probabilita' rispetto alla quota (logaritmo di probabilita' x quota; 0 = quota giusta).
+const resa = (x) => x.p + x.q;
+
+// Scelte adatte, raggruppate per partita: in ogni gruppo dalla resa migliore, e i gruppi dal migliore.
+function candidate(pool, { probMin = 60, valoreMin = null, quotaMin = 1.05, evitaContrasti = true } = {}) {
   const per = new Map();
   for (const r of pool) {
     if (!(r.quota >= quotaMin && r.quota > 1) || !(r.prob >= probMin) || !(r.prob > 0)) continue;
@@ -16,9 +16,20 @@ export function proponi(pool, { obiettivo, gambe = 0, probMin = 60, valoreMin = 
     if (!per.has(r.ref)) per.set(r.ref, []);
     per.get(r.ref).push({ r, q: Math.log(r.quota), p: Math.log(Math.min(r.prob, 99.5) / 100) });
   }
-  // "resa": probabilita' rispetto alla quota. Poche alternative per partita, poi le partite migliori.
-  const resa = (x) => x.p + x.q;
-  const gruppi = [...per.values()].map((l) => l.sort((a, b) => resa(b) - resa(a)).slice(0, 3)).sort((a, b) => resa(b[0]) - resa(a[0])).slice(0, 40);
+  return [...per.values()].map((l) => l.sort((a, b) => resa(b) - resa(a))).sort((a, b) => resa(b[0]) - resa(a[0]));
+}
+
+// Scommesse singole consigliate: stessi criteri delle bollette, la scelta migliore di ogni partita, dalla resa piu' alta.
+// Se non si chiede un valore minimo si scartano quelle con valore negativo.
+export const consigliate = (pool, opzioni = {}, quante = 6) =>
+  candidate(pool, { ...opzioni, valoreMin: opzioni.valoreMin ?? 0 }).slice(0, quante).map((g) => g[0].r);
+
+// {obiettivo, gambe (0 = da 2 a 8), probMin, valoreMin, quotaMin, evitaContrasti} -> al massimo 3 proposte
+// {scelte, quota, prob, valore, vicina}. Ricerca "a fascio": si tengono solo le strade piu' promettenti.
+export function proponi(pool, { obiettivo, gambe = 0, quante = 3, ...criteri } = {}) {
+  const T = Math.log(obiettivo);
+  if (!(T > 0)) return [];
+  const gruppi = candidate(pool, criteri).slice(0, 40).map((l) => l.slice(0, 3)); // poche alternative per partita
   const possibili = (gambe > 0 ? [gambe] : [2, 3, 4, 5, 6, 7, 8]).filter((n) => n <= gruppi.length);
   const finali = [];
   for (const n of possibili) {

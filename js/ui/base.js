@@ -2,7 +2,7 @@
 import { Repo } from "../repo.js";
 import { defaultFilters, gambaDa, chiaveScelta } from "../builder.js";
 import { COLONNE_DEFAULT } from "../dati.js";
-import { sameLeg } from "../slip.js";
+import { sameLeg, num } from "../slip.js";
 import { formatCell } from "../model.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -46,6 +46,9 @@ export const fmtEuro = (v) => (v === null || v === undefined ? "–" : `${fmtN(v
 export const fmtQuando = (q) => (q ? formatCell("Data", q).text : "");
 export const clsV = (v) => (v === null || v === undefined ? "" : v >= 0 ? "pos" : "neg");
 export const plur = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
+
+// Criteri della Bolletta automatica, usati anche per le scommesse consigliate.
+export const criteriAuto = () => ({ probMin: num(state.auto.probMin) ?? 0, valoreMin: num(state.auto.valoreMin), evitaContrasti: state.auto.evitaContrasti });
 
 // --- scelte ------------------------------------------------------------------------------------
 // Registra una scelta e torna la sua chiave: i pulsanti portano solo la chiave.

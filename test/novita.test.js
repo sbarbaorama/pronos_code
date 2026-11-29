@@ -142,3 +142,23 @@ test("i contrasti contano solo tra scelte da 50% in su o senza probabilita'", ()
   assert.deepEqual(c(null, 70), [1, 1]);
   assert.deepEqual(c(null, 30), [0, 0]);
 });
+
+import { consigliate } from "../js/auto.js";
+
+test("consigliate: stessi criteri delle bollette, una per partita, dalla resa migliore", () => {
+  const R = (ref, prob, quota, x = {}) => S("1X2", ref + prob, { ref, prob, quota, valore: Math.round((prob * quota - 100) * 10) / 10, contrasti: [], ...x });
+  const pool = [R("a", 70, 1.5), R("a", 80, 1.4), R("b", 75, 1.5), R("c", 90, 1.05), R("d", 60, 2), R("e", 80, null), R("f", 80, 1.6, { contrasti: ["x"] })];
+  const con = (o, n) => consigliate(pool, o, n).map((r) => r.selezione);
+  assert.deepEqual(con({ probMin: 65 }), ["b75", "a80"]);                       // c ha valore negativo, d e' sotto il 65%, e senza quota, f in contrasto
+  assert.deepEqual(con({ probMin: 65, evitaContrasti: false }), ["f80", "b75", "a80"]);
+  assert.deepEqual(con({ probMin: 65, valoreMin: -10 }), ["b75", "a80", "c90"]); // chiesto dall'utente
+  assert.deepEqual(con({ probMin: 65 }, 1), ["b75"]);
+  assert.deepEqual(con({ probMin: 99 }), []);
+});
+
+test("le bollette usano le stesse scelte di consigliate quando le partite sono quelle", () => {
+  const R = (ref, prob, quota) => S("1X2", ref, { ref, partita: ref, prob, quota, valore: 5, contrasti: [] });
+  const pool = [R("a", 80, 1.4), R("b", 75, 1.5), R("c", 30, 4)];
+  const b = proponi(pool, { obiettivo: 2.1, gambe: 2, probMin: 65 })[0];
+  assert.deepEqual(b.scelte.map((r) => r.ref).sort(), consigliate(pool, { probMin: 65 }).map((r) => r.ref).sort());
+});
