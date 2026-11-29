@@ -38,7 +38,7 @@ export function renderOggi() {
       ${blocco("Miglior valore", "Quota più alta del dovuto secondo i modelli, probabilità da 55%, senza contrasti.", schede(valore))}
       ${blocco("Più probabili", "Probabilità da 70% e quota nota.", schede(sicure))}
       ${blocco("Sezioni d'accordo", "La stessa scelta in almeno tre sezioni. Alcune usano gli stessi modelli: non sono conferme del tutto indipendenti.", schede(accordo))}
-      ${contro.length ? blocco("Scelte che si contraddicono", "Sulla stessa partita i modelli dicono cose incompatibili.", `<ul class="elenco">${contro.map((p) => `<li><span>${linkPartita(p.ref, p.partita)}<small>${esc(fmtQuando(p.quando))}</small></span><span class="contr-t">${esc([...new Set(p.scelte.filter((r) => r.contrasti.length).map((r) => r.selezione))].join(" / "))}</span></li>`).join("")}</ul>`) : ""}</div>`;
+      ${contro.length ? blocco("Scelte che si contraddicono", "Sulla stessa partita due scelte, entrambe date almeno al 50%, non possono vincere insieme. Contano anche quelle senza probabilità.", `<ul class="elenco">${contro.map((p) => `<li><span>${linkPartita(p.ref, p.partita)}<small>${esc(fmtQuando(p.quando))}</small></span><span class="contr-t">${esc([...new Set(p.scelte.filter((r) => r.contrasti.length).map((r) => r.selezione))].join(" / "))}</span></li>`).join("")}</ul>`) : ""}</div>`;
 }
 
 // --- scheda della partita -----------------------------------------------------------------------

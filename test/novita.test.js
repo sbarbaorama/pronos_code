@@ -133,3 +133,12 @@ test("il dettaglio della bolletta conserva il riferimento della VM", () => {
   const s = buildSections({ giorni: [], sezioni: {} }, { progetti: { mista: { pronostici: [{ tipo: "bolletta", giorno: "2026-11-28", scelte: [{}], selezioni: [{ evento: "X - Y", ref: "bb:1" }] }] } } });
   assert.equal(s[0].dettagli[0][0].ref, "bb:1");
 });
+
+test("i contrasti contano solo tra scelte da 50% in su o senza probabilita'", () => {
+  const c = (a, b) => annota([S("Over/Under", "Over 3.5", { prob: a }), S("Over/Under", "Under 2.5", { prob: b })]).map((r) => r.contrasti.length);
+  assert.deepEqual(c(29, 55), [0, 0]);
+  assert.deepEqual(c(49.9, 50), [0, 0]);
+  assert.deepEqual(c(50, 50), [1, 1]);
+  assert.deepEqual(c(null, 70), [1, 1]);
+  assert.deepEqual(c(null, 30), [0, 0]);
+});

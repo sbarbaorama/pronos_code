@@ -41,12 +41,17 @@ const gruppi = (pool) => {
   return g;
 };
 
+// Una scelta che il modello ritiene improbabile non contraddice le altre (un Over 3.5 al 29% va d'accordo con un Under 2.5).
+// Senza probabilita' conta: la sezione la propone comunque come preferita.
+export const PROB_CONTRASTO = 50;
+const conta = (r) => r.prob === null || r.prob === undefined || r.prob >= PROB_CONTRASTO;
+
 // Aggiunge a ogni scelta consenso (numero di sezioni che la contengono) e contrasti (testi delle scelte incompatibili).
 export function annota(pool) {
   for (const rows of gruppi(pool).values()) {
     for (const r of rows) {
       r.consenso = new Set(r.fonti || []).size;
-      r.contrasti = rows.filter((x) => x !== r && contrasta(r, x)).map((x) => `${x.mercato}: ${x.selezione}`);
+      r.contrasti = rows.filter((x) => x !== r && conta(r) && conta(x) && contrasta(r, x)).map((x) => `${x.mercato}: ${x.selezione}`);
     }
   }
   return pool;

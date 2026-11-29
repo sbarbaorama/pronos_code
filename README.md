@@ -26,7 +26,8 @@ nel `localStorage` del browser.
 
 - **Oggi**: stato dei dati, prossime partite, miglior valore, scelte più probabili, sezioni d'accordo e contrasti.
 - **Sezioni** (colonna a sinistra): tabelle ordinabili su PC, schede su telefono. Le partite già iniziate spariscono.
-  `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice.
+  `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice
+  (entrambe con probabilità di almeno il 50%, o senza probabilità).
 - **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.
 - **Crea bolletta**: filtri (salvabili con un nome) su tutte le scelte e **Bolletta automatica** a partire da una quota.
 - **Multipla** (colonna a destra): quote modificabili, puntata, probabilità combinata, valore, vincita e avvisi.
