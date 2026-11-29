@@ -15,7 +15,7 @@ function fromItems(id, titolo, sport, items, giorni) {
     righe.push([when, it.evento || "", it.comp || "", s.selezione || s.etichetta || "", quota ? quota.toFixed(2) : "",
       s.prob != null ? String(s.prob) : ""]);
     const sel = (it.selezioni || []).map((x) => ({ quando: String(x.quando || "").replace("T", " "), evento: x.evento || "",
-      mercato: x.mercato || "", selezione: x.selezione || "", quota: x.quota ? Number(x.quota).toFixed(2).replace(".", ",") : "", esito: x.esito || "" }));
+      mercato: x.mercato || "", selezione: x.selezione || "", quota: x.quota ? Number(x.quota).toFixed(2).replace(".", ",") : "", esito: x.esito || "", ...(x.ref ? { ref: x.ref } : {}) }));
     dettagli.push(sel);
     gambe.push(it.selezioni?.length
       ? it.selezioni.map((x) => ({ e: x.evento || "", m: x.mercato || titolo, s: x.selezione || "", o: x.quota ? Number(x.quota) : 0 }))
@@ -203,3 +203,24 @@ export function notaSezione(id, sport) {
   if (sport === "volley") return "Il volley non ha ancora le quote: le gambe senza quota restano fuori dal totale.";
   return "";
 }
+
+// --- campionato di una partita -----------------------------------------------------------------
+const chiaveLega = (quando, partita) => `${String(quando ?? "").slice(0, 10)}|${String(partita ?? "").trim().toLowerCase()}`;
+
+// Map("giorno|partita" -> campionato) da tutte le sezioni del feed, comprese le partite gia' iniziate.
+export function leghePartite(sections) {
+  const out = new Map();
+  for (const s of sections) {
+    const col = s.colonne || [], trova = (...nomi) => col.findIndex((c) => nomi.includes(String(c).toLowerCase()));
+    const d = dateColumn(col), l = trova("league", "lega"), h = trova("home", "home_team", "casa"), a = trova("away", "away_team", "ospite"), p = trova("partita", "game");
+    if (s.gambe || d < 0 || l < 0 || ((h < 0 || a < 0) && p < 0)) continue;
+    for (const r of s.righe) {
+      const k = chiaveLega(r[d], h >= 0 && a >= 0 ? `${r[h]} - ${r[a]}` : r[p]);
+      if (r[l] && !out.has(k)) out.set(k, r[l]);
+    }
+  }
+  return out;
+}
+
+// Campionato di una selezione di una bolletta; le partite di BasketBet (ref "bb:") sono sempre NBA. "" se non si conosce.
+export const legaDi = (mappa, x) => mappa.get(chiaveLega(x.quando, x.evento)) || (String(x.ref || "").startsWith("bb:") ? "NBA" : "");

@@ -1,6 +1,6 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
 import { $, esc, state, save, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtQuando, plur } from "./base.js";
-import { filterRows, sortRows, formatCell, label, toggleHidden, defaultHidden, sortOptions, notaSezione, nomeGiorno } from "../model.js";
+import { filterRows, sortRows, formatCell, label, toggleHidden, defaultHidden, sortOptions, notaSezione, nomeGiorno, legaDi } from "../model.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
 import { toggleLeg, sameLeg } from "../slip.js";
 import { messaggioErrore } from "../repo.js";
@@ -12,8 +12,8 @@ export const sezione = () => lista().find((s) => s.id === state.sec) || lista().
 
 // Gambe di una bolletta della VM, con orario e, se la stessa scelta e' nel pool, probabilita', sport e lega.
 const gambeBolletta = (sec, i) => [sec.gambe[i]].flat().map((g, k) => {
-  const q = sec.dettagli?.[i]?.[k]?.quando, r = state.pool.find((x) => sameLeg(gambaDa(x), { ...g, q }));
-  return { ...(r ? gambaDa(r) : {}), ...g, ...(q ? { q } : {}) };
+  const x = sec.dettagli?.[i]?.[k], q = x?.quando, l = x ? legaDi(state.leghe, x) : "", r = state.pool.find((x) => sameLeg(gambaDa(x), { ...g, q }));
+  return { ...(r ? gambaDa(r) : {}), ...g, ...(q ? { q } : {}), ...(l ? { l } : {}) };
 });
 const tutteDentro = (legs) => legs.every((g) => state.legs.some((l) => sameLeg(l, g)));
 
@@ -29,7 +29,7 @@ const CASA = /^(home|home_team|casa)$/i;
 function dettaglioBolletta(sec, i) {
   const d = sec.dettagli?.[i];
   if (!d?.length) return "";
-  return `<table class="mini"><tbody>${d.map((x) => `<tr><td class="date">${esc(fmtQuando(x.quando))}</td><td class="forte">${esc(x.evento)}</td><td>${esc(x.mercato)}</td>
+  return `<table class="mini"><tbody>${d.map((x) => `<tr><td class="date">${esc(fmtQuando(x.quando))}</td><td class="due"><b>${esc(x.evento)}</b><small>${esc(legaDi(state.leghe, x))}</small></td><td>${esc(x.mercato)}</td>
     <td class="forte pick">${esc(x.selezione)}</td><td class="num quota">${esc(x.quota || "n.d.")}</td><td>${badgeEsito(x.esito)}</td></tr>`).join("")}</tbody></table>`;
 }
 

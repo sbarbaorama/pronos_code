@@ -1,6 +1,6 @@
 // Avvio dell'app: lettura dei dati, navigazione, ricerca, impostazioni e smistamento degli eventi.
 import { $, esc, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, fmtQuando, plur } from "./ui/base.js";
-import { buildSections, nascondiIniziate, statoDati } from "./model.js";
+import { buildSections, nascondiIniziate, statoDati, leghePartite } from "./model.js";
 import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
 import { parseClassifiche, parseClassificheGen, aggiungiPosizioni } from "./classifiche.js";
@@ -29,7 +29,9 @@ if (!VISTE[state.vista]) state.vista = "oggi";
 // Tutto quello che deriva dai dati grezzi: sezioni con le posizioni, scelte, partite, consenso.
 function ricalcola() {
   const adesso = new Date(), extra = { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa };
-  state.grezze = buildSections(state.feed, state.pron).map((s) => nascondiIniziate(s, adesso));
+  const intere = buildSections(state.feed, state.pron);
+  state.leghe = leghePartite(intere);
+  state.grezze = intere.map((s) => nascondiIniziate(s, adesso));
   state.class = parseClassifiche(state.grezze.find((s) => s.id === "classifiche"));
   state.class2 = { basket: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_basket")), volley: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_volley")) };
   extra.basket = state.class2.basket.mappa; extra.volley = state.class2.volley.mappa;

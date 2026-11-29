@@ -13,7 +13,7 @@ export const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v))
 const filtri = load("pronos.filtri", {});
 export const state = {
   cfg: load("pronos.cfg", { owner: "", repo: "", token: "", branch: "main" }),
-  feed: null, pron: null, grezze: [], sections: [], pool: [], indice: new Map(), partite: [], indiceEsiti: new Map(), reg: new Map(),
+  feed: null, pron: null, grezze: [], sections: [], pool: [], indice: new Map(), partite: [], indiceEsiti: new Map(), reg: new Map(), leghe: new Map(),
   alias: new Map(), dati: new Map(), class: { leghe: [], mappa: new Map() },
   class2: { basket: { leghe: [], mappa: new Map() }, volley: { leghe: [], mappa: new Map() } },
   vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), day: "", q: "", caricamento: true, offline: false,

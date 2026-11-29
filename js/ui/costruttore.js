@@ -79,7 +79,7 @@ function renderProposte() {
     : !p.length ? vuoto("Nessuna combinazione: abbassa la probabilità minima o il numero di gambe.")
     : `<div class="proposte">${p.map((b, i) => `<article class="card"><div class="numeri"><div><span>Quota</span><b class="grande">${fmtN(b.quota)}</b></div><div><span>Probabilità</span><b>${fmtPct(b.prob, 1)}</b></div><div><span>Valore</span><b class="${clsV(b.valore)}">${fmtV(b.valore)}</b></div></div>
       ${b.vicina ? "" : '<div class="giallo">Lontana dalla quota obiettivo: è la più vicina che ho trovato.</div>'}
-      <ul>${b.scelte.map((r) => `<li><span>${linkPartita(r.ref, r.partita)}<small>${esc(fmtQuando(r.quando))} · ${esc(r.mercato)}</small></span><span><b class="pick">${esc(r.selezione)}</b> ${fmtN(r.quota)}</span></li>`).join("")}</ul>
+      <ul>${b.scelte.map((r) => `<li><span>${linkPartita(r.ref, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(r.lega)}</small><small>${esc(fmtQuando(r.quando))} · ${esc(r.mercato)}</small></span><span><b class="pick">${esc(r.selezione)}</b> ${fmtN(r.quota)}</span></li>`).join("")}</ul>
       <button type="button" class="primario" data-az="auto-usa" data-i="${i}">Metti in multipla</button></article>`).join("")}</div>`;
 }
 

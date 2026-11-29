@@ -112,3 +112,24 @@ test("preferiti: squadre e campionati, senza badare a maiuscole", () => {
   assert.ok(!inPreferiti(p, S("1X2", "x")));
   assert.ok(inPreferiti(commuta(p, "leghe", "serie a"), S("1X2", "x", { lega: "🇮🇹 Serie A (IT)" })));
 });
+
+import { leghePartite, legaDi, buildSections } from "../js/model.js";
+
+test("il campionato di una selezione arriva dalle sezioni dello stesso giorno, anche con la partita gia' iniziata", () => {
+  const m = leghePartite([
+    { id: "calcio_goal", colonne: ["Date", "League", "Home", "Away"], righe: [["2026-11-28 18:00", "🇮🇹 Serie A (IT)", "Inter", "Lecce"]] },
+    { id: "volley_giocate", colonne: ["giornata", "date", "league", "game"], righe: [["2026-11-28", "2026-11-28 14:00", "SuperLega", "Trento - Modena"]] },
+    { id: "scelte", colonne: ["Sport", "Data", "Lega", "Partita"], righe: [["Calcio", "2026-11-29 15:00", "Liga", "Betis - Elche"]] },
+    { id: "bollette", colonne: ["Data", "Partita", "Lega"], righe: [["2026-11-28", "Bolletta", "3 selezioni"]], gambe: [[]] }]);
+  assert.equal(legaDi(m, { quando: "2026-11-28 18:00", evento: "inter - lecce" }), "🇮🇹 Serie A (IT)");
+  assert.equal(legaDi(m, { quando: "2026-11-28T14:00", evento: "Trento - Modena" }), "SuperLega");
+  assert.equal(legaDi(m, { quando: "2026-11-29 15:00", evento: "Betis - Elche" }), "Liga");
+  assert.equal(legaDi(m, { quando: "2026-11-30 18:00", evento: "Inter - Lecce" }), "");
+  assert.equal(legaDi(m, { quando: "2026-11-28", evento: "Bolletta" }), "");
+  assert.equal(legaDi(m, { quando: "2026-11-28 03:00", evento: "X - Y", ref: "bb:espn-1" }), "NBA");
+});
+
+test("il dettaglio della bolletta conserva il riferimento della VM", () => {
+  const s = buildSections({ giorni: [], sezioni: {} }, { progetti: { mista: { pronostici: [{ tipo: "bolletta", giorno: "2026-11-28", scelte: [{}], selezioni: [{ evento: "X - Y", ref: "bb:1" }] }] } } });
+  assert.equal(s[0].dettagli[0][0].ref, "bb:1");
+});
