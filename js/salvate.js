@@ -1,5 +1,5 @@
 // Bollette salvate nel repo dati (bollette_salvate.json), da inviare a BankBet in un secondo momento.
-import { totalOdds, gambaPulita, num } from "./slip.js";
+import { totalOdds, gambaPulita, importo } from "./slip.js";
 
 export const FILE_SALVATE = "bollette_salvate.json";
 const dd = (n) => String(n).padStart(2, "0");
@@ -12,7 +12,7 @@ export const nomeDefault = (legs, now = new Date()) =>
 export function nuovaBolletta(legs, nome, now = new Date(), id = `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, puntata = null) {
   const gambe = legs.map(gambaPulita);
   const b = { id, nome: String(nome || "").trim() || nomeDefault(legs, now), creata: iso(now), gambe, quota: totalOdds(gambe), inviata: null };
-  if (num(puntata) > 0) b.puntata = num(puntata);
+  if (importo(puntata)) b.puntata = importo(puntata);
   return b;
 }
 

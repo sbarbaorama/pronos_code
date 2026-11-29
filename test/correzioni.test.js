@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { legFromRow, riepilogo, sameLeg, gambaPulita } from "../js/slip.js";
+import { legFromRow, riepilogo, sameLeg, gambaPulita, importo } from "../js/slip.js";
 import { sceltaDaRiga, gambaDa, applyFilters, defaultFilters, descrizioneFiltri, migliorePerPartita, buildPool } from "../js/builder.js";
 import { sortRows, formatCell, statoDati, nomeGiorno } from "../js/model.js";
-import { slipParams, MAX_GAMBE } from "../js/bankbet.js";
+import { slipParams, buildUrl, MAX_GAMBE } from "../js/bankbet.js";
 import { nuovaBolletta } from "../js/salvate.js";
 
 const sec = (id, sport, colonne, riga) => ({ id, titolo: "Titolo sezione", sport, colonne, righe: [riga] });
@@ -135,4 +135,17 @@ test("il valore si calcola quando la sezione non lo da' ma quota e probabilita' 
   assert.equal(r.valore, 2);
   assert.equal(buildPool([OVER]).find((x) => x.selezione === "Over 2.5").valore, null);
   assert.equal(buildPool([FAV])[0].valore, 0.8); // quello della VM resta
+});
+
+test("importo accetta le forme italiane e rifiuta il resto", () => {
+  assert.deepEqual(["10", "10,50", "10 €", "€ 7.5", "1.250,00", 5].map(importo), [10, 10.5, 10, 7.5, 1250, 5]);
+  assert.deepEqual(["", "0", "-3", "abc", null, undefined].map(importo), [null, null, null, null, null, null]);
+});
+
+test("la puntata arriva nel link di BankBet, per singole e multiple; senza puntata il parametro manca", () => {
+  const g = { e: "A - B", m: "1X2", s: "A", o: 1.5 }, now = new Date(2026, 10, 28);
+  const q = (legs, p) => new URLSearchParams(buildUrl(slipParams(legs, now, p)).split("#new?")[1]).get("stake");
+  assert.equal(q([g], "10,50"), "10.50");
+  assert.equal(q([g, { ...g, e: "C - D" }], "10 €"), "10.00");
+  assert.equal(q([g], ""), null);
 });

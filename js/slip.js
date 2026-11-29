@@ -5,6 +5,13 @@ export const num = (v) => {
   const n = Number(String(v ?? "").trim().replace(",", "."));
   return Number.isFinite(n) && String(v ?? "").trim() !== "" ? n : null;
 };
+// Importo scritto a mano: "10", "10,50", "10 €", "1.250,00"; null se non e' un importo positivo.
+export const importo = (v) => {
+  let t = String(v ?? "").replace(/[€\s]/g, "");
+  if (t.includes(",")) t = t.replace(/\./g, "");
+  const n = num(t);
+  return n > 0 ? Math.round(n * 100) / 100 : null;
+};
 const giorno = (l) => String(l.q || "").slice(0, 10);
 const due = (n) => Math.round(n * 100) / 100;
 
@@ -28,7 +35,7 @@ export function riepilogo(legs, puntata = null) {
   const senzaProb = legs.filter((l) => !(num(l.p) > 0)).length;
   const doppie = legs.some((a, i) => legs.slice(i + 1).some((b) => a.e === b.e && (!giorno(a) || !giorno(b) || giorno(a) === giorno(b))));
   const prob = legs.length && !senzaProb && !doppie ? legs.reduce((a, l) => a * (num(l.p) / 100), 1) * 100 : null;
-  const st = num(puntata);
+  const st = importo(puntata);
   const vincita = quota !== null && st > 0 ? due(quota * st) : null;
   return { quota, senzaQuota, senzaProb, doppie, prob: prob === null ? null : due(prob),
     valore: quota !== null && prob !== null ? due((prob / 100) * quota * 100 - 100) : null,

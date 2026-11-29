@@ -1,5 +1,5 @@
 // Link "nuova scommessa" di BankBet: stesso formato di core/bankbet.py (url) e core/bolletta_mista.py.
-import { totalOdds, riepilogo, num } from "./slip.js";
+import { totalOdds, riepilogo, importo } from "./slip.js";
 
 export const DEFAULT_URL = "https://sbarbaorama.github.io/bankbet/";
 export const MAX_GAMBE = 20; // BankBet legge solo le prime 20
@@ -23,11 +23,11 @@ const unici = (a) => [...new Set(a.filter(Boolean))];
 // Parametri per la multipla scelta nell'app; la quota totale resta vuota se manca una quota. Con una gamba sola BankBet
 // ignora "legs": si manda una singola con mercato e scelta.
 export function slipParams(legs, now = new Date(), puntata = null) {
-  const total = totalOdds(legs), known = total !== null, r = riepilogo(legs);
+  const total = totalOdds(legs), known = total !== null, r = riepilogo(legs), st = importo(puntata);
   const oggi = `${now.getFullYear()}-${dd(now.getMonth() + 1)}-${dd(now.getDate())}`;
   const sports = unici(legs.map((l) => l.sp));
   const note = [known ? "" : legs.length === 1 ? "quota da inserire" : "quota da inserire per qualche gamba",
-    num(puntata) > 0 ? `puntata prevista ${num(puntata).toFixed(2).replace(".", ",")} €` : ""].filter(Boolean).join(" · ");
+    st ? `puntata prevista ${st.toFixed(2).replace(".", ",")} €` : ""].filter(Boolean).join(" · ");
   const uno = legs.length === 1 ? legs[0] : null;
   return {
     src: "pronos",
@@ -37,6 +37,7 @@ export function slipParams(legs, now = new Date(), puntata = null) {
     mkt: uno ? uno.m : "",
     sel: uno ? uno.s : "",
     odds: known ? total.toFixed(2) : "",
+    stake: st ? st.toFixed(2) : "",
     prob: r.prob === null ? "" : String(Math.round(r.prob * 10) / 10),
     date: legs.map((l) => String(l.q || "").slice(0, 10)).filter(Boolean).sort()[0] || oggi,
     tags: uno ? "singola app" : "multipla app",
