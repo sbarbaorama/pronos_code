@@ -4,20 +4,22 @@ import { riepilogo, toggleLeg, num } from "../slip.js";
 import { gambaDa } from "../builder.js";
 import { contrasta } from "../consenso.js";
 import { iniziata, safeHtml } from "../model.js";
-import { nomeDefault, nuovaBolletta, salvaBolletta, eliminaBolletta, segnaInviata, segnaEsito } from "../salvate.js";
+import { nomeDefault, nomeBolletta, nuovaBolletta, salvaBolletta, eliminaBolletta, segnaInviata, segnaEsito } from "../salvate.js";
 import { conEsiti } from "../storico.js";
 import { buildUrl, slipParams, MAX_GAMBE } from "../bankbet.js";
 import { messaggioErrore, etaRichiesta } from "../repo.js";
 
 const SCADENZA = 24 * 3600e3; // dopo un giorno una richiesta senza risposta non si controlla piu'
 const ESITI = { won: ["Vinta", "alta"], lost: ["Persa", "bassa"], void: ["Rimborsata", ""] };
-export const badgeEsito = (e) => `<span class="badge ${ESITI[e]?.[1] || ""}">${ESITI[e]?.[0] || "In corso"}</span>`;
+const ESITI_M = { won: "Vinto", lost: "Perso", void: "Rimborsato" }; // di un evento o di un pronostico; ESITI e' della bolletta
+export const badgeEsito = (e, nomi = ESITI_M) => `<span class="badge ${ESITI[e]?.[1] || ""}">${nomi[e] || "In corso"}</span>`;
+const badgeBolletta = (e) => badgeEsito(e, { won: ESITI.won[0], lost: ESITI.lost[0], void: ESITI.void[0] });
 
 export const totaleTesto = () => { const q = riepilogo(state.legs).quota; return q === null ? "n.d." : fmtN(q); };
 
 function avvisi(legs, r) {
   const a = [];
-  if (r.senzaQuota) a.push(`${r.senzaQuota === 1 ? "Una gamba è" : `${r.senzaQuota} gambe sono`} senza quota: scrivila qui o in BankBet.`);
+  if (r.senzaQuota) a.push(`${r.senzaQuota === 1 ? "Un evento è" : `${r.senzaQuota} eventi sono`} senza quota: scrivila qui o in BankBet.`);
   const inizio = legs.filter((l) => iniziata(l.q));
   if (inizio.length) a.push(`Già iniziate: ${inizio.map((l) => l.e).join(", ")}.`);
   const vuote = legs.filter((l) => !l.s);
@@ -27,7 +29,7 @@ function avvisi(legs, r) {
   legs.forEach((x, i) => legs.slice(i + 1).forEach((y) => { if (contrasta(comeScelta(x), comeScelta(y))) contro.push(`${x.e}: ${x.s} e ${y.s}`); }));
   if (contro.length) a.push(`Scelte che si contraddicono: ${contro.join("; ")}.`);
   else if (r.doppie) a.push("Più scelte sulla stessa partita: sono legate tra loro, quindi la probabilità non si può moltiplicare. Controlla che il bookmaker le accetti insieme.");
-  if (legs.length > MAX_GAMBE) a.push(`BankBet legge al massimo ${MAX_GAMBE} gambe: le altre andrebbero perse.`);
+  if (legs.length > MAX_GAMBE) a.push(`BankBet legge al massimo ${MAX_GAMBE} eventi: gli altri andrebbero persi.`);
   return a;
 }
 
@@ -36,7 +38,7 @@ function numeri(legs) {
   const r = riepilogo(legs, state.puntata);
   return `<div class="numeri">${cella("Quota", r.quota === null ? "–" : fmtN(r.quota), "grande")}${cella("Probabilità", r.prob === null ? "–" : fmtPct(r.prob, r.prob < 10 ? 1 : 0))}
     ${cella("Valore", fmtV(r.valore), clsV(r.valore))}${cella("Vincita", fmtEuro(r.vincita))}</div>
-    ${legs.length && r.prob === null && !r.doppie ? '<div class="aiuto">La probabilità compare quando si conosce per tutte le gambe.</div>' : ""}
+    ${legs.length && r.prob === null && !r.doppie ? '<div class="aiuto">La probabilità compare quando si conosce per tutti gli eventi.</div>' : ""}
     ${avvisi(legs, r).map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}`;
 }
 
@@ -58,11 +60,11 @@ function htmlSalvate() {
   if (!state.salvate.length) return '<div class="vuoto">Nessuna bolletta salvata.<br>Componi la multipla e premi «Salva bolletta».</div>';
   return conEsiti(state.salvate, state.indiceEsiti).reverse().map((b) => {
     const partite = b.gambe.filter((g, i) => !b.esiti[i] && iniziata(g.q)).length;
-    return `<div class="salvata"><div class="riga"><b>${esc(b.nome)}</b>${badgeEsito(b.esito)}</div>
-      <div class="s">${plur(b.gambe.length, "gamba", "gambe")} · quota ${b.quota ? fmtN(b.quota) : "da inserire"}${b.puntata ? ` · ${fmtEuro(b.puntata)}` : ""} · salvata ${esc(fmtQuando(b.creata))}</div>
-      ${b.inviata ? `<div class="s pos">Inviata ${esc(fmtQuando(b.inviata))}</div>` : ""}${!b.inviata && partite ? `<div class="giallo">${plur(partite, "gamba già iniziata", "gambe già iniziate")}</div>` : ""}
-      <details data-g="salv-${esc(b.id)}"><summary>Gambe ed esiti</summary>${b.gambe.map((g, i) => `<div class="gamba"><div class="t"><b>${esc(g.e)}</b><div class="s">${g.s ? `${esc(g.s)} · ` : ""}${esc(g.m)} · ${g.o > 1 ? fmtN(g.o) : "n.d."}${g.q ? ` · ${esc(fmtQuando(g.q))}` : ""}</div></div>
-        <select data-cambia="esito" data-id="${esc(b.id)}" data-i="${i}" aria-label="Esito di ${esc(g.e)}">${[["", `Automatico${!g.x && b.esiti[i] ? `: ${ESITI[b.esiti[i]]?.[0].toLowerCase()}` : ""}`], ["won", "Vinta"], ["lost", "Persa"], ["void", "Rimborsata"]].map(([v, t]) => `<option value="${v}"${(g.x || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div>`).join("")}</details>
+    return `<div class="salvata"><div class="riga"><b>${esc(nomeBolletta(b))}</b>${badgeBolletta(b.esito)}</div>
+      <div class="s">${plur(b.gambe.length, "evento", "eventi")} · quota ${b.quota ? fmtN(b.quota) : "da inserire"}${b.puntata ? ` · ${fmtEuro(b.puntata)}` : ""} · salvata ${esc(fmtQuando(b.creata))}</div>
+      ${b.inviata ? `<div class="s pos">Inviata ${esc(fmtQuando(b.inviata))}</div>` : ""}${!b.inviata && partite ? `<div class="giallo">${plur(partite, "evento già iniziato", "eventi già iniziati")}</div>` : ""}
+      <details data-g="salv-${esc(b.id)}"><summary>Eventi ed esiti</summary>${b.gambe.map((g, i) => `<div class="gamba"><div class="t"><b>${esc(g.e)}</b><div class="s">${g.s ? `${esc(g.s)} · ` : ""}${esc(g.m)} · ${g.o > 1 ? fmtN(g.o) : "n.d."}${g.q ? ` · ${esc(fmtQuando(g.q))}` : ""}</div></div>
+        <select data-cambia="esito" data-id="${esc(b.id)}" data-i="${i}" aria-label="Esito di ${esc(g.e)}">${[["", `Automatico${!g.x && b.esiti[i] ? `: ${ESITI_M[b.esiti[i]]?.toLowerCase()}` : ""}`], ["won", "Vinto"], ["lost", "Perso"], ["void", "Rimborsato"]].map(([v, t]) => `<option value="${v}"${(g.x || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div>`).join("")}</details>
       <div class="azioni"><button type="button" class="piccolo ${b.inviata ? "" : "primario"}" data-az="salvata-invia" data-id="${esc(b.id)}">${b.inviata ? "Rinvia" : "Invia a BankBet"}</button>
       <button type="button" class="piccolo" data-az="salvata-apri" data-id="${esc(b.id)}">Riapri</button>
       <button type="button" class="piccolo" data-az="salvata-elimina" data-id="${esc(b.id)}">Elimina</button></div></div>`;
@@ -122,7 +124,7 @@ azioni["togli-gamba"] = (d) => {
   const prima = state.legs, i = Number(d.i);
   state.legs = state.legs.filter((_, k) => k !== i);
   disegna.tutto();
-  toast("Gamba tolta", "Annulla", () => { state.legs = prima; disegna.tutto(); });
+  toast("Evento tolto", "Annulla", () => { state.legs = prima; disegna.tutto(); });
 };
 azioni.svuota = () => {
   const prima = state.legs;
@@ -134,8 +136,8 @@ azioni.invia = async () => {
   const { legs } = state;
   if (!legs.length) return;
   const passate = legs.filter((l) => iniziata(l.q)).length;
-  if (passate && !(await chiedi({ titolo: "Ci sono partite già iniziate", testo: `${plur(passate, "gamba è", "gambe sono")} di partite già iniziate. Inviare lo stesso?`, ok: "Invia lo stesso" }))) return;
-  if (legs.length > MAX_GAMBE && !(await chiedi({ titolo: "Troppe gambe", testo: `BankBet terrà solo le prime ${MAX_GAMBE} gambe su ${legs.length}.`, ok: "Invia lo stesso" }))) return;
+  if (passate && !(await chiedi({ titolo: "Ci sono eventi già iniziati", testo: `${plur(passate, "evento è già iniziato", "eventi sono già iniziati")}. Inviare lo stesso?`, ok: "Invia lo stesso" }))) return;
+  if (legs.length > MAX_GAMBE && !(await chiedi({ titolo: "Troppi eventi", testo: `BankBet terrà solo i primi ${MAX_GAMBE} eventi su ${legs.length}.`, ok: "Invia lo stesso" }))) return;
   window.open(buildUrl(slipParams(legs, new Date(), state.puntata)), "_blank", "noopener");
 };
 
@@ -156,7 +158,7 @@ const trova = (id) => state.salvate.find((x) => x.id === id);
 azioni["salvata-invia"] = async (d) => {
   const b = trova(d.id);
   if (!b) return;
-  window.open(buildUrl({ ...slipParams(b.gambe, new Date(), b.puntata), ...(b.gambe.length > 1 ? { ev: b.nome } : {}) }), "_blank", "noopener");
+  window.open(buildUrl({ ...slipParams(b.gambe, new Date(), b.puntata), ...(b.gambe.length > 1 ? { ev: nomeBolletta(b) } : {}) }), "_blank", "noopener");
   await scrivi(() => segnaInviata(repo(), d.id), "", "Aperta in BankBet, ma non segnata come inviata");
 };
 azioni["salvata-apri"] = (d) => {
@@ -170,7 +172,7 @@ azioni["salvata-apri"] = (d) => {
 };
 azioni["salvata-elimina"] = async (d) => {
   const b = trova(d.id);
-  if (b && await chiedi({ titolo: "Elimina bolletta", testo: `Eliminare «${b.nome}»? Non si può annullare.`, ok: "Elimina", pericolo: true })) await scrivi(() => eliminaBolletta(repo(), d.id), "Bolletta eliminata", "Bolletta non eliminata");
+  if (b && await chiedi({ titolo: "Elimina bolletta", testo: `Eliminare «${nomeBolletta(b)}»? Non si può annullare.`, ok: "Elimina", pericolo: true })) await scrivi(() => eliminaBolletta(repo(), d.id), "Bolletta eliminata", "Bolletta non eliminata");
 };
 cambi.esito = (d, el) => scrivi(() => segnaEsito(repo(), d.id, Number(d.i), el.value), "Esito aggiornato", "Esito non salvato");
 cambi.gamba = (d) => {

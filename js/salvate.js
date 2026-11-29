@@ -6,7 +6,10 @@ const dd = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}T${dd(d.getHours())}:${dd(d.getMinutes())}`;
 
 export const nomeDefault = (legs, now = new Date()) =>
-  `Multipla ${dd(now.getDate())}/${dd(now.getMonth() + 1)} · ${legs.length} ${legs.length === 1 ? "gamba" : "gambe"}`;
+  `Multipla ${dd(now.getDate())}/${dd(now.getMonth() + 1)} · ${legs.length} ${legs.length === 1 ? "evento" : "eventi"}`;
+
+// Nome da mostrare: quelli automatici salvati in passato dicevano "gambe".
+export const nomeBolletta = (b) => String(b.nome || "").replace(/^(Multipla .+ · )(\d+) gamb[ae]$/, (_, p, n) => `${p}${n} ${n === "1" ? "evento" : "eventi"}`);
 
 // Una bolletta: copia delle gambe, quota totale (null se manca una quota), data di creazione e di invio, puntata se c'e'.
 export function nuovaBolletta(legs, nome, now = new Date(), id = `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, puntata = null) {
@@ -39,4 +42,4 @@ export const segnaEsito = (repo, id, n, esito) => aggiorna(repo, id, (b) => ({ .
   if (i !== n) return g;
   const { x, ...resto } = g;
   return esito ? { ...resto, x: esito } : resto;
-}) }), "esito di una gamba");
+}) }), "esito di un evento");

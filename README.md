@@ -30,7 +30,7 @@ nel `localStorage` del browser.
 - **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.
 - **Crea bolletta**: filtri (salvabili con un nome) su tutte le scelte e **Bolletta automatica** a partire da una quota.
 - **Multipla** (colonna a destra): quote modificabili, puntata, probabilità combinata, valore, vincita e avvisi.
-  BankBet riceve una singola se c'è una gamba sola e legge al massimo 20 gambe.
+  BankBet riceve una singola se c'è un evento solo e legge al massimo 20 eventi.
 - **Storico**: rendimento dei progetti, probabilità prevista e reale, bilancio delle bollette inviate. Gli esiti sono automatici
   quando la VM chiude lo stesso pronostico, altrimenti si segnano in **Salvate**.
 - **Cerca** (tasto `/`): partite e squadre ovunque.

@@ -42,7 +42,7 @@ test("slipParams: quota totale e legs in JSON compatto", () => {
   const p = slipParams(legs, new Date(2026, 10, 27));
   assert.equal(p.odds, "1.50");
   assert.equal(p.date, "2026-11-27");
-  assert.equal(p.ev, "Multipla 27/11 (2 gambe)");
+  assert.equal(p.ev, "Multipla 27/11 (2 eventi)");
   assert.deepEqual(JSON.parse(p.legs)[1], { e: "C - D", m: "Over", s: "O1.5", o: 1.2 });
 });
 

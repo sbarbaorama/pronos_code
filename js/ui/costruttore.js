@@ -64,7 +64,7 @@ function renderFiltri() {
 function htmlAuto() {
   const a = state.auto;
   return `<div class="auto-form"><label>Quota obiettivo<input data-scrivi="auto" data-f="obiettivo" value="${esc(a.obiettivo)}" inputmode="decimal"></label>
-    <label>Gambe<select data-cambia="auto" data-f="gambe">${[["0", "Libere (2–8)"], ...[2, 3, 4, 5, 6, 7, 8, 10].map((n) => [String(n), n])].map(([v, t]) => `<option value="${v}"${a.gambe === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label>Eventi<select data-cambia="auto" data-f="gambe">${[["0", "Liberi (2–8)"], ...[2, 3, 4, 5, 6, 7, 8, 10].map((n) => [String(n), n])].map(([v, t]) => `<option value="${v}"${a.gambe === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <label>Prob. minima %<input data-scrivi="auto" data-f="probMin" value="${esc(a.probMin)}" inputmode="decimal"></label>
     <label>Valore minimo %<input data-scrivi="auto" data-f="valoreMin" value="${esc(a.valoreMin)}" placeholder="qualsiasi" inputmode="decimal"></label>
     <label class="spunta"><input type="checkbox" data-cambia="auto" data-f="soloFiltrate" ${a.soloFiltrate ? "checked" : ""}> Solo le scelte filtrate</label>
@@ -76,7 +76,7 @@ function renderProposte() {
   const p = state.proposte;
   if (!$("proposte")) return;
   $("proposte").innerHTML = !p ? '<div class="aiuto">Cerca le combinazioni più probabili vicine alla quota obiettivo, con una scelta per partita. Le probabilità sono quelle dei modelli: sono stime.</div>'
-    : !p.length ? vuoto("Nessuna combinazione: abbassa la probabilità minima o il numero di gambe.")
+    : !p.length ? vuoto("Nessuna combinazione: abbassa la probabilità minima o il numero di eventi.")
     : `<div class="proposte">${p.map((b, i) => `<article class="card"><div class="numeri"><div><span>Quota</span><b class="grande">${fmtN(b.quota)}</b></div><div><span>Probabilità</span><b>${fmtPct(b.prob, 1)}</b></div><div><span>Valore</span><b class="${clsV(b.valore)}">${fmtV(b.valore)}</b></div></div>
       ${b.vicina ? "" : '<div class="giallo">Lontana dalla quota obiettivo: è la più vicina che ho trovato.</div>'}
       <ul>${b.scelte.map((r) => `<li><span>${linkPartita(r.ref, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(r.lega)}</small><small>${esc(fmtQuando(r.quando))} · ${esc(r.mercato)}</small></span><span><b class="pick">${esc(r.selezione)}</b> ${fmtN(r.quota)}</span></li>`).join("")}</ul>
@@ -173,11 +173,11 @@ azioni["cos-esporta"] = () => {
 };
 azioni["cos-tutte"] = async () => {
   const gambe = migliorePerPartita(filtrate(), state.criterio).filter((r) => !inMultipla(r)).map(gambaDa);
-  if (gambe.length > 15 && !(await chiedi({ titolo: "Aggiungere tutte?", testo: `Stai per aggiungere ${gambe.length} gambe alla multipla.`, ok: "Aggiungi" }))) return;
+  if (gambe.length > 15 && !(await chiedi({ titolo: "Aggiungere tutti?", testo: `Stai per aggiungere ${gambe.length} eventi alla multipla.`, ok: "Aggiungi" }))) return;
   const prima = state.legs;
   state.legs = [...prima, ...gambe.filter((g) => !prima.some((l) => sameLeg(l, g)))];
   disegna.tutto();
-  toast(`${plur(gambe.length, "gamba aggiunta", "gambe aggiunte")}`, "Annulla", () => { state.legs = prima; disegna.tutto(); });
+  toast(`${plur(gambe.length, "evento aggiunto", "eventi aggiunti")}`, "Annulla", () => { state.legs = prima; disegna.tutto(); });
 };
 
 const setAuto = (k, v) => { state.auto = { ...state.auto, [k]: v }; save("pronos.auto", state.auto); };

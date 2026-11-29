@@ -26,13 +26,13 @@ export function slipParams(legs, now = new Date(), puntata = null) {
   const total = totalOdds(legs), known = total !== null, r = riepilogo(legs), st = importo(puntata);
   const oggi = `${now.getFullYear()}-${dd(now.getMonth() + 1)}-${dd(now.getDate())}`;
   const sports = unici(legs.map((l) => l.sp));
-  const note = [known ? "" : legs.length === 1 ? "quota da inserire" : "quota da inserire per qualche gamba",
+  const note = [known ? "" : legs.length === 1 ? "quota da inserire" : "quota da inserire per qualche evento",
     st ? `puntata prevista ${st.toFixed(2).replace(".", ",")} €` : ""].filter(Boolean).join(" · ");
   const uno = legs.length === 1 ? legs[0] : null;
   return {
     src: "pronos",
     sport: sports.length === 1 && legs.every((l) => l.sp) ? sports[0] : "Misto",
-    ev: uno ? uno.e : `Multipla ${dd(now.getDate())}/${dd(now.getMonth() + 1)} (${legs.length} gambe)`,
+    ev: uno ? uno.e : `Multipla ${dd(now.getDate())}/${dd(now.getMonth() + 1)} (${legs.length} eventi)`,
     comp: uno ? uno.l || "" : unici(legs.map((l) => l.m)).join(" + "),
     mkt: uno ? uno.m : "",
     sel: uno ? uno.s : "",

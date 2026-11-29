@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Repo } from "../js/repo.js";
-import { nomeDefault, nuovaBolletta, caricaSalvate, salvaBolletta, eliminaBolletta, segnaInviata, FILE_SALVATE } from "../js/salvate.js";
+import { nomeDefault, nomeBolletta, nuovaBolletta, caricaSalvate, salvaBolletta, eliminaBolletta, segnaInviata, FILE_SALVATE } from "../js/salvate.js";
 
 const GAMBE = [{ e: "Inter - Genoa", m: "Over/Under", s: "Over 1.5", o: 1.2, extra: "x" }, { e: "Roma - Milan", m: "1X2", s: "Roma", o: 1.5 }];
 const NOW = new Date(2026, 10, 28, 17, 10);
@@ -20,8 +20,8 @@ function repoFinto(iniziale) {
 }
 
 test("nomeDefault: data e numero di gambe, singolare per una", () => {
-  assert.equal(nomeDefault(GAMBE, NOW), "Multipla 28/11 · 2 gambe");
-  assert.equal(nomeDefault(GAMBE.slice(0, 1), NOW), "Multipla 28/11 · 1 gamba");
+  assert.equal(nomeDefault(GAMBE, NOW), "Multipla 28/11 · 2 eventi");
+  assert.equal(nomeDefault(GAMBE.slice(0, 1), NOW), "Multipla 28/11 · 1 evento");
 });
 
 test("nuovaBolletta tiene solo e/m/s/o, calcola la quota e null se manca una quota", () => {
@@ -58,4 +58,8 @@ test("eliminaBolletta e segnaInviata", async () => {
   assert.equal(l.find((b) => b.id === "b").inviata, null);
   l = await eliminaBolletta(repo, "a");
   assert.deepEqual(l.map((b) => b.id), ["b"]);
+});
+
+test("nomeBolletta corregge solo i nomi automatici vecchi", () => {
+  assert.deepEqual(["Multipla 28/11 · 2 gambe", "Multipla 28/11 · 1 gamba", "Le mie gambe"].map((nome) => nomeBolletta({ nome })), ["Multipla 28/11 · 2 eventi", "Multipla 28/11 · 1 evento", "Le mie gambe"]);
 });

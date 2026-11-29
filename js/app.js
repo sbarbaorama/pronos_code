@@ -98,7 +98,7 @@ function renderNav() {
   $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
   $("basso").innerHTML = [["vista", "oggi", "🏠", "Oggi"], ["vista", "sezione", "📋", "Pronostici"], ["vista", "costruttore", "🎫", "Crea"], ["pannello", "", "🧾", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "☰", "Altro"]]
-    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["classifiche", "storico"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "gamba", "gambe")}` : t}"><i aria-hidden="true">${i}</i><span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
+    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["classifiche", "storico"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}"><i aria-hidden="true">${i}</i><span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
 }
 
 function mostraVista() {
