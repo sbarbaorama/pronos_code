@@ -1,0 +1,118 @@
+// Stato condiviso e piccoli attrezzi dell'interfaccia.
+import { Repo } from "../repo.js";
+import { defaultFilters, gambaDa, chiaveScelta } from "../builder.js";
+import { COLONNE_DEFAULT } from "../dati.js";
+import { sameLeg } from "../slip.js";
+import { formatCell } from "../model.js";
+
+export const $ = (id) => document.getElementById(id);
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+export const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage non disponibile */ } };
+
+const filtri = load("pronos.filtri", {});
+export const state = {
+  cfg: load("pronos.cfg", { owner: "", repo: "", token: "", branch: "main" }),
+  feed: null, pron: null, grezze: [], sections: [], pool: [], indice: new Map(), partite: [], indiceEsiti: new Map(), reg: new Map(),
+  alias: new Map(), dati: new Map(), class: { leghe: [], mappa: new Map() },
+  class2: { basket: { leghe: [], mappa: new Map() }, volley: { leghe: [], mappa: new Map() } },
+  vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), day: "", q: "", caricamento: true, offline: false,
+  cl: { vista: "tutto", sport: "calcio", ...load("pronos.classifica", { lega: "" }) },
+  fil: { ...defaultFilters(), ...filtri, sort: { ...defaultFilters().sort, ...(filtri.sort || {}) } },
+  filSalvati: load("pronos.filtrisalvati", []), colCos: load("pronos.coscolonne", COLONNE_DEFAULT), criterio: load("pronos.criterio", "prob"),
+  auto: { obiettivo: "5", gambe: "0", probMin: "65", valoreMin: "", soloFiltrate: false, evitaContrasti: true, ...load("pronos.auto", {}) }, proposte: null,
+  pref: { squadre: [], leghe: [], ...load("pronos.preferiti", {}) },
+  legs: load("pronos.multipla", []), puntata: load("pronos.puntata", ""), salvate: [], scheda: "multipla",
+  sort: {}, hidden: load("pronos.colonne", {}), requests: load("pronos.richieste", []), periodo: load("pronos.periodo", "30"),
+};
+
+let istanza = null;
+export const repo = () => (istanza ??= new Repo(state.cfg));
+export const nuovoRepo = () => { istanza = null; };
+
+// Azioni dei pulsanti (data-az), dei campi che cambiano (data-cambia) e di quelli in scrittura (data-scrivi).
+export const azioni = {}, cambi = {}, scritture = {};
+// Funzioni di disegno, riempite da app.js: cosi' i moduli non si importano a vicenda.
+export const disegna = { tutto() {}, multipla() {}, vista() {} };
+
+export const ICONE = { Calcio: "⚽", Basket: "🏀", Pallavolo: "🏐", Misto: "🎫", calcio: "⚽", basket: "🏀", volley: "🏐", misto: "🎫" };
+export const telefono = () => matchMedia("(max-width:700px)").matches;
+
+// --- numeri e date -----------------------------------------------------------------------------
+export const fmtN = (v, d = 2) => (v === null || v === undefined || v === "" ? "–" : Number(v).toFixed(d).replace(".", ","));
+export const fmtPct = (v, d = 0) => (v === null || v === undefined ? "–" : `${fmtN(v, d)}%`);
+export const fmtV = (v) => (v === null || v === undefined ? "–" : `${v >= 0 ? "+" : ""}${fmtN(v, 1)}%`);
+export const fmtEuro = (v) => (v === null || v === undefined ? "–" : `${fmtN(v)} €`);
+export const fmtQuando = (q) => (q ? formatCell("Data", q).text : "");
+export const clsV = (v) => (v === null || v === undefined ? "" : v >= 0 ? "pos" : "neg");
+export const plur = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
+
+// --- scelte ------------------------------------------------------------------------------------
+// Registra una scelta e torna la sua chiave: i pulsanti portano solo la chiave.
+export const reg = (r) => { const k = chiaveScelta(r); state.reg.set(k, r); return esc(k); };
+export const inMultipla = (r) => { const g = gambaDa(r); return state.legs.some((l) => sameLeg(l, g)); };
+export const spunta = (r) => `<input type="checkbox" data-cambia="gamba" data-k="${reg(r)}" ${inMultipla(r) ? "checked" : ""} aria-label="${esc(`Aggiungi alla multipla: ${r.partita}, ${r.selezione || r.mercato}`)}">`;
+
+// Etichette di consenso e contrasto di una scelta.
+export function segni(r) {
+  let h = "";
+  if (r.consenso > 1) h += ` <span class="cons" title="${esc(`${r.consenso} sezioni d'accordo: ${r.fonti.join(", ")}`)}">×${r.consenso}</span>`;
+  if (r.contrasti?.length) h += ` <span class="contr" title="${esc(`In contrasto con ${r.contrasti.join(", ")}`)}" role="img" aria-label="${esc(`In contrasto con ${r.contrasti.join(", ")}`)}">⚠</span>`;
+  return h;
+}
+
+export const linkPartita = (ref, testo) => `<button type="button" class="lk" data-az="partita" data-ref="${esc(ref)}" title="Apri la scheda della partita">${esc(testo)}</button>`;
+
+// Scheda compatta di una scelta: usata sul telefono e nella pagina Oggi.
+export function cardScelta(r, extra = "") {
+  return `<article class="sc ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label><div class="sc-c">
+    <div class="sc-m"><span>${ICONE[r.sport] || ""} ${esc(fmtQuando(r.quando))}</span><span class="tronca">${esc(r.lega)}</span></div>
+    <div class="sc-p">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}</div>
+    <div class="sc-s"><span><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span>
+      <span class="sc-n"><span title="Probabilità">${fmtPct(r.prob)}</span><b class="q" title="Quota">${r.quota ? fmtN(r.quota) : "n.d."}</b>${r.valore !== null && r.valore !== undefined ? `<span class="${clsV(r.valore)}" title="Valore">${fmtV(r.valore)}</span>` : ""}</span></div>${extra}</div></article>`;
+}
+
+export const vuoto = (testo) => `<div class="vuoto">${testo}</div>`;
+export const scheletro = (n = 6) => `<div class="scheletro" aria-label="Caricamento">${"<i></i>".repeat(n)}</div>`;
+
+// --- messaggi ----------------------------------------------------------------------------------
+export function warn(msg) { const a = $("avviso"); a.hidden = !msg; a.textContent = msg || ""; }
+
+let toastT = 0;
+// Messaggio breve in basso, con un pulsante facoltativo (per esempio "Annulla").
+export function toast(testo, etichetta = "", fn = null) {
+  const t = $("toast");
+  t.innerHTML = `<span>${esc(testo)}</span>${etichetta ? `<button type="button">${esc(etichetta)}</button>` : ""}`;
+  t.hidden = false;
+  if (fn) t.querySelector("button").onclick = () => { t.hidden = true; fn(); };
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.hidden = true; }, etichetta ? 8000 : 4000);
+}
+
+// Finestra di domanda: con "campo" chiede un testo. Torna null se si annulla, true o il testo se si conferma.
+export function chiedi({ titolo, testo = "", campo = null, ok = "Conferma", pericolo = false }) {
+  const d = $("dlg-chiedi");
+  $("ch-titolo").textContent = titolo;
+  $("ch-testo").textContent = testo;
+  $("ch-testo").hidden = !testo;
+  const c = $("ch-campo");
+  c.hidden = campo === null;
+  c.value = campo ?? "";
+  $("ch-ok").textContent = ok;
+  $("ch-ok").className = pericolo ? "pericolo" : "primario";
+  d.returnValue = "";
+  d.showModal();
+  if (campo !== null) c.select();
+  return new Promise((res) => {
+    d.addEventListener("close", () => res(d.returnValue !== "ok" ? null : campo === null ? true : c.value.trim()), { once: true });
+  });
+}
+
+// Scarica un testo come file.
+export function scarica(nome, testo, tipo) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([testo], { type: tipo }));
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

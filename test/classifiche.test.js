@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseClassifiche, tabella, posizioni, aggiungiPosizioni } from "../js/classifiche.js";
+
+const COL = ["Paese", "Lega", "Pos", "Squadra", "Pt", "G", "V", "N", "P", "GF", "GS", "DR",
+  "Casa G", "Casa V", "Casa N", "Casa P", "Casa GF", "Casa GS", "Fuori G", "Fuori V", "Fuori N", "Fuori P", "Fuori GF", "Fuori GS", "Forma"];
+const SEC = { colonne: COL, righe: [
+  ["Italy", "Serie A", "1", "Inter", "25", "10", "8", "1", "1", "22", "10", "12", "5", "4", "1", "0", "12", "4", "5", "4", "0", "1", "10", "6", "WWW"],
+  ["Italy", "Serie A", "2", "Lecce", "20", "10", "6", "2", "2", "15", "12", "3", "5", "2", "1", "2", "6", "9", "5", "4", "1", "0", "9", "3", "WDL"],
+  ["Austria", "Bundesliga", "1", "Inter", "9", "5", "3", "0", "2", "7", "4", "3", "3", "1", "0", "2", "3", "4", "2", "2", "0", "0", "4", "0", "LWW"],
+] };
+
+test("parseClassifiche raggruppa per paese e lega e legge i numeri", () => {
+  const { leghe } = parseClassifiche(SEC);
+  assert.deepEqual(leghe.map((l) => [l.paese, l.lega, l.righe.length]), [["Italy", "Serie A", 2], ["Austria", "Bundesliga", 1]]);
+  assert.deepEqual(leghe[0].righe[1], { pos: 2, squadra: "Lecce", pt: 20, g: 10, v: 6, n: 2, p: 2, gf: 15, gs: 12, dr: 3,
+    casa: { g: 5, v: 2, n: 1, p: 2, gf: 6, gs: 9 }, fuori: { g: 5, v: 4, n: 1, p: 0, gf: 9, gs: 3 }, forma: "WDL" });
+});
+
+test("tabella di casa e fuori ricalcola punti, differenza reti e posizione", () => {
+  const { leghe } = parseClassifiche(SEC);
+  const casa = tabella(leghe[0], "casa");
+  assert.deepEqual(casa.map((r) => [r.pos, r.squadra, r.pt, r.dr]), [[1, "Inter", 13, 8], [2, "Lecce", 7, -3]]);
+  const fuori = tabella(leghe[0], "fuori");
+  assert.deepEqual(fuori.map((r) => [r.squadra, r.pt, r.v]), [["Inter", 12, 4], ["Lecce", 13, 4]].sort((a, b) => b[1] - a[1]));
+  assert.equal(tabella(leghe[0], "totale")[0].squadra, "Inter");
+});
+
+test("posizioni cerca lega e squadre senza badare a maiuscole e distingue le leghe omonime", () => {
+  const { mappa } = parseClassifiche(SEC);
+  assert.deepEqual(posizioni(mappa, "serie a", "LECCE", "inter"), [2, 1]);
+  assert.deepEqual(posizioni(mappa, "Serie A", "Milan", "Inter"), [null, 1]);
+  assert.deepEqual(posizioni(mappa, "Mondiale", "Inter", "Lecce"), [null, null]);
+});
+
+test("aggiungiPosizioni aggiunge due colonne alle sezioni di calcio con Home/Away o Partita", () => {
+  const { mappa } = parseClassifiche(SEC);
+  const a = aggiungiPosizioni({ sport: "calcio", colonne: ["Date", "League", "Home", "Away"], righe: [["d", "Serie A", "Lecce", "Inter"]] }, mappa);
+  assert.deepEqual(a.colonne, ["Date", "League", "Home", "Away", "Pos. casa", "Pos. ospite"]);
+  assert.deepEqual(a.righe[0], ["d", "Serie A", "Lecce", "Inter", "2", "1"]);
+  const b = aggiungiPosizioni({ sport: "calcio", colonne: ["Data", "Lega", "Partita"], righe: [["d", "Serie A", "Inter - Lecce"]] }, mappa);
+  assert.deepEqual(b.righe[0].slice(3), ["1", "2"]);
+  const c = aggiungiPosizioni({ sport: "calcio", colonne: ["Data", "Lega", "Casa", "Ospite"], righe: [["d", "Serie A", "Milan", "Inter"]] }, mappa);
+  assert.deepEqual(c.righe[0].slice(4), ["", "1"]);
+});
+
+test("aggiungiPosizioni lascia stare basket, volley e le sezioni che hanno gia' le posizioni", () => {
+  const { mappa } = parseClassifiche(SEC);
+  const basket = { sport: "basket", colonne: ["league", "home_team", "away_team"], righe: [["NBA", "A", "B"]] };
+  assert.equal(aggiungiPosizioni(basket, mappa), basket);
+  const gia = { sport: "calcio", colonne: ["League", "Home", "H Rk", "Away", "A Rk"], righe: [] };
+  assert.equal(aggiungiPosizioni(gia, mappa), gia);
+});
+
+test("aggiungiPosizioni funziona anche sulle sezioni miste (scelte): vuote per basket e volley", () => {
+  const { mappa } = parseClassifiche(SEC);
+  const s = { sport: "misto", colonne: ["Sport", "Data", "Lega", "Partita"], righe: [["Calcio", "d", "Serie A", "Inter - Lecce"], ["Basket", "d", "NBA", "A - B"]] };
+  const out = aggiungiPosizioni(s, mappa);
+  assert.deepEqual(out.righe.map((r) => r.slice(4)), [["1", "2"], ["", ""]]);
+});
+
+test("le colonne delle posizioni vanno subito dopo la partita, non in fondo", () => {
+  const { mappa } = parseClassifiche(SEC);
+  const o = aggiungiPosizioni({ sport: "calcio", colonne: ["Date", "League", "Home", "Away", "Prob %"], righe: [["d", "Serie A", "Lecce", "Inter", "70"]] }, mappa);
+  assert.deepEqual(o.colonne, ["Date", "League", "Home", "Away", "Pos. casa", "Pos. ospite", "Prob %"]);
+  assert.deepEqual(o.righe[0], ["d", "Serie A", "Lecce", "Inter", "2", "1", "70"]);
+});
+
+test("parseClassifiche legge la data di aggiornamento di ogni campionato", () => {
+  const col = [...COL, "Aggiornata"];
+  const { leghe } = parseClassifiche({ colonne: col, righe: [[...SEC.righe[0], "2026-11-20"], [...SEC.righe[1], "2026-11-20"], [...SEC.righe[2], "2026-11-28"]] });
+  assert.deepEqual(leghe.map((l) => l.aggiornata), ["2026-11-20", "2026-11-28"]);
+  assert.equal(parseClassifiche(SEC).leghe[0].aggiornata, "");
+});
+
+import { parseClassificheGen } from "../js/classifiche.js";
+
+test("parseClassificheGen (NBA, pallavolo): una tabella per lega con le colonne del feed", () => {
+  const sec = { colonne: ["Paese", "Lega", "Pos", "Squadra", "V", "P", "Forma", "Aggiornata"], righe: [
+    ["USA", "NBA Est", "1", "Boston", "10", "2", "WWL", "2026-11-28"], ["USA", "NBA Est", "2", "Miami", "8", "4", "LWW", "2026-11-28"],
+    ["USA", "NBA Ovest", "1", "Utah", "7", "5", "WWW", "2026-11-27"]] };
+  const { leghe } = parseClassificheGen(sec);
+  assert.deepEqual(leghe.map((l) => [l.id, l.paese, l.lega, l.aggiornata, l.righe.length]), [["USA|NBA Est", "USA", "NBA Est", "2026-11-28", 2], ["USA|NBA Ovest", "USA", "NBA Ovest", "2026-11-27", 1]]);
+  assert.deepEqual(leghe[0].colonne, ["Pos", "Squadra", "V", "P", "Forma"]);
+  assert.deepEqual(leghe[0].righe[1], ["2", "Miami", "8", "4", "LWW"]);
+  assert.deepEqual(parseClassificheGen(undefined).leghe, []);
+});

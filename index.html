@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://api.github.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Pronostici</title>
+<meta name="description" content="Pronostici sportivi, multiple e storico dai dati del proprio repository privato.">
+<meta name="theme-color" content="#0b5c37">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pronostici">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="js/tema.js"></script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <button type="button" class="marchio" data-az="vista" data-v="oggi" aria-label="Pronostici, vai a Oggi"><img src="icons/icon-192.png" alt="" width="30" height="30"><h1>Pronostici</h1></button>
+  <span id="stato" class="stato"></span>
+  <span class="grow"></span>
+  <div class="cerca-box"><input id="cerca" type="search" placeholder="Cerca squadra o campionato" aria-label="Cerca squadra o campionato" autocomplete="off"><div id="risultati" class="risultati" role="listbox" hidden></div></div>
+  <button type="button" data-az="pannello" class="no-tel" aria-controls="pannello">Multipla <span id="n-top" class="pill">0</span> <b id="q-top"></b></button>
+  <button type="button" data-az="aggiorna" class="icona" aria-label="Aggiorna i dati" title="Aggiorna i dati">↻</button>
+  <button type="button" data-az="impostazioni" class="icona" aria-label="Impostazioni" title="Impostazioni">⚙</button>
+</header>
+<div class="progresso" aria-hidden="true"></div>
+<div id="avviso" class="avviso" role="status" hidden></div>
+
+<div class="app">
+  <nav id="lato" class="lato" aria-label="Sezioni"></nav>
+  <main class="centro">
+    <div id="sez-tel-box" class="solo-tel" hidden><select id="sez-tel" data-cambia="sez-tel" aria-label="Sezione"></select></div>
+    <div id="v-oggi" class="vista"></div>
+    <div id="v-sezione" class="vista" hidden></div>
+    <div id="v-costruttore" class="vista" hidden></div>
+    <div id="v-classifiche" class="vista" hidden></div>
+    <div id="v-storico" class="vista" hidden></div>
+  </main>
+  <aside id="pannello" class="pannello" aria-label="Multipla, bollette salvate e analisi">
+    <div class="pan-testa"><div id="pan-tabs" class="pan-tabs" role="tablist"></div><button type="button" class="icona" data-az="chiudi-pannello" aria-label="Chiudi il pannello">×</button></div>
+    <div id="pan-corpo" class="pan-corpo"></div>
+  </aside>
+</div>
+<div class="velo" data-az="chiudi-veli" aria-hidden="true"></div>
+<nav id="basso" class="basso" aria-label="Navigazione"></nav>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog id="dlg" aria-labelledby="imp-titolo">
+  <form method="dialog" id="form-imp">
+    <h3 id="imp-titolo">Impostazioni</h3>
+    <p class="aiuto">Repository privato su cui la VM pubblica. Il token resta solo in questo browser: usane uno limitato a questo repository, con il solo permesso «Contents».</p>
+    <label>Utente GitHub <input name="owner" autocomplete="off"></label>
+    <label>Repository <input name="repo" autocomplete="off"></label>
+    <label>Ramo <input name="branch" placeholder="main" autocomplete="off"></label>
+    <label>Token <span class="unito"><input name="token" type="password" autocomplete="off"><button type="button" data-az="mostra-token">Mostra</button></span></label>
+    <div class="riga"><button type="button" data-az="verifica">Verifica la connessione</button><span id="imp-esito" class="aiuto" role="status"></span></div>
+    <label>Tema <select id="tema" data-cambia="tema"><option value="auto">Come il sistema</option><option value="chiaro">Chiaro</option><option value="scuro">Scuro</option></select></label>
+    <button type="button" id="installa" data-az="installa" hidden>Installa l'app su questo dispositivo</button>
+    <button type="button" id="notifiche" data-az="notifiche">Attiva le notifiche delle analisi</button>
+    <button type="button" class="testo-rosso" data-az="dimentica">Cancella i dati da questo browser</button>
+    <div class="riga fine"><button value="annulla" type="submit" formnovalidate>Annulla</button><button value="ok" class="primario" type="submit">Salva</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-chiedi" aria-labelledby="ch-titolo">
+  <form method="dialog">
+    <h3 id="ch-titolo"></h3><p id="ch-testo"></p><input id="ch-campo" aria-labelledby="ch-titolo" maxlength="80">
+    <div class="riga fine"><button type="submit" value="annulla" formnovalidate>Annulla</button><button id="ch-ok" type="submit" value="ok" class="primario"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-partita" class="largo" aria-labelledby="par-titolo">
+  <form method="dialog" class="chiudi"><button class="icona" aria-label="Chiudi">×</button></form>
+  <div id="par-corpo" class="par-corpo"></div>
+</dialog>
+
+<dialog id="dlg-report" class="pieno" aria-labelledby="rep-titolo">
+  <div class="riga"><h3 id="rep-titolo"></h3><span class="grow"></span><button type="button" id="rep-scarica">Scarica HTML</button><form method="dialog"><button class="icona" aria-label="Chiudi">×</button></form></div>
+  <iframe id="rep-frame" title="Report" sandbox="allow-scripts"></iframe>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

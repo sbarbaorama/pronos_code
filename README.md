@@ -1,0 +1,51 @@
+# Pronostici (app)
+
+Pagina statica (nessuna build) che legge dal repository privato GitHub in cui la VM `betting_max` pubblica:
+
+- `sezioni.json` e `report/*.html`: i report del mattino (solo oggi e domani)
+- `pronostici.json`: bollette, esiti e rendimento
+- `richieste/<id>.json`: richieste di analisi scritte dall'app ed evase dalla VM ogni 2 minuti
+
+L'app scrive nello stesso repository `bollette_salvate.json` e `alias_squadre.json`.
+
+## Installazione
+
+L'app è una PWA: apri https://sbarbaorama.github.io/pronos_code/ e installala.
+
+- **Chrome/Edge su PC e Android**: icona nella barra degli indirizzi, oppure **Impostazioni → Installa l'app**.
+- **iPhone/iPad (Safari)**: Condividi → **Aggiungi alla schermata Home**.
+
+Per provarla in locale serve un piccolo server (i moduli ES non partono da `file://`): `python -m http.server 8080` nella cartella
+dell'app, poi http://localhost:8080.
+
+Al primo avvio, in **Impostazioni**, inserisci utente, repository, ramo e un token GitHub limitato a quel
+repository con il solo permesso sui contenuti. **Verifica la connessione** dice subito se qualcosa non va. Il token resta solo
+nel `localStorage` del browser.
+
+## Uso
+
+- **Oggi**: stato dei dati, prossime partite, miglior valore, scelte più probabili, sezioni d'accordo e contrasti.
+- **Sezioni** (colonna a sinistra): tabelle ordinabili su PC, schede su telefono. Le partite già iniziate spariscono.
+  `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice.
+- **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.
+- **Crea bolletta**: filtri (salvabili con un nome) su tutte le scelte e **Bolletta automatica** a partire da una quota.
+- **Multipla** (colonna a destra): quote modificabili, puntata, probabilità combinata, valore, vincita e avvisi.
+  BankBet riceve una singola se c'è una gamba sola e legge al massimo 20 gambe.
+- **Storico**: rendimento dei progetti, probabilità prevista e reale, bilancio delle bollette inviate. Gli esiti sono automatici
+  quando la VM chiude lo stesso pronostico, altrimenti si segnano in **Salvate**.
+- **Cerca** (tasto `/`): partite e squadre ovunque.
+- Senza rete l'app mostra gli ultimi dati letti.
+
+## Codice
+
+- `js/*.js`: logica senza interfaccia, coperta dai test. `js/ui/*.js`: disegno delle viste. `js/app.js`: avvio ed eventi.
+- Un file nuovo in `js/` va aggiunto all'elenco in `sw.js` (c'è un test che lo controlla); a ogni pubblicazione si alza il numero
+  in `CACHE`.
+- I report HTML si aprono in un riquadro isolato e non possono leggere il token.
+- `old/` e `docs/` restano solo sul PC: sono esclusi da git e non vanno pubblicati.
+
+## Test
+
+```
+node --test
+```

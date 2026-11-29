@@ -1,0 +1,114 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { contrasta, annota, partite } from "../js/consenso.js";
+import { proponi } from "../js/auto.js";
+import { esitoBolletta, esitoGamba, indiceEsiti, rendimento, fasce, conEsiti, riepilogoMie } from "../js/storico.js";
+import { inPreferiti, commuta } from "../js/preferiti.js";
+
+const S = (mercato, selezione, x = {}) => ({ ref: "calcio|2026-11-28|inter - lecce", partita: "Inter - Lecce", sport: "Calcio", lega: "Serie A", quando: "2026-11-28 18:00", giorno: "2026-11-28", mercato, selezione, fonti: ["A"], prob: 60, quota: 1.5, valore: 0, ...x });
+
+test("contrasta: scelte incompatibili sulla stessa partita", () => {
+  const c = (a, b) => contrasta(S(...a), S(...b));
+  assert.ok(c(["1X2", "Inter"], ["1X2", "Lecce"]));
+  assert.ok(c(["1X2", "Inter"], ["Doppia chance", "X2"]));
+  assert.ok(!c(["1X2", "Inter"], ["Doppia chance", "1X"]));
+  assert.ok(c(["Over/Under", "Over 2.5"], ["Over/Under", "Under 1.5"]));
+  assert.ok(!c(["Over/Under", "Over 1.5"], ["Over/Under", "Under 3.5"]));
+  assert.ok(c(["Goal/No Goal", "Goal"], ["Goal/No goal", "No Goal"]));
+  assert.ok(c(["Testa a testa", "Inter"], ["Testa a testa", "Lecce"]));
+  assert.ok(!c(["1X2", "Inter"], ["Over/Under", "Over 1.5"]));
+  assert.ok(!contrasta(S("1X2", "Inter"), S("1X2", "Lecce", { ref: "altra" })));
+});
+
+test("annota mette consenso (sezioni d'accordo) e contrasti su ogni scelta", () => {
+  const pool = annota([S("1X2", "Inter", { fonti: ["Segno 1", "Favorita multi-modello", "Candidate 10:30"] }), S("Doppia chance", "X2"), S("Over/Under", "Over 1.5")]);
+  assert.equal(pool[0].consenso, 3);
+  assert.deepEqual(pool[0].contrasti, ["Doppia chance: X2"]);
+  assert.deepEqual(pool[2].contrasti, []);
+});
+
+test("partite raggruppa le scelte e le ordina per orario", () => {
+  const p = partite([S("1X2", "Inter"), S("Over/Under", "Over 1.5", { prob: 80 }), S("1X2", "Roma", { ref: "z", partita: "Roma - Como", quando: "2026-11-28 12:00" })]);
+  assert.deepEqual(p.map((x) => [x.partita, x.scelte.length]), [["Roma - Como", 1], ["Inter - Lecce", 2]]);
+  assert.equal(p[1].scelte[0].selezione, "Over 1.5");
+});
+
+const POOL = Array.from({ length: 12 }, (_, i) => S("1X2", `T${i}`, { ref: `r${i}`, partita: `T${i} - U${i}`, quota: 1.2 + i * 0.05, prob: 85 - i * 3 }));
+
+test("proponi: quota vicina all'obiettivo, numero di gambe giusto, una scelta per partita", () => {
+  const out = proponi(POOL, { obiettivo: 3, gambe: 4, probMin: 50 });
+  assert.equal(out.length, 3);
+  for (const b of out) {
+    assert.equal(b.scelte.length, 4);
+    assert.equal(new Set(b.scelte.map((r) => r.ref)).size, 4);
+    assert.ok(b.quota >= 2.7 && b.quota <= 3.45, `quota ${b.quota}`);
+    assert.ok(b.vicina);
+  }
+  assert.equal(new Set(out.map((b) => b.scelte.map((r) => r.ref).sort().join())).size, 3);
+});
+
+test("proponi: rispetta probabilita' minima, quote mancanti, scelte in contrasto e casi impossibili", () => {
+  assert.ok(proponi(POOL, { obiettivo: 2, gambe: 2, probMin: 70 }).every((b) => b.scelte.every((r) => r.prob >= 70)));
+  assert.deepEqual(proponi(POOL.map((r) => ({ ...r, quota: null })), { obiettivo: 2, gambe: 2 }), []);
+  assert.deepEqual(proponi(POOL.slice(0, 1), { obiettivo: 2, gambe: 2 }), []);
+  const lontana = proponi(POOL, { obiettivo: 500, gambe: 2, probMin: 50 });
+  assert.equal(lontana[0].vicina, false);
+  assert.ok(proponi(POOL, { obiettivo: 3, gambe: 0, probMin: 50 }).length > 0); // 0 = numero libero
+  assert.equal(proponi(POOL.map((r) => ({ ...r, contrasti: ["x"] })), { obiettivo: 2, gambe: 2, evitaContrasti: true }).length, 0);
+});
+
+test("proponi resta veloce con molte scelte", () => {
+  const grande = Array.from({ length: 1500 }, (_, i) => S("1X2", `T${i}`, { ref: `r${i % 300}`, partita: `P${i % 300}`, quota: 1.1 + (i % 17) / 20, prob: 50 + (i % 45) }));
+  const t = Date.now();
+  assert.equal(proponi(grande, { obiettivo: 10, gambe: 0 }).length, 3);
+  assert.ok(Date.now() - t < 1500);
+});
+
+const PRON = { progetti: {
+  betwin: { rendimento: { 30: { pronostici: 10, chiusi: 8, centrati: 6, profitto: 1.2, roi: 15, serie: [1, 1.2] } }, pronostici: [
+    { tipo: "singola", giorno: "2026-11-27", quando: "2026-11-27T18:00", evento: "Inter - Lecce", risultato: "2-0", scelte: [{ mercato: "1X2", selezione: "Inter", quota: 1.4, prob: 72, esito: "won" }] },
+    { tipo: "singola", giorno: "2026-11-27", quando: "2026-11-27T18:00", evento: "Roma - Como", scelte: [{ mercato: "1X2", selezione: "Roma", quota: 1.4, prob: 75, esito: "lost" }] },
+    { tipo: "bolletta", giorno: "2026-11-27", evento: "Bolletta", scelte: [{ prob: 30, esito: "won", quota: 3 }], selezioni: [{ evento: "Pisa - Bari", mercato: "Over/Under", selezione: "Over 1.5", quando: "2026-11-27T20:00", esito: "won" }] }] },
+  totalcorner: { rendimento: { 30: { segnali: 5, scelte: { over: { etichetta: "Over 0.5", chiusi: 4, centrati: 3 } } } }, pronostici: [] },
+  volleybet: null } };
+
+test("rendimento: una riga per progetto, anche TotalCorner; progetti vuoti saltati", () => {
+  const r = rendimento(PRON, "30");
+  assert.deepEqual(r.map((x) => [x.nome, x.chiusi, x.centrati, x.roi]), [["Calcio (Betwin)", 8, 6, 15], ["TotalCorner live", 4, 3, null]]);
+  assert.deepEqual(rendimento(null, "30"), []);
+});
+
+test("fasce: previsto contro reale, solo singole chiuse", () => {
+  assert.deepEqual(fasce(PRON), [{ da: 70, a: 80, n: 2, centrati: 1, reale: 50, previsto: 73.5 }]);
+});
+
+test("gli esiti delle bollette salvate arrivano dai pronostici chiusi, con l'esito a mano che vince", () => {
+  const idx = indiceEsiti(PRON);
+  const g = (e, m, s, x = {}) => ({ e, m, s, o: 1.5, ...x });
+  assert.equal(esitoGamba(g("inter - lecce", "1X2", "Inter", { q: "2026-11-27 18:00" }), idx), "won");
+  assert.equal(esitoGamba(g("Inter - Lecce", "1X2", "Inter", { q: "2026-11-20 18:00" }), idx), null); // altra data
+  assert.equal(esitoGamba(g("Pisa - Bari", "Over/Under", "Over 1.5", { q: "2026-11-27 20:00" }), idx), "won");
+  assert.equal(esitoGamba(g("Inter - Lecce", "1X2", "Inter"), idx), null); // senza data non si indovina
+  assert.equal(esitoGamba(g("Inter - Lecce", "1X2", "Inter", { x: "lost" }), idx), "lost");
+  assert.equal(esitoBolletta(["won", "won"]), "won");
+  assert.equal(esitoBolletta(["won", null, "lost"]), "lost");
+  assert.equal(esitoBolletta(["won", null]), null);
+  assert.equal(esitoBolletta(["won", "void"]), "won");
+  assert.equal(esitoBolletta(["void"]), "void");
+  assert.equal(esitoBolletta([]), null);
+});
+
+test("riepilogoMie: contano le bollette inviate e chiuse; le gambe rimborsate valgono quota 1", () => {
+  const b = (gambe, puntata, inviata = "x") => ({ gambe, quota: null, puntata, inviata });
+  const l = conEsiti([b([{ e: "1", o: 2, x: "won" }, { e: "2", o: 1.5, x: "void" }], 10), b([{ e: "3", o: 3, x: "lost" }], 5), b([{ e: "4", o: 3 }], 5), b([{ e: "5", o: 3, x: "won" }], 5, null)], new Map());
+  assert.deepEqual(riepilogoMie(l), { inviate: 3, chiuse: 2, vinte: 1, aperte: 1, giocato: 15, utile: 5, roi: 33.3 });
+});
+
+test("preferiti: squadre e campionati, senza badare a maiuscole", () => {
+  let p = commuta({ squadre: [], leghe: [] }, "squadre", "Inter");
+  assert.ok(inPreferiti(p, S("1X2", "x", { partita: "INTER - Lecce" })));
+  assert.ok(!inPreferiti(p, S("1X2", "x", { partita: "Interlaken - Lecce" })));
+  p = commuta(p, "squadre", "inter");
+  assert.ok(!inPreferiti(p, S("1X2", "x")));
+  assert.ok(inPreferiti(commuta(p, "leghe", "serie a"), S("1X2", "x", { lega: "🇮🇹 Serie A (IT)" })));
+});

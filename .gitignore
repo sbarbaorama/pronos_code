@@ -1,0 +1,8 @@
+# solo sul PC, mai su GitHub
+old/
+docs/
+backup/
+*.tar.gz
+.env*
+config.ini
+node_modules/

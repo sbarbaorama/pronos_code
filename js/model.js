@@ -1,0 +1,205 @@
+// Dati dell'app: sezioni dal feed della VM (sezioni.json) + TotalCorner live e bollette (pronostici.json).
+
+const HEAD = ["Data", "Partita", "Lega", "Pronostico", "Quota", "Prob. %"];
+
+export const dateColumn = (colonne) => colonne.findIndex((c) => ["Date", "Data", "date"].includes(c));
+
+function fromItems(id, titolo, sport, items, giorni) {
+  const righe = [], gambe = [], dettagli = [];
+  for (const it of items) {
+    const day = String(it.giorno || it.quando || "").slice(0, 10);
+    if (giorni.length && !giorni.includes(day)) continue;
+    const s = (it.scelte || [])[0] || {};
+    const quota = s.quota ? Number(s.quota) : 0;
+    const when = String(it.quando || it.giorno || "").replace("T", " ");
+    righe.push([when, it.evento || "", it.comp || "", s.selezione || s.etichetta || "", quota ? quota.toFixed(2) : "",
+      s.prob != null ? String(s.prob) : ""]);
+    const sel = (it.selezioni || []).map((x) => ({ quando: String(x.quando || "").replace("T", " "), evento: x.evento || "",
+      mercato: x.mercato || "", selezione: x.selezione || "", quota: x.quota ? Number(x.quota).toFixed(2).replace(".", ",") : "", esito: x.esito || "" }));
+    dettagli.push(sel);
+    gambe.push(it.selezioni?.length
+      ? it.selezioni.map((x) => ({ e: x.evento || "", m: x.mercato || titolo, s: x.selezione || "", o: x.quota ? Number(x.quota) : 0 }))
+      : [{ e: it.evento || "", m: s.mercato || titolo, s: s.selezione || s.etichetta || "", o: quota }]);
+  }
+  return { id, titolo, sport, colonne: HEAD, righe, gambe, dettagli, html: null };
+}
+
+// --- tempo -------------------------------------------------------------------------------------
+const dd = (n) => String(n).padStart(2, "0");
+export const isoGiorno = (d) => `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`;
+const isoMinuto = (d) => `${isoGiorno(d)} ${dd(d.getHours())}:${dd(d.getMinutes())}`;
+
+// La partita e' gia' iniziata? Senza un'ora precisa non si sa: false.
+export const iniziata = (quando, adesso = new Date()) => {
+  const t = String(quando ?? "").replace("T", " ").slice(0, 16);
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(t) && t <= isoMinuto(adesso);
+};
+
+// Copia della sezione senza le partite gia' iniziate. Bollette, classifiche e sezioni senza data restano come sono.
+export function nascondiIniziate(sec, adesso = new Date()) {
+  const di = dateColumn(sec.colonne || []);
+  if (di < 0 || sec.gambe || String(sec.id).startsWith("classifiche")) return sec;
+  return { ...sec, righe: sec.righe.filter((r) => !iniziata(r[di], adesso)) };
+}
+
+const spostato = (d, n) => isoGiorno(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+
+export function nomeGiorno(giorno, adesso = new Date()) {
+  const noti = { [spostato(adesso, 0)]: "Oggi", [spostato(adesso, 1)]: "Domani", [spostato(adesso, -1)]: "Ieri" };
+  return noti[giorno] || `${giorno.slice(8, 10)}/${giorno.slice(5, 7)}`;
+}
+
+// Freschezza dei dati: la VM ripubblica solo se qualcosa cambia, quindi conta il giorno del feed, non l'ora.
+export function statoDati(feed, adesso = new Date()) {
+  if (!feed?.generato) return { vecchio: true, testo: "In attesa della VM" };
+  const g = String(feed.generato), giorno = g.slice(0, 10), ora = g.slice(11, 16), nome = nomeGiorno(giorno, adesso);
+  if (nome === "Oggi") return { vecchio: (feed.giorni?.[0] || giorno) < isoGiorno(adesso), testo: `Aggiornato oggi alle ${ora}` };
+  return { vecchio: true, testo: `Dati ${nome === "Ieri" ? "di ieri" : `del ${nome}`}, ore ${ora}` };
+}
+
+// Sezioni tolte dall'app (un feed vecchio puo' ancora contenerle).
+const DISMESSE = ["calcio_modello_book", "calcio_1x2"];
+const IDENT = ["date", "Date", "Data", "home_team", "away_team", "Home", "Away", "Casa", "Ospite", "game", "pick", "market"];
+
+// La stessa partita (data + squadre) compare una volta sola, nella posizione della prima e con i valori dell'ultima.
+export function dedupe(colonne, righe) {
+  const idx = IDENT.map((c) => colonne.indexOf(c)).filter((i) => i >= 0);
+  if (idx.length < 2) return righe;
+  const found = new Map();
+  for (const r of righe) found.set(idx.map((i) => r[i]).join("\u0001"), r);
+  return [...found.values()];
+}
+
+// Elenco ordinato delle sezioni: quelle del feed della VM, poi le bollette (da pronostici.json).
+export function buildSections(feed, pron) {
+  const out = [];
+  const giorni = feed?.giorni || [];
+  for (const [id, s] of Object.entries(feed?.sezioni || {})) {
+    if (DISMESSE.includes(id)) continue;
+    out.push({ id, ...s, righe: dedupe(s.colonne || [], s.righe || []), gambe: null });
+  }
+  const prog = pron?.progetti || {};
+  const bollette = Object.entries(prog).filter(([nome]) => nome !== "totalcorner")
+    .flatMap(([, p]) => (p?.pronostici || []).filter((x) => x.tipo === "bolletta"));
+  if (bollette.length) out.push(fromItems("bollette", "Bollette", "misto", bollette, giorni));
+  return out;
+}
+
+export function filterRows(sec, { day = "", q = "" } = {}) {
+  const di = dateColumn(sec.colonne);
+  const needle = q.trim().toLowerCase();
+  const out = [];
+  sec.righe.forEach((r, i) => {
+    if (day && di >= 0 && String(r[di]).slice(0, 10) !== day) return;
+    if (needle && !r.join(" ").toLowerCase().includes(needle)) return;
+    out.push({ riga: r, i });
+  });
+  return out;
+}
+
+export function toCsv(colonne, righe) {
+  const cell = (v) => (/[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ""));
+  return [colonne, ...righe].map((r) => r.map(cell).join(",")).join("\n") + "\n";
+}
+
+// Risposte della VM (HTML di Telegram): si escapa tutto e si riammettono solo b, i, code.
+export function safeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/&lt;(\/?)(b|i|code)&gt;/g, "<$1$2>");
+}
+
+// --- ordinamento, formattazione, colonne -----------------------------------------------------
+const NUM = /^-?\d+([.,]\d+)?$/;
+const toNum = (v) => Number(String(v).replace(",", "."));
+const PESO = { BASSA: 1, LOW: 1, MEDIA: 2, MEDIUM: 2, ALTA: 3, HIGH: 3 };
+
+// Ordina [{riga, i}] per la colonna col; i vuoti restano sempre in fondo. col < 0 = ordine originale.
+export function sortRows(rows, col, dir = "asc") {
+  if (col < 0) return [...rows];
+  const sign = dir === "desc" ? -1 : 1;
+  return rows.map((r, k) => [r, k]).sort(([a, ka], [b, kb]) => {
+    const x = String(a.riga[col] ?? ""), y = String(b.riga[col] ?? "");
+    if (!x && !y) return ka - kb;
+    if (!x) return 1;
+    if (!y) return -1;
+    const px = PESO[x.toUpperCase()], py = PESO[y.toUpperCase()];
+    const c = px && py ? px - py : NUM.test(x) && NUM.test(y) ? toNum(x) - toNum(y) : x.localeCompare(y, "it", { sensitivity: "base" });
+    return c ? sign * c : ka - kb;
+  }).map(([r]) => r);
+}
+
+const QUOTA = /^(q[.\s]|q[1x2]$|quota|odds?$|odd_|fair_)/i;
+const TEAM = /^(home|away|home_team|away_team|casa|ospite)$/i;
+const PICK = /^(segno|selezione|pick|favorite|favorite_team|favourite_team|favorita|team|best)$/i;
+const PERC = /prob.*%|^finale|^[ou]\d[.,]\d%?$|^gg\s*%?$/i;
+const PROB = /(^|_)prob($|_)|^p$|_p$/i;
+const LEVEL = { ALTA: "alta", HIGH: "alta", MEDIA: "media", MEDIUM: "media", BASSA: "bassa", LOW: "bassa" };
+const it = (n, d) => n.toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: d });
+
+// Testo da mostrare e classi CSS di una cella, dal nome della colonna e dal valore grezzo.
+export function formatCell(col, value) {
+  const v = String(value ?? "").trim();
+  if (/^(date|data)$/i.test(col)) {
+    const m = v.match(/^\d{4}-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}))?/);
+    return { text: m ? `${m[2]}/${m[1]}${m[3] ? " " + m[3] : ""}` : v, cls: "date" };
+  }
+  if (/(^|\s)rk$|^pos\. /i.test(col)) {
+    const n = toNum(v);
+    return { text: v, cls: `num rk${NUM.test(v) ? (n <= 4 ? " rk-alta" : n >= 11 ? " rk-bassa" : "") : ""}` };
+  }
+  if (/form$/i.test(col)) return { text: v.toUpperCase().replace(/[^WDL]/g, ""), cls: "forma" };
+  if (/fiducia|confidence/i.test(col)) {
+    const lv = LEVEL[v.toUpperCase()];
+    return { text: v.toUpperCase(), cls: lv ? `badge ${lv}` : "badge" };
+  }
+  if (TEAM.test(col)) return { text: v, cls: "forte squadra" };
+  if (PICK.test(col)) return { text: v, cls: `forte pick${/^goal$/i.test(v) ? " goal" : /^no goal$/i.test(v) ? " nogoal" : ""}` };
+  if (/equa$/i.test(col) && NUM.test(v)) return { text: toNum(v).toFixed(2).replace(".", ","), cls: "num" };
+  if (QUOTA.test(col) && (!v || NUM.test(v))) return { text: v ? toNum(v).toFixed(2).replace(".", ",") : "", cls: "num quota" };
+  if (NUM.test(v)) {
+    const n = toNum(v), p1 = Math.round(n * 10) / 10;
+    if (/^valore/i.test(col)) return { text: `${n > 0 ? "+" : ""}${it(p1, 1)}%`, cls: n >= 0 ? "num pos" : "num neg" };
+    if (PROB.test(col) && Math.abs(n) <= 1 && !Number.isInteger(n)) return { text: `${it(n * 100, 0)}%`, cls: "num prob" };
+    if (PERC.test(col) && n >= 0 && n <= 100) return { text: `${it(p1, 1)}%`, cls: "num prob" };
+    return { text: Number.isInteger(n) ? String(n) : it(Math.round(n * 10) / 10, 1), cls: "num" };
+  }
+  return { text: v, cls: "testo" };
+}
+
+const LABELS = { date: "Data", data: "Data", league: "Lega", league_name: "Lega", home: "Casa", home_team: "Casa",
+  away: "Ospite", away_team: "Ospite", favorite_team: "Favorita", favorite_prob: "Prob. fav.", favorite: "Fav." };
+
+export function label(col) {
+  const k = String(col).toLowerCase();
+  if (LABELS[k]) return LABELS[k];
+  return /^[a-z0-9]+(_[a-z0-9]+)+$/.test(col) ? col[0].toUpperCase() + col.slice(1).replace(/_/g, " ") : col;
+}
+
+export const toggleHidden = (hidden, name) => (hidden.includes(name) ? hidden.filter((h) => h !== name) : [...hidden, name]);
+
+// Colonne tecniche nascoste di partenza nelle sezioni larghe; "Mostra tutte" le riporta in vista.
+const NASCOSTE = {
+  calcio_favorita: ["Margine", "Concordi", "Calo q. %", "Ens 1%", "Ens X%", "Ens 2%", "Q1", "QX", "Q2", "xG H", "xG A", "Best", "O2.5%", "GG%", "Modo"],
+  calcio_segno1: ["Calo q. %", "1 %", "X %", "2 %", "xG H", "xG A", "Best", "Top 3 score", "O1.5", "O2.5", "O3.5", "Modo"],
+  calcio_over15: ["Country", "Pl_H", "Pl_A", "O3.5", "Modo"],
+  basket_favorite: ["fair_home", "fair_away", "margin"],
+};
+export const defaultHidden = (id, colonne) => (NASCOSTE[id] || []).filter((c) => colonne.includes(c));
+
+// Voci del menu "Ordina" (telefono): ordine originale + crescente/decrescente per ogni colonna visibile.
+export function sortOptions(colonne, hidden = []) {
+  const out = [{ value: "-1", label: "Ordine originale" }];
+  colonne.forEach((c, i) => {
+    if (hidden.includes(c)) return;
+    out.push({ value: `${i}:asc`, label: `${label(c)} ▲` }, { value: `${i}:desc`, label: `${label(c)} ▼` });
+  });
+  return out;
+}
+
+// Nota sotto la tabella di una sezione.
+export function notaSezione(id, sport) {
+  if (id === "calcio_prime_ultime") return "Il risultato dell'ultima partita giocata è quello più a sinistra.";
+  if (sport === "volley") return "Il volley non ha ancora le quote: le gambe senza quota restano fuori dal totale.";
+  return "";
+}

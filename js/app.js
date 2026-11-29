@@ -1,0 +1,273 @@
+// Avvio dell'app: lettura dei dati, navigazione, ricerca, impostazioni e smistamento degli eventi.
+import { $, esc, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, fmtQuando, plur } from "./ui/base.js";
+import { buildSections, nascondiIniziate, statoDati } from "./model.js";
+import { buildPool, chiaveScelta } from "./builder.js";
+import { annota, partite } from "./consenso.js";
+import { parseClassifiche, parseClassificheGen, aggiungiPosizioni } from "./classifiche.js";
+import { caricaSalvate } from "./salvate.js";
+import { caricaAlias } from "./alias.js";
+import { parseDati } from "./dati.js";
+import { indiceEsiti } from "./storico.js";
+import { inPreferiti } from "./preferiti.js";
+import { Repo, messaggioErrore } from "./repo.js";
+import { scriviCache, leggiCache, svuotaCache } from "./cache.js";
+import { renderPannello, pannello, pannelloAperto, controllaRichieste, richiesteAperte, richiesteNuove, totaleTesto } from "./ui/multipla.js";
+import { renderSezione, lista, sezione } from "./ui/sezione.js";
+import { renderCostruttore, renderRisultati } from "./ui/costruttore.js";
+import { renderClassifiche } from "./ui/classifiche.js";
+import { renderOggi, renderStorico, renderPartita } from "./ui/pagine.js";
+
+const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, classifiche: renderClassifiche, storico: renderStorico };
+const STRUMENTI = [["oggi", "🏠", "Oggi"], ["costruttore", "🎫", "Crea bolletta"], ["classifiche", "📊", "Classifiche"], ["storico", "📈", "Storico"]];
+const SPORT = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
+// scorciatoie dell'app installata: ?vista=costruttore
+const chiesta = new URLSearchParams(location.search).get("vista");
+if (VISTE[chiesta]) { state.vista = chiesta; history.replaceState(null, "", location.pathname); }
+if (!VISTE[state.vista]) state.vista = "oggi";
+
+// --- dati --------------------------------------------------------------------------------------
+// Tutto quello che deriva dai dati grezzi: sezioni con le posizioni, scelte, partite, consenso.
+function ricalcola() {
+  const adesso = new Date(), extra = { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa };
+  state.grezze = buildSections(state.feed, state.pron).map((s) => nascondiIniziate(s, adesso));
+  state.class = parseClassifiche(state.grezze.find((s) => s.id === "classifiche"));
+  state.class2 = { basket: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_basket")), volley: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_volley")) };
+  extra.basket = state.class2.basket.mappa; extra.volley = state.class2.volley.mappa;
+  state.sections = state.grezze.map((s) => (s.id.startsWith("classifiche") ? s : aggiungiPosizioni(s, state.class.mappa, extra, state.alias)));
+  state.dati = parseDati(state.grezze.find((s) => s.id === "calcio_dati"));
+  state.pool = annota(buildPool(state.sections, state.class.mappa, extra, state.alias, state.dati));
+  for (const r of state.pool) r.pref = inPreferiti(state.pref, r);
+  state.indice = new Map(state.pool.map((r) => [chiaveScelta(r), r]));
+  state.partite = partite(state.pool);
+  state.indiceEsiti = indiceEsiti(state.pron);
+  state.reg.clear();
+  state.calcolato = adesso.getTime();
+}
+
+let ultimi = {}, inCorso = false, ultimaLettura = 0;
+async function refresh(aMano = false) {
+  if (inCorso) return;
+  const r = repo();
+  if (!r.ready) {
+    state.caricamento = false;
+    warn("Apri Impostazioni e inserisci utente, repository e token del repository privato.");
+    render();
+    return;
+  }
+  inCorso = true;
+  document.body.classList.add("caricando");
+  let cambiato = false;
+  try {
+    const [f, p, s, a] = await Promise.all([r.getJson("sezioni.json"), r.getJson("pronostici.json"),
+      caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias)]);
+    if (r !== repo()) return; // le impostazioni sono cambiate nel frattempo
+    cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || state.offline || state.caricamento;
+    ultimi = { f, p };
+    Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, offline: false });
+    ultimaLettura = Date.now();
+    warn(f ? "" : "sezioni.json non c'è: la VM lo pubblica dopo i report del mattino. Se manca sempre, controlla utente, repository e ramo in Impostazioni.");
+    if (cambiato) scriviCache("ultimo", { feed: state.feed, pron: state.pron, salvate: s, alias: Object.fromEntries(a) });
+    if (aMano) toast(cambiato ? "Dati aggiornati" : "Nessuna novità dalla VM");
+  } catch (e) {
+    cambiato ||= state.caricamento || !state.offline;
+    state.offline = true;
+    warn(`${messaggioErrore(e)}${state.feed ? " Intanto vedi gli ultimi dati salvati." : ""}`);
+  } finally {
+    inCorso = false;
+    state.caricamento = false;
+    document.body.classList.remove("caricando");
+  }
+  // anche senza novita' le partite che iniziano vanno tolte
+  const prima = state.pool.length;
+  ricalcola();
+  if (cambiato || state.pool.length !== prima) render(); else renderNav();
+}
+
+// --- disegno -----------------------------------------------------------------------------------
+function renderNav() {
+  const st = statoDati(state.feed), nuove = richiesteNuove();
+  $("stato").textContent = state.offline && state.feed ? `${st.testo} (senza rete)` : st.testo;
+  $("stato").className = `stato ${st.vecchio || state.offline ? "vecchio" : ""}`;
+  document.title = `${nuove ? `(${nuove}) ` : ""}Pronostici`;
+  const attiva = state.vista === "sezione" ? sezione()?.id : null;
+  $("lato").innerHTML = `<div class="gruppo">${STRUMENTI.map(([k, i, t]) => `<button type="button" class="voce ${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}><span><i aria-hidden="true">${i}</i> ${t}</span></button>`).join("")}</div>
+    ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ICONE[k]} ${t}</h4>${ss.map((s) => `<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/^./, (c) => c.toUpperCase()))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
+  $("sez-tel").innerHTML = SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<optgroup label="${t}">${ss.map((s) => `<option value="${esc(s.id)}"${attiva === s.id ? " selected" : ""}>${esc(s.titolo)} (${s.righe.length})</option>`).join("")}</optgroup>` : ""; }).join("");
+  $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;
+  const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
+  $("basso").innerHTML = [["vista", "oggi", "🏠", "Oggi"], ["vista", "sezione", "📋", "Pronostici"], ["vista", "costruttore", "🎫", "Crea"], ["pannello", "", "🧾", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "☰", "Altro"]]
+    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["classifiche", "storico"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "gamba", "gambe")}` : t}"><i aria-hidden="true">${i}</i><span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
+}
+
+function mostraVista() {
+  for (const k of Object.keys(VISTE)) $(`v-${k}`).hidden = k !== state.vista;
+}
+function renderVista() {
+  mostraVista();
+  VISTE[state.vista]();
+}
+
+// Ridisegna tutto senza perdere il fuoco da tastiera sulla casella o sul pulsante usato.
+function render() {
+  const a = document.activeElement, d = a?.dataset;
+  const chi = d?.k && d.cambia ? `[data-cambia="${d.cambia}"][data-k="${CSS.escape(d.k)}"]` : null;
+  const dove = a?.closest("dialog, main, aside");
+  renderNav();
+  // in Crea bolletta, se cambia solo la multipla, i filtri restano fermi
+  if (state.vista === "costruttore" && $("cos-ris") && state.calcolato === render.calcolato) { mostraVista(); renderRisultati(); } else renderVista();
+  render.calcolato = state.calcolato;
+  renderPannello();
+  renderPartita();
+  if (chi) (dove?.isConnected ? dove : document).querySelector(chi)?.focus({ preventScroll: true });
+}
+Object.assign(disegna, { tutto: render, multipla: renderPannello, vista: renderVista, nav: renderNav, ricalcola: () => { ricalcola(); render(); } });
+
+function vai(v) {
+  state.vista = v;
+  save("pronos.vista", v);
+  document.body.classList.remove("pannello-aperto", "lato-aperto");
+  render();
+  scrollTo(0, 0);
+}
+azioni.vista = (d) => vai(d.v);
+azioni.sezione = (d) => { state.sec = d.v; save("pronos.sezione", d.v); vai("sezione"); };
+azioni.menu = () => { document.body.classList.remove("pannello-aperto"); document.body.classList.toggle("lato-aperto"); renderNav(); };
+azioni["chiudi-veli"] = () => { document.body.classList.remove("lato-aperto", "pannello-aperto"); renderNav(); };
+cambi["sez-tel"] = (d, el) => azioni.sezione({ v: el.value });
+azioni.aggiorna = () => refresh(true);
+
+// --- ricerca globale ---------------------------------------------------------------------------
+function renderRicerca() {
+  const q = state.q.trim().toLowerCase(), box = $("risultati");
+  if (q.length < 2) { box.hidden = true; return; }
+  const p = state.partite.filter((x) => `${x.partita} ${x.lega}`.toLowerCase().includes(q)).slice(0, 8);
+  const squadre = [...state.class.leghe.flatMap((l) => l.righe.map((r) => ({ t: r.squadra, l, pos: r.pos, sport: "calcio" }))),
+    ...["basket", "volley"].flatMap((s) => state.class2[s].leghe.flatMap((l) => l.righe.map((r) => ({ t: r[l.colonne.indexOf("Squadra")], l, pos: r[l.colonne.indexOf("Pos")], sport: s }))))]
+    .filter((x) => String(x.t).toLowerCase().includes(q)).slice(0, 5);
+  box.innerHTML = (p.length ? `<h4>Partite</h4>${p.map((x) => `<button type="button" role="option" data-az="cerca-partita" data-ref="${esc(x.ref)}"><span>${ICONE[x.sport] || ""} <b>${esc(x.partita)}</b></span><small>${esc(fmtQuando(x.quando))} · ${esc(x.lega)} · ${plur(x.scelte.length, "pronostico", "pronostici")}</small></button>`).join("")}` : "")
+    + (squadre.length ? `<h4>Classifiche</h4>${squadre.map((x) => `<button type="button" role="option" data-az="cerca-squadra" data-s="${x.sport}" data-id="${esc(x.l.id)}"><span>${ICONE[x.sport]} <b>${esc(x.t)}</b></span><small>${esc(x.pos)}ª in ${esc(x.l.lega)}</small></button>`).join("")}` : "")
+    || '<div class="vuoto">Nessun risultato.</div>';
+  box.hidden = false;
+}
+const pulisciCerca = () => { state.q = ""; $("cerca").value = ""; $("risultati").hidden = true; };
+azioni["cerca-partita"] = (d) => { pulisciCerca(); azioni.partita(d); if (state.vista !== "costruttore") renderVista(); };
+azioni["cerca-squadra"] = (d) => {
+  pulisciCerca();
+  state.cl.sport = d.s;
+  state.cl[d.s === "calcio" ? "lega" : `cl_${d.s}`] = d.id;
+  vai("classifiche");
+};
+$("cerca").addEventListener("input", (e) => {
+  state.q = e.target.value;
+  if (["sezione", "classifiche"].includes(state.vista)) renderVista();
+  renderRicerca();
+});
+$("cerca").addEventListener("focus", renderRicerca);
+$("cerca").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("risultati").querySelector("button")?.click();
+  if (e.key === "ArrowDown") { e.preventDefault(); $("risultati").querySelector("button")?.focus(); }
+  if (e.key === "Escape") { pulisciCerca(); renderVista(); }
+});
+
+// --- impostazioni e tema -----------------------------------------------------------------------
+const dlg = $("dlg"), form = $("form-imp"), CAMPI = ["owner", "repo", "branch", "token"];
+const leggiForm = () => { const c = Object.fromEntries(CAMPI.map((k) => [k, form.elements[k].value.trim()])); c.branch ||= "main"; return c; };
+azioni.impostazioni = () => {
+  for (const k of CAMPI) form.elements[k].value = state.cfg[k] || "";
+  $("imp-esito").textContent = "";
+  $("tema").value = load("pronos.tema", "auto");
+  $("notifiche").hidden = !globalThis.Notification || Notification.permission === "granted";
+  dlg.showModal();
+};
+azioni.verifica = async () => {
+  const r = new Repo(leggiForm());
+  const di = (t) => { $("imp-esito").textContent = t; };
+  if (!r.ready) { di("Compila utente, repository e token."); return; }
+  di("Controllo in corso…");
+  try { di((await r.getText("sezioni.json")) ? "Connessione riuscita." : "Il repository risponde, ma sezioni.json non c'è (o il nome del repository è sbagliato)."); } catch (e) { di(messaggioErrore(e)); }
+};
+azioni["mostra-token"] = (d, el) => { const t = form.elements.token, v = t.type === "password"; t.type = v ? "text" : "password"; el.textContent = v ? "Nascondi" : "Mostra"; };
+azioni.notifiche = async () => { const p = await Notification.requestPermission(); $("notifiche").hidden = p === "granted"; toast(p === "granted" ? "Notifiche attive" : "Notifiche non attivate"); };
+azioni.dimentica = async () => {
+  dlg.close();
+  if (!(await chiedi({ titolo: "Cancella i dati da questo browser", testo: "Toglie token, multipla, filtri, preferiti e dati salvati qui. Bollette e abbinamenti nel repository restano.", ok: "Cancella", pericolo: true }))) return;
+  for (const k of Object.keys(localStorage)) if (k.startsWith("pronos.")) localStorage.removeItem(k);
+  await svuotaCache();
+  location.reload();
+};
+cambi.tema = (d, el) => {
+  save("pronos.tema", el.value);
+  if (el.value === "auto") delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = el.value;
+};
+form.addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "ok") return;
+  const nuovo = leggiForm();
+  if (nuovo.owner !== state.cfg.owner || nuovo.repo !== state.cfg.repo || nuovo.branch !== state.cfg.branch) {
+    await svuotaCache();
+    Object.assign(state, { feed: null, pron: null, salvate: [], alias: new Map() });
+  }
+  state.cfg = nuovo;
+  save("pronos.cfg", nuovo);
+  nuovoRepo();
+  ultimi = {};
+  inCorso = false;
+  state.caricamento = true;
+  ricalcola();
+  render();
+  refresh();
+});
+
+// --- eventi ------------------------------------------------------------------------------------
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-az]");
+  if (el) azioni[el.dataset.az]?.(el.dataset, el);
+  for (const d of document.querySelectorAll("details.pop[open]")) if (!d.contains(e.target) && e.target.isConnected) d.open = false;
+  if (!e.target.closest(".cerca-box")) $("risultati").hidden = true;
+});
+document.addEventListener("change", (e) => { const d = e.target.dataset; if (d?.cambia) cambi[d.cambia]?.(d, e.target); });
+document.addEventListener("input", (e) => { const d = e.target.dataset; if (d?.scrivi) scritture[d.scrivi]?.(d, e.target); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && !document.querySelector("dialog[open]")) { e.preventDefault(); $("cerca").focus(); }
+  if (e.key === "Escape" && !document.querySelector("dialog[open]")) azioni["chiudi-veli"]();
+});
+// un clic fuori chiude la scheda della partita e il report
+for (const id of ["dlg-partita", "dlg-report"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).close(); });
+$("dlg-report").addEventListener("close", () => { $("rep-frame").srcdoc = ""; });
+matchMedia("(max-width:700px)").addEventListener("change", render);
+matchMedia("(min-width:1200px)").addEventListener("change", () => { document.body.classList.remove("pannello-aperto"); render(); });
+
+// Con la pagina nascosta non si legge niente (tranne le richieste aperte, piu' di rado).
+let giro = 0;
+setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+setInterval(() => { giro++; if (richiesteAperte().length && (!document.hidden || giro % 3 === 0)) controllaRichieste(); }, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ultimaLettura > 60000) { refresh(); controllaRichieste(); } });
+addEventListener("online", () => refresh());
+
+if (!load("pronos.pannello", true)) document.body.classList.add("senza-pannello");
+ricalcola();
+render();
+const nota = repo().ready ? await leggiCache("ultimo") : null;
+if (nota?.feed && !state.feed) {
+  Object.assign(state, { feed: nota.feed, pron: nota.pron, salvate: nota.salvate || [], alias: new Map(Object.entries(nota.alias || {})) });
+  ricalcola();
+  render();
+}
+refresh().then(controllaRichieste);
+
+// --- app installabile --------------------------------------------------------------------------
+let installa = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installa = e; $("installa").hidden = false; });
+addEventListener("appinstalled", () => { installa = null; $("installa").hidden = true; toast("App installata"); });
+azioni.installa = async () => {
+  const e = installa;
+  if (!e) return;
+  installa = null;
+  $("installa").hidden = true;
+  dlg.close();
+  await e.prompt();
+};
+if ("serviceWorker" in navigator) {
+  const prima = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (prima) toast("C'è una nuova versione dell'app", "Aggiorna", () => location.reload()); });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}

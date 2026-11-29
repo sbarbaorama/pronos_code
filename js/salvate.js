@@ -1,0 +1,42 @@
+// Bollette salvate nel repo dati (bollette_salvate.json), da inviare a BankBet in un secondo momento.
+import { totalOdds, gambaPulita, num } from "./slip.js";
+
+export const FILE_SALVATE = "bollette_salvate.json";
+const dd = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}T${dd(d.getHours())}:${dd(d.getMinutes())}`;
+
+export const nomeDefault = (legs, now = new Date()) =>
+  `Multipla ${dd(now.getDate())}/${dd(now.getMonth() + 1)} · ${legs.length} ${legs.length === 1 ? "gamba" : "gambe"}`;
+
+// Una bolletta: copia delle gambe, quota totale (null se manca una quota), data di creazione e di invio, puntata se c'e'.
+export function nuovaBolletta(legs, nome, now = new Date(), id = `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, puntata = null) {
+  const gambe = legs.map(gambaPulita);
+  const b = { id, nome: String(nome || "").trim() || nomeDefault(legs, now), creata: iso(now), gambe, quota: totalOdds(gambe), inviata: null };
+  if (num(puntata) > 0) b.puntata = num(puntata);
+  return b;
+}
+
+const elenco = (d) => (Array.isArray(d?.bollette) ? d.bollette : []);
+
+export async function caricaSalvate(repo) {
+  return elenco((await repo.getJson(FILE_SALVATE))?.data);
+}
+
+// Rilegge il file, applica la modifica e riscrive: le bollette salvate da un altro dispositivo restano.
+async function modifica(repo, fn, messaggio) {
+  const doc = await repo.modificaJson(FILE_SALVATE, (d) => ({ versione: 1, bollette: fn(elenco(d)) }), messaggio);
+  return doc.bollette;
+}
+const aggiorna = (repo, id, fn, messaggio) => modifica(repo, (l) => l.map((b) => (b.id === id ? fn(b) : b)), messaggio);
+
+export const salvaBolletta = (repo, b) => modifica(repo, (l) => [...l.filter((x) => x.id !== b.id), b], `bolletta salvata: ${b.nome}`);
+export const eliminaBolletta = (repo, id) => modifica(repo, (l) => l.filter((b) => b.id !== id), "bolletta eliminata");
+export const segnaInviata = (repo, id, now = new Date()) =>
+  aggiorna(repo, id, (b) => ({ ...b, inviata: iso(now) }), "bolletta inviata a BankBet");
+
+// Esito di una gamba segnato a mano: "won", "lost", "void" oppure "" per tornare all'esito automatico.
+export const segnaEsito = (repo, id, n, esito) => aggiorna(repo, id, (b) => ({ ...b, gambe: b.gambe.map((g, i) => {
+  if (i !== n) return g;
+  const { x, ...resto } = g;
+  return esito ? { ...resto, x: esito } : resto;
+}) }), "esito di una gamba");

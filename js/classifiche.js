@@ -1,0 +1,143 @@
+// Classifiche dei campionati (sezione "classifiche" del feed) e posizioni da affiancare ai pronostici.
+
+import { trovaAlias, norm as normA, pulisciLega, SPORT } from "./alias.js";
+
+const n = (v) => { const x = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(x) && String(v ?? "").trim() !== "" ? x : 0; };
+const norm = normA;
+const chiave = (lega, squadra) => `${norm(pulisciLega(lega))}|${norm(squadra)}`;
+
+// {leghe: [{id, paese, lega, righe}], mappa: Map("lega|squadra" -> posizione)}
+export function parseClassifiche(sec) {
+  const col = sec?.colonne || [], idx = (c) => col.indexOf(c);
+  const blocco = (r, p) => Object.fromEntries(["G", "V", "N", "P", "GF", "GS"].map((k) => [k.toLowerCase(), n(r[idx(`${p} ${k}`)])]));
+  const leghe = [], per = new Map(), mappa = new Map();
+  for (const r of sec?.righe || []) {
+    const paese = r[idx("Paese")] || "", lega = r[idx("Lega")] || "", id = `${paese}|${lega}`;
+    if (!per.has(id)) { const l = { id, paese, lega, aggiornata: r[idx("Aggiornata")] || "", righe: [] }; per.set(id, l); leghe.push(l); }
+    const riga = { pos: n(r[idx("Pos")]), squadra: r[idx("Squadra")] || "", pt: n(r[idx("Pt")]), g: n(r[idx("G")]), v: n(r[idx("V")]),
+      n: n(r[idx("N")]), p: n(r[idx("P")]), gf: n(r[idx("GF")]), gs: n(r[idx("GS")]), dr: n(r[idx("DR")]),
+      casa: blocco(r, "Casa"), fuori: blocco(r, "Fuori"), forma: r[idx("Forma")] || "" };
+    per.get(id).righe.push(riga);
+    const k = chiave(lega, riga.squadra);
+    if (!mappa.has(k)) mappa.set(k, riga.pos);
+  }
+  return { leghe, mappa };
+}
+
+// Tabella totale, solo casa o solo fuori; casa e fuori sono ordinate per punti, differenza reti e gol fatti.
+export function tabella(lega, vista = "totale") {
+  if (vista === "totale") return lega.righe.map((r) => ({ ...r }));
+  const righe = lega.righe.map((r) => {
+    const b = r[vista];
+    return { squadra: r.squadra, forma: r.forma, g: b.g, v: b.v, n: b.n, p: b.p, gf: b.gf, gs: b.gs, pt: 3 * b.v + b.n, dr: b.gf - b.gs };
+  });
+  righe.sort((a, b) => b.pt - a.pt || b.dr - a.dr || b.gf - a.gf);
+  return righe.map((r, i) => ({ ...r, pos: i + 1 }));
+}
+
+// [posizione casa, posizione ospite]; null dove la squadra o la lega non sono in classifica.
+export function posizioni(mappa, lega, casa, ospite) {
+  const p = (s) => (mappa.get(chiave(lega, s)) ?? null);
+  return [p(casa), p(ospite)];
+}
+
+const TROVA = { lega: ["League", "Lega", "league"], casa: ["Home", "Casa", "home_team", "home"], osp: ["Away", "Ospite", "away_team", "away"], partita: ["Partita", "game"] };
+const first = (col, nomi) => nomi.map((x) => col.indexOf(x)).find((i) => i >= 0) ?? -1;
+
+// [pos. casa, pos. ospite] di una partita di qualunque sport: il calcio cerca per lega e squadra, NBA e pallavolo
+// per nome di squadra (extra = {basket: Map, volley: Map}, da parseClassificheGen).
+export function posizioniSquadre(sport, mappa, extra, lega, casa, ospite, alias = new Map()) {
+  const s = SPORT[String(sport).toLowerCase()];
+  const m = s === "calcio" ? mappa : extra?.[s];
+  if (!m) return [null, null];
+  const p = (t) => {
+    const a = trovaAlias(alias, s, lega, t);
+    if (a === null) return null;
+    if (a) return m.get(s === "calcio" ? chiave(a.lega, a.squadra) : `${norm(a.lega)}|${norm(a.squadra)}`) ?? null;
+    return s === "calcio" ? (m.get(chiave(lega, t)) ?? null) : (m.get(norm(t)) ?? null);
+  };
+  return [p(casa), p(ospite)];
+}
+
+// Partite di una sezione: {ins (dove vanno le colonne posizione), righe: [{sport, lega, casa, osp}]}; null se la sezione non ha
+// squadre riconoscibili o non ha classifiche per il suo sport.
+function estraiPartite(sec, mappa, extra) {
+  const col = sec.colonne || [];
+  const ok = sec.sport === "calcio" || sec.sport === "misto" || (sec.sport === "basket" && extra.basket) || (sec.sport === "volley" && extra.volley);
+  if (!ok) return null;
+  const l = first(col, TROVA.lega), h = first(col, TROVA.casa), a = first(col, TROVA.osp), p = first(col, TROVA.partita), si = col.indexOf("Sport");
+  if (l < 0 || ((h < 0 || a < 0) && p < 0)) return null;
+  const righe = sec.righe.map((r) => {
+    let casa = h >= 0 ? r[h] : "", osp = a >= 0 ? r[a] : "";
+    if (h < 0 || a < 0) [casa, osp] = String(r[p] ?? "").split(" - ").map((x) => x.trim());
+    return { sport: sec.sport === "misto" ? r[si] : sec.sport, lega: r[l], casa, osp };
+  });
+  return { ins: Math.max(h, a, p) + 1, righe }; // subito dopo la colonna della partita
+}
+
+// Copia della sezione con le colonne "Pos. casa" e "Pos. ospite", subito dopo la partita. Invariata se non ha squadre
+// riconoscibili o ha gia' le posizioni (H Rk, H_rk...), o se per quello sport non ci sono classifiche.
+export function aggiungiPosizioni(sec, mappa, extra = {}, alias = new Map()) {
+  const col = sec.colonne || [];
+  if (col.includes("Pos. casa") || col.some((c) => /(^|[\s_])rk$/i.test(c))) return sec;
+  const x = estraiPartite(sec, mappa, extra);
+  if (!x) return sec;
+  const righe = sec.righe.map((r, i) => {
+    const m = x.righe[i];
+    const [pc, po] = posizioniSquadre(m.sport, mappa, extra, m.lega, m.casa, m.osp, alias);
+    r = [...r]; r.splice(x.ins, 0, pc === null ? "" : String(pc), po === null ? "" : String(po));
+    return r;
+  });
+  const colonne = [...col]; colonne.splice(x.ins, 0, "Pos. casa", "Pos. ospite");
+  return { ...sec, colonne, righe };
+}
+
+// Squadre dei pronostici (sezioni grezze) che non hanno posizione, una volta sola: [{sport, lega, squadra}].
+export function squadreSenzaPosizione(sections, mappa, extra = {}, alias = new Map()) {
+  const viste = new Map();
+  for (const sec of sections) {
+    if (String(sec.id).startsWith("classifiche")) continue;
+    const x = estraiPartite(sec, mappa, extra);
+    if (!x) continue;
+    for (const m of x.righe) {
+      const s = SPORT[String(m.sport).toLowerCase()];
+      if (!s || (s === "calcio" ? !mappa.size : !extra[s]?.size)) continue;
+      const pos = posizioniSquadre(s, mappa, extra, m.lega, m.casa, m.osp, alias);
+      [m.casa, m.osp].forEach((t, i) => {
+        if (!t || pos[i] !== null || (trovaAlias(alias, s, m.lega, t) === null)) return;
+        viste.set(`${s}|${norm(m.lega)}|${norm(t)}`, { sport: s, lega: m.lega, squadra: t });
+      });
+    }
+  }
+  return [...viste.values()].sort((a, b) => a.sport.localeCompare(b.sport) || a.lega.localeCompare(b.lega) || a.squadra.localeCompare(b.squadra));
+}
+
+// Classifiche generiche (NBA, pallavolo): colonne e righe cosi' come le pubblica il feed, una tabella per lega.
+export function parseClassificheGen(sec) {
+  const col = sec?.colonne || [], fuori = new Set(["Paese", "Lega", "Aggiornata"]);
+  const tieni = col.map((c, i) => i).filter((i) => !fuori.has(col[i]));
+  const idx = (c) => col.indexOf(c), per = new Map(), leghe = [];
+  for (const r of sec?.righe || []) {
+    const paese = r[idx("Paese")] || "", lega = r[idx("Lega")] || "", id = `${paese}|${lega}`;
+    if (!per.has(id)) { const l = { id, paese, lega, aggiornata: r[idx("Aggiornata")] || "", colonne: tieni.map((i) => col[i]), righe: [] }; per.set(id, l); leghe.push(l); }
+    per.get(id).righe.push(tieni.map((i) => r[i] ?? ""));
+  }
+  // squadra -> posizione, tolte le squadre con lo stesso nome in piu' leghe (non si sa quale sia)
+  const mappa = new Map(), dubbie = new Set();
+  const pi = col.indexOf("Pos"), qi = col.indexOf("Squadra");
+  for (const l of leghe) for (const r of l.righe) {
+    const k = norm(r[l.colonne.indexOf("Squadra")]);
+    if (!k) continue;
+    const pos = n(r[l.colonne.indexOf("Pos")]);
+    mappa.set(`${norm(l.lega)}|${k}`, pos);
+    if (mappa.has(k)) dubbie.add(k); else mappa.set(k, pos);
+  }
+  for (const k of dubbie) mappa.delete(k);
+  return { leghe, mappa };
+}
+
+// Campionati in ordine alfabetico di nazione (senza nazione in fondo), poi di nome; l'array originale non cambia.
+export function ordinaLeghe(leghe) {
+  const k = (x) => [x.paese ? 0 : 1, String(x.paese || "").toLowerCase(), String(x.lega || "").toLowerCase()];
+  return [...leghe].sort((a, b) => { const x = k(a), y = k(b); return x[0] - y[0] || x[1].localeCompare(y[1], "it") || x[2].localeCompare(y[2], "it"); });
+}

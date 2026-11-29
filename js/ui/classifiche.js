@@ -1,0 +1,106 @@
+// Classifiche di calcio, NBA e pallavolo, e abbinamento a mano delle squadre non trovate.
+import { $, esc, state, save, repo, azioni, cambi, warn, toast, disegna, plur, vuoto, scheletro } from "./base.js";
+import { tabella, squadreSenzaPosizione, ordinaLeghe } from "../classifiche.js";
+import { salvaAlias, chiaveAlias, norm, pulisciLega } from "../alias.js";
+import { messaggioErrore } from "../repo.js";
+
+const VISTE = [["tutto", "Tutto"], ["totale", "Totale"], ["casa", "Casa"], ["fuori", "Trasferta"]];
+const SPORT = [["calcio", "Calcio"], ["basket", "NBA"], ["volley", "Pallavolo"]];
+const saveCl = () => save("pronos.classifica", state.cl);
+const sgn = (v) => (v > 0 ? `+${v}` : String(v));
+// Prime 4 in verde, ultime 3 in rosso (zona retrocessione), solo se la classifica e' abbastanza lunga.
+const zona = (pos, n) => (pos <= 4 ? " alta" : n >= 10 && pos > n - 3 ? " bassa" : "");
+const forma = (v) => `<td class="cl-f"><span class="forma-box">${[...String(v).toUpperCase().replace(/[^WDL]/g, "")].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span></td>`;
+const opzioni = (leghe, scelta) => {
+  const per = new Map();
+  for (const l of ordinaLeghe(leghe)) per.set(l.paese, [...(per.get(l.paese) || []), l]);
+  return [...per.entries()].map(([p, ls]) => `<optgroup label="${esc(p || "Altri")}">${ls.map((l) => `<option value="${esc(l.id)}"${l.id === scelta ? " selected" : ""}>${esc(l.lega)}</option>`).join("")}</optgroup>`).join("");
+};
+const aggiornata = (leghe) => {
+  const a = leghe.map((l) => l.aggiornata).filter(Boolean).sort()[0];
+  return a ? ` Dati aggiornati il ${a.slice(8, 10)}/${a.slice(5, 7)}${state.feed?.generato && a < String(state.feed.generato).slice(0, 10) ? " (il campionato non gioca nei prossimi giorni: è l'ultima nota)" : ""}.` : "";
+};
+
+function calcio(leghe, q) {
+  const { vista } = state.cl, base = vista === "tutto" ? "totale" : vista;
+  const scelte = q ? leghe : leghe.filter((l) => l.id === state.cl.lega);
+  const righe = scelte.flatMap((l) => tabella(l, base).filter((r) => !q || r.squadra.toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ ...r, lega: l.lega, n: l.righe.length, n_: r.n })));
+  const blocco = (b) => ["g", "v", "n", "p", "gf", "gs"].map((k) => `<td class="cl-n">${b[k]}</td>`).join("");
+  const tot = (r) => ({ g: r.g, v: r.v, n: r.n_, p: r.p, gf: r.gf, gs: r.gs });
+  const prime = (r) => `<td class="cl-n cl-pos${zona(r.pos, r.n)}">${r.pos}</td><td class="cl-sq">${esc(r.squadra)}</td>${q ? `<td class="cl-l">${esc(r.lega)}</td>` : ""}<td class="cl-n pt">${r.pt}</td>`;
+  const sub = ["G", "V", "N", "P", "GF", "GS"].map((x) => `<th class="cl-n">${x}</th>`).join("");
+  const lega = (rs) => (q ? `<th class="cl-l"${rs}>Lega</th>` : "");
+  const head = vista === "tutto"
+    ? `<tr><th rowspan="2" class="cl-n">Pos</th><th rowspan="2" class="cl-sq">Squadra</th>${lega(' rowspan="2"')}<th rowspan="2" class="cl-n">Pt</th><th rowspan="2" class="cl-n">DR</th>${["Totale", "Casa", "Fuori"].map((x) => `<th colspan="6" class="grp-t">${x}</th>`).join("")}<th rowspan="2" class="cl-f">Forma</th></tr><tr class="sub">${sub}${sub}${sub}</tr>`
+    : `<tr><th class="cl-n">Pos</th><th class="cl-sq">Squadra</th>${lega("")}<th class="cl-n">Pt</th>${sub}<th class="cl-n">DR</th><th class="cl-f">Forma</th></tr>`;
+  const body = righe.map((r) => `<tr>${prime(r)}${vista === "tutto" ? `<td class="cl-n">${sgn(r.dr)}</td>${blocco(tot(r))}${blocco(r.casa)}${blocco(r.fuori)}` : `${blocco(tot(r))}<td class="cl-n">${sgn(r.dr)}</td>`}${forma(r.forma)}</tr>`).join("");
+  const nota = (vista === "casa" || vista === "fuori" ? `Solo i risultati ${vista === "casa" ? "in casa" : "in trasferta"}: 3 punti per vittoria, 1 per pareggio. ` : "") + "Verde: prime quattro. Rosso: ultime tre. Forma: ultima partita a destra." + aggiornata(scelte);
+  return { n: righe.length, html: `<thead>${head}</thead><tbody>${body}</tbody>`, nota };
+}
+
+function generica(leghe, sport, q) {
+  const scelte = q ? leghe : leghe.filter((l) => l.id === state.cl[`cl_${sport}`]), colonne = leghe[0].colonne;
+  const classe = (c) => (c === "Squadra" ? "cl-sq" : c === "Forma" ? "cl-f" : "cl-n");
+  const righe = scelte.flatMap((l) => { const si = l.colonne.indexOf("Squadra"); return l.righe.filter((r) => !q || String(r[si]).toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ lega: l.lega, r, cols: l.colonne, n: l.righe.length })); });
+  const cella = (c, v, n) => (c === "Forma" ? forma(v) : `<td class="${classe(c)}${c === "Pos" ? ` cl-pos${zona(Number(v), n)}` : ""}">${esc(v)}</td>`);
+  const head = `<tr>${colonne.map((c) => `<th class="${classe(c)}">${esc(c)}</th>${q && c === "Squadra" ? '<th class="cl-l">Lega</th>' : ""}`).join("")}</tr>`;
+  const body = righe.map(({ lega, r, cols, n }) => `<tr>${cols.map((c, i) => cella(c, r[i], n) + (q && c === "Squadra" ? `<td class="cl-l">${esc(lega)}</td>` : "")).join("")}</tr>`).join("");
+  const nota = (sport === "basket" ? "Calcolata dai risultati della regular season. Casa e Fuori sono vinte-perse; PF, PS e Diff sono medie a partita. Forma: ultima partita a destra."
+    : "Calcolata dai risultati. Punti: 3 per 3-0 e 3-1, 2 per 3-2, 1 per la sconfitta al quinto set. Casa e Fuori sono vinte-perse. Forma: ultima partita a destra.") + aggiornata(scelte);
+  return { n: righe.length, html: `<thead>${head}</thead><tbody>${body}</tbody>`, nota };
+}
+
+export function renderClassifiche() {
+  const { sport } = state.cl, box = $("v-classifiche"), q = state.q.trim().toLowerCase();
+  const leghe = sport === "calcio" ? state.class.leghe : state.class2[sport].leghe, k = sport === "calcio" ? "lega" : `cl_${sport}`;
+  if (!box.firstChild) box.innerHTML = '<div id="cl-corpo"></div><div id="cl-alias"></div>';
+  if (leghe.length && !leghe.some((l) => l.id === state.cl[k])) state.cl[k] = leghe[0].id;
+  const t = leghe.length ? (sport === "calcio" ? calcio(leghe, q) : generica(leghe, sport, q)) : null;
+  $("cl-corpo").innerHTML = `<div class="intestazione"><h2>Classifiche</h2><div class="chips">${SPORT.map(([v, l]) => `<button type="button" class="chip ${sport === v ? "on" : ""}" data-az="cl-sport" data-v="${v}">${l}</button>`).join("")}</div>
+    ${leghe.length && !q ? `<select data-cambia="cl-lega" aria-label="Campionato">${opzioni(leghe, state.cl[k])}</select>` : ""}${t ? `<span class="conteggio">${plur(t.n, "squadra", "squadre")}</span>` : ""}<span class="grow"></span>
+    ${sport === "calcio" ? `<div class="chips">${VISTE.map(([v, l]) => `<button type="button" class="chip ${state.cl.vista === v ? "on" : ""}" data-az="cl-vista" data-v="${v}">${l}</button>`).join("")}</div>` : ""}</div>
+    ${!t ? (state.caricamento ? scheletro() : vuoto("Nessuna classifica: la VM la pubblica con i report del mattino.")) : !t.n ? vuoto(`Nessuna squadra con «${esc(state.q)}».`) : `<div class="tabella-box"><table class="classifica">${t.html}</table></div><p class="nota">${t.nota}</p>`}`;
+  renderAlias();
+}
+
+let legheAlias = [];
+const squadre = (i) => `<option value="" selected>Scegli la squadra…</option><option value="n">Nessuna classifica</option>${[...legheAlias[i].squadre].sort((a, b) => a.localeCompare(b, "it")).map((q) => `<option>${esc(q)}</option>`).join("")}`;
+
+// Squadre dei pronostici senza posizione: l'utente le abbina a una squadra di classifica, l'abbinamento resta nel repo dati.
+function renderAlias() {
+  const box = $("cl-alias"), { sport } = state.cl;
+  if (box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return; // sta scegliendo
+  const aperto = box.querySelector("details")?.open;
+  legheAlias = ordinaLeghe(sport === "calcio" ? state.class.leghe.map((l) => ({ paese: l.paese, lega: l.lega, squadre: l.righe.map((r) => r.squadra) }))
+    : state.class2[sport].leghe.map((l) => ({ paese: l.paese, lega: l.lega, squadre: l.righe.map((r) => r[l.colonne.indexOf("Squadra")]) })));
+  const mancanti = legheAlias.length ? squadreSenzaPosizione(state.grezze, state.class.mappa, { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa }, state.alias).filter((x) => x.sport === sport) : [];
+  const salvati = [...state.alias].filter(([k]) => k.startsWith(`${sport}|`));
+  const nome = (l) => (l.paese ? `${l.paese}: ${l.lega}` : l.lega);
+  const righe = mancanti.map((m) => {
+    const i = Math.max(0, legheAlias.findIndex((l) => norm(pulisciLega(l.lega)) === norm(pulisciLega(m.lega))));
+    return `<li><span><b>${esc(m.squadra)}</b> <small>${esc(m.lega)}</small></span><select data-cambia="al-lega" aria-label="Campionato per ${esc(m.squadra)}">${legheAlias.map((l, j) => `<option value="${j}"${j === i ? " selected" : ""}>${esc(nome(l))}</option>`).join("")}</select>
+      <select data-cambia="al-squadra" data-k="${esc(chiaveAlias(sport, m.lega, m.squadra))}" aria-label="Squadra in classifica per ${esc(m.squadra)}">${squadre(i)}</select></li>`;
+  }).join("");
+  const fatti = salvati.map(([k, v]) => `<li><span>${esc(k.split("|").slice(1).filter(Boolean).join(" · "))} → <b>${v ? esc(v.squadra) : "nessuna classifica"}</b></span><button type="button" class="piccolo" data-az="al-via" data-k="${esc(k)}">Annulla</button></li>`).join("");
+  box.innerHTML = (mancanti.length ? `<div class="card alias"><h3>Squadre senza posizione (${mancanti.length})</h3><p class="aiuto">Scegli la squadra giusta: l'abbinamento viene ricordato.</p><ul>${righe}</ul></div>` : "")
+    + (salvati.length ? `<details class="card alias" ${aperto ? "open" : ""}><summary>Abbinamenti salvati (${salvati.length})</summary><ul>${fatti}</ul></details>` : "");
+}
+
+async function aggiorna(chiave, valore) {
+  try {
+    state.alias = await salvaAlias(repo(), chiave, valore);
+    document.activeElement?.blur?.();
+    disegna.ricalcola?.();
+    toast("Abbinamento salvato");
+  } catch (e) { warn(`Abbinamento non salvato: ${messaggioErrore(e)}`); }
+}
+cambi["al-lega"] = (d, el) => { el.closest("li").querySelector("[data-cambia=al-squadra]").innerHTML = squadre(Number(el.value)); };
+cambi["al-squadra"] = (d, el) => {
+  if (!el.value) return;
+  const l = legheAlias[Number(el.closest("li").querySelector("[data-cambia=al-lega]").value)];
+  aggiorna(d.k, el.value === "n" ? null : { lega: l.lega, squadra: el.value });
+};
+azioni["al-via"] = (d) => aggiorna(d.k, undefined);
+cambi["cl-lega"] = (d, el) => { state.cl[state.cl.sport === "calcio" ? "lega" : `cl_${state.cl.sport}`] = el.value; saveCl(); renderClassifiche(); };
+azioni["cl-vista"] = (d) => { state.cl.vista = d.v; saveCl(); renderClassifiche(); };
+azioni["cl-sport"] = (d) => { state.cl.sport = d.v; saveCl(); renderClassifiche(); };

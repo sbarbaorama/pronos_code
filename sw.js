@@ -1,0 +1,40 @@
+// Service worker: l'app si apre anche offline e si aggiorna da sola (prima la rete, poi la cache).
+// Le risposte di GitHub non passano di qui; l'ultimo feed sta in "pronos-code-dati", scritto da js/cache.js.
+// Il prefisso e' solo di questa app: sullo stesso dominio ce ne sono altre, con le loro cache.
+const PREFISSO = "pronos-code-";
+const CACHE = `${PREFISSO}v1`;
+const DATI = `${PREFISSO}dati`;
+const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/tema.js", "js/model.js", "js/repo.js", "js/slip.js", "js/bankbet.js",
+  "js/builder.js", "js/classifiche.js", "js/alias.js", "js/dati.js", "js/salvate.js", "js/cache.js", "js/preferiti.js", "js/consenso.js",
+  "js/auto.js", "js/storico.js", "js/ui/base.js", "js/ui/multipla.js", "js/ui/sezione.js", "js/ui/costruttore.js", "js/ui/classifiche.js",
+  "js/ui/pagine.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
+
+// "reload" salta la cache HTTP del browser: GitHub Pages tiene i file 10 minuti e si mescolerebbero due versioni.
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFISSO) && k !== CACHE && k !== DATI).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+async function rispondi(req) {
+  const naviga = req.mode === "navigate";
+  try {
+    const r = await fetch(naviga ? req : new Request(req, { cache: "no-cache" }));
+    if (r.ok) {
+      const copia = r.clone();
+      caches.open(CACHE).then((c) => c.put(naviga ? "./" : req, copia)).catch(() => {});
+    }
+    return r;
+  } catch {
+    const c = await caches.open(CACHE);
+    return (await c.match(naviga ? "./" : req, { ignoreSearch: true })) || (naviga && (await c.match("index.html"))) || Response.error();
+  }
+}
+
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method === "GET" && url.origin === self.location.origin) e.respondWith(rispondi(e.request));
+});
