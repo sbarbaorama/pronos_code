@@ -32,7 +32,8 @@ function avvia({ chiavi = [], rete }) {
 }
 
 test("all'attivazione si cancellano solo le vecchie cache di questa app", async () => {
-  const { eventi, cancellate } = avvia({ chiavi: ["pronos-v26", "bankbet-v9", "pronos-code-v0", "pronos-code-dati", "pronos-code-v1"] });
+  const attuale = `pronos-code-${sw.match(/PREFISSO}(vd+)/)[1]}`;
+  const { eventi, cancellate } = avvia({ chiavi: ["pronos-v26", "bankbet-v9", "pronos-code-v0", "pronos-code-dati", attuale] });
   let p;
   eventi.activate({ waitUntil: (x) => { p = x; } });
   await p;
