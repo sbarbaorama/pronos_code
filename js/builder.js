@@ -23,7 +23,7 @@ export function poolFromSection(sec) {
     const quando = String(g(r, "Data")).replace("T", " ");
     return {
       sport: g(r, "Sport"), quando, giorno: quando.slice(0, 10), ora: quando.slice(11, 16), lega: g(r, "Lega"),
-      partita: g(r, "Partita"), mercato: g(r, "Mercato"), selezione: g(r, "Selezione"), quota: num(g(r, "Quota")),
+      partita: g(r, "Partita"), mercato: mercatoUnico(g(r, "Mercato")), selezione: g(r, "Selezione"), quota: num(g(r, "Quota")),
       prob: num(g(r, "Prob %")), equa: num(g(r, "Quota equa")), valore: num(g(r, "Valore %")),
       candidata: g(r, "Candidata") === "Sì", stato: g(r, "Stato"), inBolletta: g(r, "In bolletta"),
       ref: g(r, "Ref") || g(r, "Partita"), posC: num(g(r, "Pos. casa")), posO: num(g(r, "Pos. ospite")),
@@ -185,6 +185,10 @@ const chiavePartita = (r) => `${r.sport}|${r.giorno}|${r.partita}`.toLowerCase()
 export const chiaveScelta = (r) => `${chiavePartita(r)}|${r.mercato}|${r.selezione}`.toLowerCase();
 const VUOTO = (v) => v === null || v === undefined || v === "";
 
+// Stesso mercato con nomi diversi: si usa quello degli esiti e di BankBet (volleybet/bankbet.py fa lo stesso).
+const STESSO_MERCATO = { vincente: "Testa a testa" };
+export const mercatoUnico = (m) => STESSO_MERCATO[String(m ?? "").trim().toLowerCase()] ?? m;
+
 const NOME_SPORT = { calcio: "Calcio", basket: "Basket", volley: "Pallavolo" };
 
 // Scelte di una riga con un adattatore noto, nel formato del pool; null se la sezione non ne ha uno.
@@ -196,7 +200,7 @@ function scelteDaAdattatore(sec, riga) {
   return estrai(g, riga).map((x) => {
     const quando = String(x.data || "").replace("T", " ");
     return { sport, quando, giorno: quando.slice(0, 10), ora: quando.slice(11, 16), lega: x.lega || "", partita: x.partita || coppia(x.casa, x.osp),
-      mercato: x.mercato, selezione: x.selezione, quota: x.quota ?? null, prob: x.prob ?? null, equa: x.equa ?? null, valore: x.valore ?? null,
+      mercato: mercatoUnico(x.mercato), selezione: x.selezione, quota: x.quota ?? null, prob: x.prob ?? null, equa: x.equa ?? null, valore: x.valore ?? null,
       candidata: false, stato: "", inBolletta: "", posC: x.posC ?? null, posO: x.posO ?? null, fonti: [fonte] };
   });
 }
