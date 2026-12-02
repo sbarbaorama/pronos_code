@@ -197,6 +197,11 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .elenco small{display:block}.elenco .pick small{display:inline}
 
 .affiancate{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.tipi>summary{cursor:pointer}
+.tipi-righe{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.tipi-riga{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start}
+.tipi-sport{font-weight:700;padding-top:4px}
+@media (max-width:700px){.tipi-riga{grid-template-columns:1fr;gap:4px}}
 /* pannello */
 .pan-testa{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--card);z-index:2}
 .pan-tabs{display:flex;gap:4px;flex:1}

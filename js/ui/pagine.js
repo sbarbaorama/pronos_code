@@ -5,6 +5,7 @@ import { migliorePerPartita } from "../builder.js";
 import { METRICHE } from "../dati.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, PERIODI } from "../storico.js";
 import { consigliate } from "../auto.js";
+import { conTipi, descrivi } from "../tipi.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 import { lista } from "./sezione.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
@@ -18,8 +19,8 @@ export function renderOggi() {
     box.innerHTML = state.caricamento ? scheletro(8) : vuoto(state.cfg.token ? "Nessun dato dalla VM." : 'Per iniziare collega il repository in <button type="button" class="lk" data-az="impostazioni">Impostazioni</button>.');
     return;
   }
-  const st = statoDati(state.feed), { pool } = state, cr = criteriAuto(), cons = consigliate(pool, cr);
-  const criteri = [`probabilità da ${fmtPct(cr.probMin)}`, `valore da ${fmtPct(cr.valoreMin ?? 0)}`, ...(cr.evitaContrasti ? ["senza contrasti"] : []), "una per partita"].join(", ");
+  const st = statoDati(state.feed), { pool } = state, cr = criteriAuto(), cons = consigliate(conTipi(pool, state.tipi), cr), tipi = descrivi(state.tipi);
+  const criteri = [`probabilità da ${fmtPct(cr.probMin)}`, `valore da ${fmtPct(cr.valoreMin ?? 0)}`, ...(cr.evitaContrasti ? ["senza contrasti"] : []), "una per partita", ...(tipi ? [`tipi di scommessa: ${tipi}`] : [])].join(", ");
   const valore = migliorePerPartita(pool.filter((r) => r.valore > 0 && r.prob >= 55 && !r.contrasti.length), "valore").sort((a, b) => b.valore - a.valore).slice(0, 5);
   const sicure = migliorePerPartita(pool.filter((r) => r.quota > 1 && r.prob >= 70 && !r.contrasti.length), "prob").sort((a, b) => b.prob - a.prob).slice(0, 5);
   const accordo = migliorePerPartita(pool.filter((r) => r.consenso >= 3), "consenso").sort((a, b) => b.consenso - a.consenso || (b.prob ?? 0) - (a.prob ?? 0)).slice(0, 5);

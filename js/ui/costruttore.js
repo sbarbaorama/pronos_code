@@ -5,6 +5,7 @@ import { METRICHE } from "../dati.js";
 import { formatCell, isoGiorno, nomeGiorno } from "../model.js";
 import { sameLeg, num, riepilogo } from "../slip.js";
 import { proponi } from "../auto.js";
+import { conTipi, mercatiPerSport, cambia, descrivi } from "../tipi.js";
 
 const MAX_RIGHE = 400;
 const PRESET = [
@@ -19,7 +20,9 @@ const PRESET = [
 const setFil = (patch) => { state.fil = { ...state.fil, ...patch }; save("pronos.filtri", state.fil); };
 const azzera = () => setFil({ ...defaultFilters(), sort: state.fil.sort });
 const toggleIn = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-const filtrate = () => applyFilters(state.pool, state.fil, state.legs);
+// Scelte dei tipi di scommessa ammessi (riquadro in alto): base dell'elenco e della bolletta automatica.
+const ammesse = () => conTipi(state.pool, state.tipi);
+const filtrate = () => applyFilters(ammesse(), state.fil, state.legs);
 const attivi = () => descrizioneFiltri(state.fil);
 
 function chips(key, valori) {
@@ -28,11 +31,11 @@ function chips(key, valori) {
 }
 
 function htmlFiltri() {
-  const f = state.fil, fa = facets(state.pool), giorni = state.feed?.giorni || [];
+  const f = state.fil, fa = facets(ammesse()), giorni = state.feed?.giorni || [];
   const inp = (k, ph) => `<input data-scrivi="filtro" data-f="${k}" value="${esc(f[k])}" placeholder="${ph}" aria-label="${ph}" inputmode="decimal" autocomplete="off">`;
   const chk = (k, t) => `<label class="spunta"><input type="checkbox" data-cambia="filtro" data-f="${k}" ${f[k] ? "checked" : ""}> ${t}</label>`;
   const gruppo = (id, titolo, corpo, aiuto = "", aperto = false) => `<details class="grp" data-g="${id}" ${aperto ? "open" : ""}><summary>${titolo}</summary>${aiuto ? `<div class="aiuto">${aiuto}</div>` : ""}${corpo}</details>`;
-  const sport = ["Calcio", "Basket", "Pallavolo"].map((s) => [s, state.pool.filter((r) => r.sport === s).length]);
+  const sport = ["Calcio", "Basket", "Pallavolo"].map((s) => [s, ammesse().filter((r) => r.sport === s).length]);
   return gruppo("rapide", "Partenze rapide", `<div class="chips">${PRESET.map(([t], i) => `<button type="button" class="chip" data-az="f-preset" data-i="${i}">${esc(t)}</button>`).join("")}</div>
       <div class="et">I miei filtri</div><div class="chips">${state.filSalvati.map((x, i) => `<span class="chip doppio"><button type="button" data-az="f-mio" data-i="${i}">${esc(x.nome)}</button><button type="button" data-az="f-mio-via" data-i="${i}" aria-label="Elimina ${esc(x.nome)}">×</button></span>`).join("")}<button type="button" class="chip" data-az="f-salva">+ Salva questi filtri</button></div>`, "", true)
     + gruppo("partita", "Partita", `<div class="et">Sport</div>${chips("sports", sport)}
@@ -48,7 +51,7 @@ function htmlFiltri() {
     + gruppo("gol", "Gol e campionato", `<div class="et">Gol medi del campionato</div><div class="coppia">${inp("gmMin", "da (es. 2,8)")}${inp("gmMax", "a (es. 3,5)")}</div>
       <div class="et">Gol a partita della squadra</div><div class="coppia">${inp("gphMin", "casa da")}${inp("gpaMin", "ospite da")}</div>
       <div class="et">Gol attesi (xG)</div><div class="coppia">${inp("xghMin", "xG casa da")}${inp("xgaMin", "xG ospite da")}</div>`, "Solo calcio. Le scelte senza questi dati restano escluse.")
-    + gruppo("mercato", "Mercato e scelta", `${chips("mercati", fa.mercati)}<div class="et">Scelta</div>${chips("selezioni", fa.selezioni.filter(([, n]) => n >= 3).slice(0, 18))}`)
+    + gruppo("mercato", "Scelta", `<div class="aiuto">I mercati si scelgono in «Tipi di scommessa», in alto.</div>${chips("selezioni", fa.selezioni.filter(([, n]) => n >= 3).slice(0, 18))}`)
     + gruppo("fonti", "Da dove arriva la scelta", chips("fonti", fa.fonti))
     + gruppo("opzioni", "Opzioni", chk("unaPerPartita", "Una sola scelta per partita (la più probabile)") + chk("escludiInMultipla", "Nascondi le altre scelte delle partite in multipla") + chk("soloAmmesse", "Solo ammesse dalla bolletta delle 10:30"));
 }
@@ -125,13 +128,31 @@ export function renderRisultati() {
   if (t) t.scrollTop = sy;
 }
 
+// Una riga per sport: Tutti, i mercati di quello sport, Escludi.
+function renderTipi() {
+  const per = mercatiPerSport(state.pool), t = state.tipi;
+  const ordine = ["Calcio", "Basket", "Pallavolo", ...Object.keys(per).filter((s) => !["Calcio", "Basket", "Pallavolo"].includes(s))].filter((s) => per[s] || t[s]);
+  // i mercati scelti restano visibili anche se oggi non ci sono scelte
+  const mercati = (s) => [...(per[s] || []), ...(t[s] || []).filter((m) => !(per[s] || []).some(([x]) => x.toLowerCase() === m.toLowerCase())).map((m) => [m, 0])];
+  const chip = (s, v, testo, on, n = "") => `<button type="button" class="chip ${on ? "on" : ""}" aria-pressed="${on}" data-az="tipo" data-s="${esc(s)}" data-v="${esc(v)}">${esc(testo)}${n ? ` <small>${n}</small>` : ""}</button>`;
+  $("tipi-sintesi").textContent = descrivi(t) || "tutti i mercati";
+  $("tipi-corpo").innerHTML = ordine.length ? `<p class="aiuto">Scegli i mercati da includere per ogni sport. Valgono per l'elenco qui sotto, per la Bolletta automatica e per le Scommesse consigliate di Oggi.</p>
+    <div class="tipi-righe">${ordine.map((s) => {
+      const l = t[s], tutti = !Array.isArray(l), nessuno = Array.isArray(l) && !l.length;
+      return `<div class="tipi-riga"><span class="tipi-sport">${ICONE[s] || ""} ${esc(s)}</span><div class="chips">${chip(s, "tutti", "Tutti", tutti)}${mercati(s).map(([m, n]) => chip(s, m, m, !tutti && l.some((x) => x.toLowerCase() === m.toLowerCase()), n)).join("")}${chip(s, "nessuno", "Escludi", nessuno)}</div></div>`;
+    }).join("")}</div>${descrivi(t) ? '<button type="button" class="piccolo" data-az="tipi-azzera">Tutti i mercati di tutti gli sport</button>' : ""}`
+    : '<p class="aiuto">I mercati compaiono quando arrivano i pronostici.</p>';
+}
+
 export function renderCostruttore() {
   const box = $("v-costruttore");
   if (!box.firstChild) {
-    box.innerHTML = `<details class="card auto" id="auto" data-g="auto"><summary><b>Bolletta automatica</b> <span class="muted">dici la quota, l'app propone le combinazioni</span></summary>${htmlAuto()}</details>
+    box.innerHTML = `<details class="card tipi" id="tipi" ${descrivi(state.tipi) ? "" : "open"}><summary><b>Tipi di scommessa</b> <span class="muted" id="tipi-sintesi"></span></summary><div id="tipi-corpo"></div></details>
+      <details class="card auto" id="auto" data-g="auto"><summary><b>Bolletta automatica</b> <span class="muted">dici la quota, l'app propone le combinazioni</span></summary>${htmlAuto()}</details>
       <div class="cos"><details class="filtri-box" id="filtri-box" ${innerWidth > 900 ? "open" : ""}><summary>Filtri <span id="cos-attivi" class="muted"></span></summary><div id="filtri" class="filtri"></div></details><div id="cos-ris" class="cos-ris"></div></div>`;
     renderProposte();
   }
+  renderTipi();
   renderFiltri();
   renderRisultati();
 }
@@ -142,6 +163,9 @@ azioni["f-giorno"] = (d) => { setFil({ giorno: d.g }); ridisegna(); };
 azioni["f-preset"] = (d) => { azzera(); setFil(PRESET[Number(d.i)][1]); ridisegna(); };
 azioni["f-azzera"] = () => { azzera(); ridisegna(); };
 azioni["f-togli"] = (d) => { setFil(state.cosAttivi[Number(d.i)].togli); ridisegna(); };
+const salvaTipi = (t) => { state.tipi = t; save("pronos.tipi", t); state.proposte = null; renderTipi(); renderFiltri(); renderRisultati(); renderProposte(); };
+azioni.tipo = (d) => salvaTipi(cambia(state.tipi, d.s, d.v));
+azioni["tipi-azzera"] = () => salvaTipi({});
 azioni["cos-larghezze"] = () => { azzeraLarghezze("costruttore"); renderRisultati(); };
 azioni["f-ordina"] = (d) => {
   const s = state.fil.sort, desc = ["prob", "valore", "consenso"].includes(d.c) || d.c.startsWith("m_");
@@ -188,7 +212,7 @@ cambi.auto = (d, el) => setAuto(d.f, el.type === "checkbox" ? el.checked : el.va
 azioni.auto = () => {
   const a = state.auto, ob = num(a.obiettivo);
   if (!(ob > 1)) { toast("Scrivi una quota obiettivo maggiore di 1"); return; }
-  state.proposte = proponi(a.soloFiltrate ? applyFilters(state.pool, { ...state.fil, escludiInMultipla: false }) : state.pool,
+  state.proposte = proponi(a.soloFiltrate ? applyFilters(ammesse(), { ...state.fil, escludiInMultipla: false }) : ammesse(),
     { obiettivo: ob, gambe: Number(a.gambe) || 0, ...criteriAuto() });
   renderProposte();
 };
