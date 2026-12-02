@@ -1,5 +1,5 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
-import { $, esc, state, save, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtQuando, plur } from "./base.js";
+import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtQuando, plur } from "./base.js";
 import { filterRows, sortRows, formatCell, label, toggleHidden, defaultHidden, sortOptions, notaSezione, nomeGiorno, legaDi } from "../model.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
 import { toggleLeg, sameLeg } from "../slip.js";
@@ -47,8 +47,8 @@ function tabella(sec, rows, cols, sort) {
   const genere = (c, i) => formatCell(c, (sec.righe.find((r) => r[i]) || [])[i]).cls.split(" ")[0];
   const head = `<tr><th class="chk"><span class="sr">Multipla</span></th>${cols.map(({ c, i }) => {
     const on = sort.col === i;
-    return `<th class="${["num", "badge"].includes(genere(c, i)) ? "num" : ""}${c === fisso ? " fix" : ""}" ${on ? `aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}>
-      <button type="button" class="th" data-az="ordina" data-c="${i}" title="Ordina per ${esc(label(c))}"><span>${esc(label(c))}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`;
+    return `<th data-col="${esc(c)}" class="${["num", "badge"].includes(genere(c, i)) ? "num" : ""}${c === fisso ? " fix" : ""}" ${on ? `aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}>
+      <button type="button" class="th" data-az="ordina" data-c="${i}" title="Ordina per ${esc(label(c))}"><span>${esc(label(c))}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button>${maniglia(sec.id, c, label(c))}</th>`;
   }).join("")}<th></th></tr>`;
   const body = rows.map(({ riga }) => {
     const r = sceltaDaRiga(sec, riga, state.indice);
@@ -56,12 +56,12 @@ function tabella(sec, rows, cols, sort) {
       const f = formatCell(c, riga[i]);
       const n = parseFloat(f.text.replace(",", "."));
       const bar = f.cls === "num prob" && n >= 0 && n <= 100;
-      const testo = SQUADRA.test(c) && f.text ? linkPartita(r.ref, f.text) : cellaHtml(f) + (c === primoPick ? segni(r) : "");
+      const testo = SQUADRA.test(c) && f.text ? linkPartita(r.ref, f.text, f.text) : cellaHtml(f) + (c === primoPick ? segni(r) : "");
       return `<td class="${f.cls}${c === fisso ? " fix" : ""}${bar ? " barra" : ""}"${bar ? ` style="--b:${n}%"` : ""}${f.cls === "testo" && f.text ? ` title="${esc(f.text)}"` : ""}>${testo}</td>`;
     }).join("");
     return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td>${celle}<td class="act"><button type="button" class="piccolo" data-az="analisi" data-ref="${esc(r.ref)}" data-sport="${esc(sec.sport)}" data-t="${esc(r.partita)}" title="Chiedi alla VM una nuova analisi della partita">Analizza</button></td></tr>`;
   }).join("");
-  return `<div class="tabella-box"><table class="griglia"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="tabella-box"><table class="griglia" data-tab="${esc(sec.id)}"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 
 // Sul telefono: la scelta in evidenza, le altre colonne a richiesta.
@@ -92,12 +92,13 @@ export function renderSezione() {
     <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, t]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${t}</button>`).join("")}</div>
     <span class="grow"></span>
     <select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per">${sortOptions(sec.colonne, hidden).map((o) => `<option value="${o.value}"${o.value === cur ? " selected" : ""}>${esc(o.label)}</option>`).join("")}</select>
-    ${sec.gambe ? "" : `<details class="pop no-tel" id="colonne"><summary>Colonne</summary><div class="pop-box"><button type="button" class="piccolo" data-az="mostra-colonne">Mostra tutte</button>${sec.colonne.map((c) => `<label><input type="checkbox" data-cambia="colonna" data-c="${esc(c)}" ${hidden.includes(c) ? "" : "checked"}> ${esc(label(c))}</label>`).join("")}</div></details>`}
+    ${sec.gambe ? "" : `<details class="pop no-tel" id="colonne"><summary>Colonne</summary><div class="pop-box"><div class="azioni"><button type="button" class="piccolo" data-az="mostra-colonne">Mostra tutte</button>${haLarghezze(sec.id) ? '<button type="button" class="piccolo" data-az="larghezze">Larghezze originali</button>' : ""}</div><span class="aiuto">Trascina il bordo destro di un'intestazione per allargarla; doppio clic la adatta al nome più lungo.</span>${sec.colonne.map((c) => `<label><input type="checkbox" data-cambia="colonna" data-c="${esc(c)}" ${hidden.includes(c) ? "" : "checked"}> ${esc(label(c))}</label>`).join("")}</div></details>`}
     ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
     ${!rows.length ? vuoto(state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : "Nessuna partita ancora da giocare in questa sezione.")
     : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows, cols) : tabella(sec, rows, cols, sort)}
     <p class="nota">${notaSezione(sec.id, sec.sport)}</p>`;
   if (aperto && $("colonne")) $("colonne").open = true;
+  applicaLarghezze(box.querySelector("table[data-tab]"));
   const nuovo = box.querySelector(".tabella-box");
   if (nuovo) { nuovo.scrollTop = sy; nuovo.scrollLeft = sx; }
 }
@@ -113,6 +114,7 @@ cambi["ordina-tel"] = (d, el) => {
   state.sort[state.sec] = Number(col) < 0 ? { col: -1, dir: "asc" } : { col: Number(col), dir };
   renderSezione();
 };
+azioni.larghezze = () => { azzeraLarghezze(state.sec); renderSezione(); };
 azioni["mostra-colonne"] = () => { state.hidden[state.sec] = []; save("pronos.colonne", state.hidden); renderSezione(); };
 cambi.colonna = (d) => {
   const sec = sezione();

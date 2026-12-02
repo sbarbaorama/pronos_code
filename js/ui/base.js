@@ -4,6 +4,7 @@ import { defaultFilters, gambaDa, chiaveScelta } from "../builder.js";
 import { COLONNE_DEFAULT } from "../dati.js";
 import { sameLeg, num } from "../slip.js";
 import { formatCell } from "../model.js";
+import { imposta, regole, limita } from "../larghezze.js";
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -64,7 +65,7 @@ export function segni(r) {
   return h;
 }
 
-export const linkPartita = (ref, testo) => `<button type="button" class="lk" data-az="partita" data-ref="${esc(ref)}" title="Apri la scheda della partita">${esc(testo)}</button>`;
+export const linkPartita = (ref, testo, intero = "") => `<button type="button" class="lk" data-az="partita" data-ref="${esc(ref)}" title="${esc(intero ? `${intero}: apri la scheda della partita` : "Apri la scheda della partita")}">${esc(testo)}</button>`;
 
 // Scheda compatta di una scelta: usata sul telefono e nella pagina Oggi.
 export function cardScelta(r, extra = "") {
@@ -119,3 +120,77 @@ export function scarica(nome, testo, tipo) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+// --- colonne ridimensionabili ------------------------------------------------------------------
+// Ogni tabella ha data-tab; le intestazioni hanno data-col e una maniglia sul bordo destro.
+let larghe = load("pronos.larghezze", {});
+export const maniglia = (tab, col, testo) => `<span class="maniglia" role="separator" aria-orientation="vertical" tabindex="0" data-tab="${esc(tab)}" data-col="${esc(col)}"
+  title="Trascina per cambiare la larghezza, doppio clic per adattarla" aria-label="${esc(`Larghezza della colonna ${testo}: frecce per cambiarla, Invio per adattarla, Canc per tornare automatica`)}"></span>`;
+export const haLarghezze = (tab) => Boolean(larghe[tab]);
+
+// Scrive le regole CSS della tabella (una <style> per tabella, nella <head>).
+export function applicaLarghezze(table) {
+  const tab = table?.dataset.tab;
+  if (!tab) return;
+  const colonne = [...table.querySelectorAll("thead th[data-col]")].map((th) => [th.dataset.col, th.cellIndex + 1]);
+  let s = [...document.head.querySelectorAll("style[data-larg]")].find((x) => x.dataset.larg === tab);
+  if (!s) { s = document.createElement("style"); s.dataset.larg = tab; document.head.append(s); }
+  s.textContent = regole(tab, colonne, larghe[tab]);
+}
+const tabellaDi = (el) => el.closest("table");
+function metti(el, w, salva = true) {
+  larghe = imposta(larghe, el.dataset.tab, el.dataset.col, w);
+  if (salva) save("pronos.larghezze", larghe);
+  applicaLarghezze(tabellaDi(el));
+}
+// Larghezza che mostra per intero il contenuto piu' lungo della colonna.
+function adatta(el) {
+  const th = el.closest("th"), n = th.cellIndex, tabella = tabellaDi(el);
+  metti(el, null, false); // prima automatica, poi si misura
+  let w = th.querySelector(".th")?.scrollWidth || 0;
+  for (const tr of tabella.tBodies[0]?.rows || []) {
+    const td = tr.cells[n];
+    if (!td) continue;
+    const dentro = td.querySelector(".lk");
+    const pad = parseFloat(getComputedStyle(td).paddingLeft) + parseFloat(getComputedStyle(td).paddingRight);
+    w = Math.max(w, td.scrollWidth, dentro ? dentro.scrollWidth + pad : 0);
+  }
+  metti(el, limita(w + 2));
+}
+export function azzeraLarghezze(tab) {
+  const { [tab]: _, ...resto } = larghe;
+  larghe = resto;
+  save("pronos.larghezze", larghe);
+  document.querySelectorAll(`table[data-tab]`).forEach((t) => { if (t.dataset.tab === tab) applicaLarghezze(t); });
+}
+
+document.addEventListener("pointerdown", (e) => {
+  const el = e.target.closest?.(".maniglia");
+  if (!el || e.button > 0) return;
+  e.preventDefault();
+  const th = el.closest("th"), x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+  el.setPointerCapture(e.pointerId);
+  document.body.classList.add("ridimensiona");
+  const muovi = (ev) => metti(el, w0 + ev.clientX - x0, false);
+  const fine = () => {
+    el.removeEventListener("pointermove", muovi);
+    document.body.classList.remove("ridimensiona");
+    save("pronos.larghezze", larghe);
+  };
+  el.addEventListener("pointermove", muovi);
+  el.addEventListener("pointerup", fine, { once: true });
+  el.addEventListener("pointercancel", fine, { once: true });
+});
+document.addEventListener("dblclick", (e) => { const el = e.target.closest?.(".maniglia"); if (el) adatta(el); });
+document.addEventListener("keydown", (e) => {
+  const el = e.target.closest?.(".maniglia");
+  if (!el) return;
+  const w = el.closest("th").getBoundingClientRect().width;
+  const passo = e.shiftKey ? 50 : 16;
+  if (e.key === "ArrowRight") metti(el, w + passo);
+  else if (e.key === "ArrowLeft") metti(el, w - passo);
+  else if (e.key === "Enter") adatta(el);
+  else if (e.key === "Delete" || e.key === "Backspace") metti(el, null);
+  else return;
+  e.preventDefault();
+});

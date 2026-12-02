@@ -1,5 +1,5 @@
 // Crea bolletta: filtri su tutte le scelte, bolletta automatica e aggiunta alla multipla.
-import { $, esc, state, save, criteriAuto, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, fmtQuando, clsV, plur, ICONE } from "./base.js";
+import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, criteriAuto, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, fmtQuando, clsV, plur, ICONE } from "./base.js";
 import { applyFilters, defaultFilters, facets, descrizioneFiltri, migliorePerPartita, esportaScelte, csvExcel, gambaDa } from "../builder.js";
 import { METRICHE } from "../dati.js";
 import { formatCell, isoGiorno, nomeGiorno } from "../model.js";
@@ -89,7 +89,7 @@ function righeTabella(rows) {
   const pos = col("posC") || col("posO");
   const COLS = [["quando", "Data"], ["partita", "Partita"], ["selezione", "Scelta"], ["quota", "Quota"], ["prob", "Prob."], ["valore", "Valore"], ...(pos ? [["posC", "Pos."]] : []), ...extra.map((x) => [`m_${x.k}`, x.etichetta]), ["consenso", "Origine"]];
   const NUM = ["posC", "quota", "prob", "valore", ...extra.map((x) => `m_${x.k}`)];
-  const head = COLS.map(([k, l]) => { const on = f.sort.col === k; return `<th class="${NUM.includes(k) ? "num" : ""}" ${on ? `aria-sort="${f.sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="f-ordina" data-c="${k}"><span>${l}</span><span class="fr">${on ? (f.sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("");
+  const head = COLS.map(([k, l]) => { const on = f.sort.col === k; return `<th data-col="${k}" class="${NUM.includes(k) ? "num" : ""}" ${on ? `aria-sort="${f.sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="f-ordina" data-c="${k}"><span>${l}</span><span class="fr">${on ? (f.sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button>${maniglia("costruttore", k, l)}</th>`; }).join("");
   const p = (v) => { const x = formatCell("Pos. casa", v === null ? "" : String(v)); return `<span class="pos-n ${x.cls.includes("rk-alta") ? "alta" : x.cls.includes("rk-bassa") ? "bassa" : ""}">${x.text || "–"}</span>`; };
   const body = rows.map((r) => `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${esc(fmtQuando(r.quando))}</td>
     <td class="due">${linkPartita(r.ref, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(r.lega)}</small></td>
@@ -97,7 +97,7 @@ function righeTabella(rows) {
     <td class="num${r.prob !== null ? " barra" : ""}"${r.prob !== null ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
     ${pos ? `<td class="num">${r.posC === null && r.posO === null ? "–" : `${p(r.posC)} ${p(r.posO)}`}</td>` : ""}${extra.map((x) => `<td class="num" title="${esc(x.titolo)}">${fmtN(r[`m_${x.k}`], x.dec)}</td>`).join("")}
     <td class="origine" title="${esc(r.fonti.join(", "))}${r.stato ? ` · ${esc(r.stato)}` : ""}">${esc(r.fonte)}${r.fonti.length > 1 ? ` <small>+${r.fonti.length - 1}</small>` : ""}</td></tr>`).join("");
-  return `<div class="tabella-box"><table class="griglia"><thead><tr><th class="chk"><span class="sr">Multipla</span></th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="tabella-box"><table class="griglia" data-tab="costruttore"><thead><tr><th class="chk"><span class="sr">Multipla</span></th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 export function renderRisultati() {
@@ -111,7 +111,7 @@ export function renderRisultati() {
   const box = $("cos-ris"), sy = box.querySelector(".tabella-box")?.scrollTop || 0, aperto = $("cos-colonne")?.open;
   box.innerHTML = `<div class="intestazione"><h2>Scelte trovate</h2><span class="conteggio">${plur(rows.length, "scelta", "scelte")} · ${plur(partite, "partita", "partite")}</span><span class="grow"></span>
       <span class="muted no-tel">${state.legs.length ? `In multipla: ${state.legs.length}, quota ${r.quota ? fmtN(r.quota) : "da completare"}` : ""}</span>
-      <details class="pop no-tel" id="cos-colonne"><summary>Colonne</summary><div class="pop-box">${METRICHE.map((x) => `<label><input type="checkbox" data-cambia="cos-colonna" data-k="${x.k}" ${state.colCos.includes(x.k) ? "checked" : ""}> ${esc(x.titolo)}</label>`).join("")}</div></details>
+      <details class="pop no-tel" id="cos-colonne"><summary>Colonne</summary><div class="pop-box">${haLarghezze("costruttore") ? '<div class="azioni"><button type="button" class="piccolo" data-az="cos-larghezze">Larghezze originali</button></div>' : ""}<span class="aiuto">Trascina il bordo destro di un'intestazione per allargarla.</span>${METRICHE.map((x) => `<label><input type="checkbox" data-cambia="cos-colonna" data-k="${x.k}" ${state.colCos.includes(x.k) ? "checked" : ""}> ${esc(x.titolo)}</label>`).join("")}</div></details>
       <button type="button" class="no-tel" data-az="cos-esporta" ${rows.length ? "" : "disabled"}>Esporta CSV</button>
       <span class="unito"><select data-cambia="criterio" aria-label="Quale scelta per ogni partita">${[["prob", "La più probabile"], ["valore", "La migliore per valore"]].map(([v, t]) => `<option value="${v}"${state.criterio === v ? " selected" : ""}>${t}</option>`).join("")}</select><button type="button" class="primario" data-az="cos-tutte" ${nuove ? "" : "disabled"}>Aggiungi ${nuove}</button></span></div>
     ${n.length ? `<div class="attivi">${n.map((x, i) => `<button type="button" class="filtro-on" data-az="f-togli" data-i="${i}">${esc(x.testo)} <span aria-hidden="true">×</span></button>`).join("")}<button type="button" class="piccolo" data-az="f-azzera">Azzera filtri</button></div>` : ""}
@@ -120,6 +120,7 @@ export function renderRisultati() {
     : telefono() ? `<div class="schede">${state.cosRows.slice(0, 120).map((x) => cardScelta(x)).join("")}</div>` : righeTabella(state.cosRows)}
     <p class="nota">${rows.length > MAX_RIGHE ? `Mostrate le prime ${MAX_RIGHE} di ${rows.length}: restringi i filtri.` : telefono() && rows.length > 120 ? `Mostrate le prime 120 di ${rows.length}: restringi i filtri.` : ""}</p>`;
   if (aperto && $("cos-colonne")) $("cos-colonne").open = true;
+  applicaLarghezze(box.querySelector("table[data-tab]"));
   const t = box.querySelector(".tabella-box");
   if (t) t.scrollTop = sy;
 }
@@ -141,6 +142,7 @@ azioni["f-giorno"] = (d) => { setFil({ giorno: d.g }); ridisegna(); };
 azioni["f-preset"] = (d) => { azzera(); setFil(PRESET[Number(d.i)][1]); ridisegna(); };
 azioni["f-azzera"] = () => { azzera(); ridisegna(); };
 azioni["f-togli"] = (d) => { setFil(state.cosAttivi[Number(d.i)].togli); ridisegna(); };
+azioni["cos-larghezze"] = () => { azzeraLarghezze("costruttore"); renderRisultati(); };
 azioni["f-ordina"] = (d) => {
   const s = state.fil.sort, desc = ["prob", "valore", "consenso"].includes(d.c) || d.c.startsWith("m_");
   setFil({ sort: s.col === d.c ? { col: s.col, dir: s.dir === "asc" ? "desc" : "asc" } : { col: d.c, dir: desc ? "desc" : "asc" } });

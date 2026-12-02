@@ -124,6 +124,13 @@ tbody tr.sel td{background:var(--sel)}
 td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 td.date{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted);width:1%}
 td.squadra{white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis}
+td.squadra .lk,td.testo .lk{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+thead th[data-col]{position:sticky}
+.maniglia{position:absolute;top:0;right:-4px;bottom:0;width:9px;z-index:5;cursor:col-resize;touch-action:none}
+.maniglia::after{content:"";position:absolute;top:22%;bottom:22%;left:4px;width:1px;background:var(--line)}
+.maniglia:hover::after,.maniglia:focus-visible::after{width:3px;left:3px;background:var(--green)}
+.ridimensiona,.ridimensiona *{cursor:col-resize!important;user-select:none}
+.pop-box .aiuto{padding:4px 6px 8px;border-bottom:1px solid var(--line2);margin-bottom:4px}
 td.testo{max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 td.forte{font-weight:700}
 .pick{color:var(--acc);font-weight:700}

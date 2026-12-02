@@ -25,7 +25,8 @@ nel `localStorage` del browser.
 ## Uso
 
 - **Oggi**: stato dei dati, scommesse consigliate (stessi criteri della Bolletta automatica), prossime partite, miglior valore, scelte più probabili, sezioni d'accordo e contrasti.
-- **Sezioni** (colonna a sinistra): tabelle ordinabili su PC, schede su telefono. Le partite già iniziate spariscono.
+- **Sezioni** (colonna a sinistra): tabelle ordinabili su PC, con colonne ridimensionabili trascinando il bordo
+  dell'intestazione (doppio clic: adatta al nome più lungo), schede su telefono. Le partite già iniziate spariscono.
   `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice
   (entrambe con probabilità di almeno il 50%, o senza probabilità).
 - **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.
