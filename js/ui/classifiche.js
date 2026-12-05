@@ -66,24 +66,39 @@ export function renderClassifiche() {
 let legheAlias = [];
 const squadre = (i) => `<option value="" selected>Scegli la squadra…</option><option value="n">Nessuna classifica</option>${[...legheAlias[i].squadre].sort((a, b) => a.localeCompare(b, "it")).map((q) => `<option>${esc(q)}</option>`).join("")}`;
 
-// Squadre dei pronostici senza posizione: l'utente le abbina a una squadra di classifica, l'abbinamento resta nel repo dati.
+// Squadre dei pronostici senza posizione. Pallavolo: quelle sicure sono gia' abbinate in automatico (si possono correggere),
+// quelle probabili sono proposte da confermare, i campionati senza classifica sono solo elencati. Il resto si abbina a mano;
+// l'abbinamento a mano resta nel repo dati e vince su quello automatico.
 function renderAlias() {
   const box = $("cl-alias"), { sport } = state.cl;
   if (box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return; // sta scegliendo
-  const aperto = box.querySelector("details")?.open;
+  const aperti = new Map([...box.querySelectorAll("details[data-g]")].map((d) => [d.dataset.g, d.open]));
   legheAlias = ordinaLeghe(sport === "calcio" ? state.class.leghe.map((l) => ({ paese: l.paese, lega: l.lega, squadre: l.righe.map((r) => r.squadra) }))
     : state.class2[sport].leghe.map((l) => ({ paese: l.paese, lega: l.lega, squadre: l.righe.map((r) => r[l.colonne.indexOf("Squadra")]) })));
-  const mancanti = legheAlias.length ? squadreSenzaPosizione(state.grezze, state.class.mappa, { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa }, state.alias).filter((x) => x.sport === sport) : [];
+  const auto = sport === "volley" ? state.abbAuto : null;
+  const aParte = new Set([...(auto?.proposte || []), ...(auto?.senza || [])].map((x) => x.chiave));
+  const mancanti = legheAlias.length ? squadreSenzaPosizione(state.grezze, state.class.mappa, { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa }, state.aliasEff)
+    .filter((x) => x.sport === sport && !aParte.has(chiaveAlias(sport, x.lega, x.squadra))) : [];
   const salvati = [...state.alias].filter(([k]) => k.startsWith(`${sport}|`));
   const nome = (l) => (l.paese ? `${l.paese}: ${l.lega}` : l.lega);
+  const sceltaLega = (m, i) => `<select data-cambia="al-lega" aria-label="Campionato per ${esc(m.squadra)}">${legheAlias.map((l, j) => `<option value="${j}"${j === i ? " selected" : ""}>${esc(nome(l))}</option>`).join("")}</select>`;
   const righe = mancanti.map((m) => {
     const i = Math.max(0, legheAlias.findIndex((l) => norm(pulisciLega(l.lega)) === norm(pulisciLega(m.lega))));
-    return `<li><span><b>${esc(m.squadra)}</b> <small>${esc(m.lega)}</small></span><select data-cambia="al-lega" aria-label="Campionato per ${esc(m.squadra)}">${legheAlias.map((l, j) => `<option value="${j}"${j === i ? " selected" : ""}>${esc(nome(l))}</option>`).join("")}</select>
+    return `<li><span><b>${esc(m.squadra)}</b> <small>${esc(m.lega)}</small></span>${sceltaLega(m, i)}
       <select data-cambia="al-squadra" data-k="${esc(chiaveAlias(sport, m.lega, m.squadra))}" aria-label="Squadra in classifica per ${esc(m.squadra)}">${squadre(i)}</select></li>`;
   }).join("");
+  const proposte = (auto?.proposte || []).map((m, n) => `<li><span><b>${esc(m.squadra)}</b> <small>${esc(m.lega)}</small></span><span>→ <b>${esc(m.proposta.squadra)}</b> <small>${esc(m.proposta.lega)}</small></span>
+    <span class="azioni"><button type="button" class="piccolo primario" data-az="al-conferma" data-n="${n}">Conferma</button><button type="button" class="piccolo" data-az="al-nessuna" data-k="${esc(m.chiave)}">Nessuna classifica</button></span></li>`).join("");
+  const automatici = [...(auto?.sicuri || [])].filter(([k]) => !state.alias.has(k)).map(([k, v]) => { const o = auto.nomi.get(k); return `<li><span><b>${esc(o?.squadra ?? k)}</b> <small>${esc(o?.lega ?? "")}</small> → <b>${esc(v.squadra)}</b> <small>${esc(v.lega)}</small></span><button type="button" class="piccolo" data-az="al-scarta" data-k="${esc(k)}" title="Toglie l'abbinamento automatico: la squadra torna da abbinare a mano">Non è giusto</button></li>`; }).join("");
+  const senza = auto?.senza || [];
+  const perLega = [...new Set(senza.map((x) => x.lega))];
   const fatti = salvati.map(([k, v]) => `<li><span>${esc(k.split("|").slice(1).filter(Boolean).join(" · "))} → <b>${v ? esc(v.squadra) : "nessuna classifica"}</b></span><button type="button" class="piccolo" data-az="al-via" data-k="${esc(k)}">Annulla</button></li>`).join("");
-  box.innerHTML = (mancanti.length ? `<div class="card alias"><h3>Squadre senza posizione (${mancanti.length})</h3><p class="aiuto">Scegli la squadra giusta: l'abbinamento viene ricordato.</p><ul>${righe}</ul></div>` : "")
-    + (salvati.length ? `<details class="card alias" ${aperto ? "open" : ""}><summary>Abbinamenti salvati (${salvati.length})</summary><ul>${fatti}</ul></details>` : "");
+  const gruppo = (g, titolo, corpo, aperto = false) => `<details class="card alias" data-g="${g}" ${aperti.get(g) ?? aperto ? "open" : ""}><summary>${titolo}</summary>${corpo}</details>`;
+  box.innerHTML = (mancanti.length ? `<div class="card alias"><h3>Squadre da abbinare a mano (${mancanti.length})</h3><p class="aiuto">Scegli la squadra giusta: l'abbinamento viene ricordato e vale su ogni dispositivo.</p><ul>${righe}</ul></div>` : "")
+    + (proposte ? `<div class="card alias"><h3>Da confermare (${auto.proposte.length})</h3><p class="aiuto">Nome trovato in un altro campionato dello stesso paese: probabilmente giusto, ma controlla.</p><ul>${proposte}</ul></div>` : "")
+    + (automatici ? gruppo("auto", `Abbinati in automatico (${auto.sicuri.size - [...auto.sicuri.keys()].filter((k) => state.alias.has(k)).length})`, `<p class="aiuto">Stesso campionato e una sola squadra con quel nome. Se uno è sbagliato premi «Non è giusto» e lo abbini a mano.</p><ul>${automatici}</ul>`) : "")
+    + (senza.length ? gruppo("senza", `Campionati senza classifica (${perLega.length})`, `<p class="aiuto">La VM non pubblica una classifica per questi campionati: le loro squadre restano senza posizione.</p><ul>${perLega.map((l) => `<li><span>${esc(l)} <small>${plur(senza.filter((x) => x.lega === l).length, "squadra", "squadre")}</small></span></li>`).join("")}</ul>`) : "")
+    + (salvati.length ? gruppo("salvati", `Abbinamenti fatti a mano (${salvati.length})`, `<ul>${fatti}</ul>`) : "");
 }
 
 async function aggiorna(chiave, valore) {
@@ -101,6 +116,15 @@ cambi["al-squadra"] = (d, el) => {
   aggiorna(d.k, el.value === "n" ? null : { lega: l.lega, squadra: el.value });
 };
 azioni["al-via"] = (d) => aggiorna(d.k, undefined);
+azioni["al-conferma"] = (d) => { const m = state.abbAuto.proposte[Number(d.n)]; if (m) aggiorna(m.chiave, m.proposta); };
+azioni["al-nessuna"] = (d) => aggiorna(d.k, null);
+// L'abbinamento automatico sbagliato si toglie (resta solo in questo browser) e la squadra torna da abbinare a mano.
+azioni["al-scarta"] = (d) => {
+  state.scartati = [...new Set([...state.scartati, d.k])];
+  save("pronos.autoNo", state.scartati);
+  disegna.ricalcola?.();
+  toast("Abbinamento automatico tolto: scegli la squadra giusta qui sopra");
+};
 cambi["cl-lega"] = (d, el) => { state.cl[state.cl.sport === "calcio" ? "lega" : `cl_${state.cl.sport}`] = el.value; saveCl(); renderClassifiche(); };
 azioni["cl-vista"] = (d) => { state.cl.vista = d.v; saveCl(); renderClassifiche(); };
 azioni["cl-sport"] = (d) => { state.cl.sport = d.v; saveCl(); renderClassifiche(); };

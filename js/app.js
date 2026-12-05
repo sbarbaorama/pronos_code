@@ -3,7 +3,8 @@ import { $, esc, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, d
 import { buildSections, nascondiIniziate, statoDati, leghePartite } from "./model.js";
 import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
-import { parseClassifiche, parseClassificheGen, aggiungiPosizioni } from "./classifiche.js";
+import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaPosizione } from "./classifiche.js";
+import { abbinaTutte } from "./abbina.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
 import { parseDati } from "./dati.js";
@@ -36,9 +37,13 @@ function ricalcola() {
   state.class = parseClassifiche(state.grezze.find((s) => s.id === "classifiche"));
   state.class2 = { basket: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_basket")), volley: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_volley")) };
   extra.basket = state.class2.basket.mappa; extra.volley = state.class2.volley.mappa;
-  state.sections = state.grezze.map((s) => (s.id.startsWith("classifiche") ? s : aggiungiPosizioni(s, state.class.mappa, extra, state.alias)));
+  // pallavolo: le squadre senza posizione si abbinano da sole quando e' sicuro; gli abbinamenti fatti a mano vincono sempre
+  const mancanti = squadreSenzaPosizione(state.grezze, state.class.mappa, extra, state.alias).filter((x) => x.sport === "volley");
+  state.abbAuto = abbinaTutte(mancanti, state.class2.volley.leghe, new Set(state.scartati));
+  state.aliasEff = new Map([...state.abbAuto.sicuri, ...state.alias]);
+  state.sections = state.grezze.map((s) => (s.id.startsWith("classifiche") ? s : aggiungiPosizioni(s, state.class.mappa, extra, state.aliasEff)));
   state.dati = parseDati(state.grezze.find((s) => s.id === "calcio_dati"));
-  state.pool = annota(buildPool(state.sections, state.class.mappa, extra, state.alias, state.dati));
+  state.pool = annota(buildPool(state.sections, state.class.mappa, extra, state.aliasEff, state.dati));
   for (const r of state.pool) r.pref = inPreferiti(state.pref, r);
   state.indice = new Map(state.pool.map((r) => [chiaveScelta(r), r]));
   state.partite = partite(state.pool);

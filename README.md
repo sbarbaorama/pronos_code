@@ -40,6 +40,9 @@ nel `localStorage` del browser.
   BankBet riceve una singola se c'è un evento solo e legge al massimo 20 eventi.
 - **Storico**: rendimento dei progetti, probabilità prevista e reale, bilancio delle bollette inviate. Gli esiti sono automatici
   quando la VM chiude lo stesso pronostico, altrimenti si segnano in **Salvate**.
+- **Classifiche → Pallavolo**: le squadre scritte in modo diverso dalle fonti («Suhl W») si abbinano da sole quando il
+  risultato è unico nello stesso campionato; i casi probabili sono da confermare, gli altri da abbinare a mano. Gli
+  abbinamenti fatti a mano vincono sempre; «Non è giusto» toglie un abbinamento automatico.
 - **Cerca** (tasto `/`): partite e squadre ovunque.
 - Senza rete l'app mostra gli ultimi dati letti.
 

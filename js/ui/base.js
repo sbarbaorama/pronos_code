@@ -24,7 +24,7 @@ export const state = {
   fil: { ...defaultFilters(), ...filtri, sort: { ...defaultFilters().sort, ...(filtri.sort || {}) } },
   filSalvati: load("pronos.filtrisalvati", []), colCos: load("pronos.coscolonne", COLONNE_DEFAULT), criterio: load("pronos.criterio", "prob"),
   auto: { obiettivo: "5", gambe: "0", probMin: "65", valoreMin: "", soloFiltrate: false, evitaContrasti: true, ...load("pronos.auto", {}) }, proposte: null,
-  pref: { squadre: [], leghe: [], ...load("pronos.preferiti", {}) }, tipi: load("pronos.tipi", {}), oggiN: load("pronos.oggi", {}),
+  pref: { squadre: [], leghe: [], ...load("pronos.preferiti", {}) }, tipi: load("pronos.tipi", {}), oggiN: load("pronos.oggi", {}), scartati: load("pronos.autoNo", []), aliasEff: new Map(),
   legs: load("pronos.multipla", []), puntata: load("pronos.puntata", ""), salvate: [], scheda: "multipla",
   sort: {}, hidden: load("pronos.colonne", {}), requests: load("pronos.richieste", []), periodo: load("pronos.periodo", "30"),
 };
