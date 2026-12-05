@@ -100,3 +100,25 @@ export function riepilogoMie(lista) {
     perse: chiuse.filter((b) => b.esito === "lost").length, aperte: lista.length - chiuse.length,
     giocato: Math.round(giocato * 100) / 100, utile: Math.round(utile * 100) / 100, roi: giocato ? uno((utile / giocato) * 100) : null };
 }
+
+// --- affidabilita' e simulazione ----------------------------------------------------------------
+// Fascia storica (fasce()) di una probabilita'; null se non ci sono pronostici chiusi in quella fascia.
+export const fasciaDi = (elenco, prob) => (prob > 0 ? elenco.find((f) => prob >= f.da && (prob < f.a || f.a === 100)) || null : null);
+
+// Come sarebbe andata una strategia sui pronostici singoli gia' chiusi pubblicati dalla VM (circa gli ultimi 30 giorni),
+// a 1 unita' per pronostico. passa = la funzione della strategia; l'accordo tra sezioni nello storico non c'e'.
+export function simula(pron, passa) {
+  let pronostici = 0, centrati = 0, chiusi = 0, utile = 0, puntati = 0;
+  for (const it of tutti(pron)) {
+    if (it.tipo === "bolletta") continue;
+    const c = it.scelte?.[0];
+    if (!c || !["won", "lost", "void"].includes(c.esito) || !(c.prob > 0) || !(c.quota > 1)) continue;
+    const r = { sport: it.sport, mercato: c.mercato, selezione: c.selezione, prob: c.prob, quota: c.quota, valore: c.prob * c.quota - 100, consenso: 1, contrasti: [] };
+    if (!passa(r)) continue;
+    pronostici++;
+    if (c.esito === "void") continue;
+    chiusi++; puntati++;
+    if (c.esito === "won") { centrati++; utile += c.quota - 1; } else utile -= 1;
+  }
+  return { pronostici, chiusi, centrati, pct: chiusi ? uno((centrati / chiusi) * 100) : null, utile: Math.round(utile * 100) / 100, roi: puntati ? uno((utile / puntati) * 100) : null };
+}

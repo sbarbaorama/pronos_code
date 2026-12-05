@@ -7,7 +7,8 @@ import { parseClassifiche, parseClassificheGen, aggiungiPosizioni } from "./clas
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
 import { parseDati } from "./dati.js";
-import { indiceEsiti } from "./storico.js";
+import { indiceEsiti, fasce } from "./storico.js";
+import "./ui/strategia.js";
 import { inPreferiti } from "./preferiti.js";
 import { Repo, messaggioErrore } from "./repo.js";
 import { scriviCache, leggiCache, svuotaCache } from "./cache.js";
@@ -42,6 +43,7 @@ function ricalcola() {
   state.indice = new Map(state.pool.map((r) => [chiaveScelta(r), r]));
   state.partite = partite(state.pool);
   state.indiceEsiti = indiceEsiti(state.pron);
+  state.fasce = fasce(state.pron);
   state.reg.clear();
   state.calcolato = adesso.getTime();
 }

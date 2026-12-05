@@ -174,3 +174,21 @@ test("proponi: un pronostico dominante va in una sola proposta; la stessa partit
   assert.equal(new Set(chiavi).size, chiavi.length);
   assert.deepEqual(proponi(pool.slice(0, 3), { obiettivo: 2, gambe: 2, probMin: 65 }).length, 1); // finite le scelte, meno proposte
 });
+
+import { simula, fasciaDi } from "../js/storico.js";
+import { passa as passaStrategia, normalizza } from "../js/strategia.js";
+
+test("simula: la strategia sui singoli chiusi, a 1 unita'; fasciaDi trova la fascia storica", () => {
+  const pron = { progetti: { betwin: { pronostici: [
+    { tipo: "singola", sport: "Calcio", scelte: [{ mercato: "1X2", selezione: "A", prob: 80, quota: 1.5, esito: "won" }] },
+    { tipo: "singola", sport: "Calcio", scelte: [{ mercato: "1X2", selezione: "B", prob: 82, quota: 1.4, esito: "lost" }] },
+    { tipo: "singola", sport: "Calcio", scelte: [{ mercato: "Over/Under", selezione: "Over 1.5", prob: 90, quota: 1.2, esito: "void" }] },
+    { tipo: "singola", sport: "Calcio", scelte: [{ mercato: "1X2", selezione: "C", prob: 55, quota: 2, esito: "won" }] },
+    { tipo: "singola", sport: "Pallavolo", scelte: [{ mercato: "Testa a testa", selezione: "D", prob: 90, quota: null, esito: "won" }] },
+    { tipo: "bolletta", sport: "Calcio", scelte: [{ prob: 90, quota: 3, esito: "won" }] }] } } };
+  const s = normalizza({ probMin: 75, valoreMin: null });
+  assert.deepEqual(simula(pron, (r) => passaStrategia(r, s)), { pronostici: 3, chiusi: 2, centrati: 1, pct: 50, utile: -0.5, roi: -25 });
+  assert.deepEqual(simula(pron, (r) => passaStrategia(r, normalizza({ probMin: 75, tipi: { Calcio: ["1X2"] }, valoreMin: null }))).pronostici, 2);
+  const f = [{ da: 70, a: 80, n: 10 }, { da: 90, a: 100, n: 3 }];
+  assert.deepEqual([fasciaDi(f, 75)?.da, fasciaDi(f, 100)?.da, fasciaDi(f, 85), fasciaDi(f, null)], [70, 90, null, null]);
+});

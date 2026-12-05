@@ -24,7 +24,12 @@ nel `localStorage` del browser.
 
 ## Uso
 
-- **Oggi**: ogni elenco ha un menu per scegliere quante voci vedere; «Esporta CSV» scarica tutti gli elenchi, interi. Stato dei dati, scommesse consigliate (stessi criteri della Bolletta automatica), prossime partite, miglior valore, scelte più probabili, sezioni d'accordo e contrasti.
+- **Strategia** (barra in alto in Oggi, nelle sezioni e in Crea bolletta): probabilità, quota, valore, accordo tra sezioni,
+  contrasti e tipi di scommessa per sport. Si salvano con un nome e valgono ovunque: consigli di Oggi, elenco e Bolletta
+  automatica di Crea bolletta, sezioni con «Filtra questa sezione», simulazione nello Storico.
+
+- **Oggi**: i consigli della strategia, uno per partita, con bollini (molto probabile, valore, sezioni d'accordo) e
+  l'andamento storico della stessa fascia di probabilità; a lato prossime partite, preferiti e contrasti. «Esporta CSV» scarica tutto.
 - **Sezioni** (colonna a sinistra): tabelle ordinabili su PC, con colonne ridimensionabili trascinando il bordo
   dell'intestazione (doppio clic: adatta al nome più lungo), schede su telefono. Le partite già iniziate spariscono.
   `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice

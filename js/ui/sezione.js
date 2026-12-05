@@ -1,6 +1,8 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
-import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtQuando, plur } from "./base.js";
-import { filterRows, sortRows, formatCell, label, toggleHidden, defaultHidden, sortOptions, notaSezione, nomeGiorno, legaDi } from "../model.js";
+import { $, esc, state, save, load, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, plur, ICONE } from "./base.js";
+import { filterRows, formatCell, label, notaSezione, nomeGiorno, legaDi } from "../model.js";
+import { passa } from "../strategia.js";
+import { barra, attiva } from "./strategia.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
 import { toggleLeg, sameLeg } from "../slip.js";
 import { messaggioErrore } from "../repo.js";
@@ -23,9 +25,6 @@ function cellaHtml(f) {
   return esc(f.text);
 }
 
-const SQUADRA = /^(home|home_team|casa|away|away_team|ospite|partita|game)$/i;
-const CASA = /^(home|home_team|casa)$/i;
-
 function dettaglioBolletta(sec, i) {
   const d = sec.dettagli?.[i];
   if (!d?.length) return "";
@@ -41,38 +40,55 @@ function bolletta(sec, { riga, i }) {
     ${dettaglioBolletta(sec, i) || `<p>${esc(v("Pronostico"))}</p>`}</article>`;
 }
 
-function tabella(sec, rows, cols, sort) {
-  const fisso = cols.find(({ c }) => CASA.test(c))?.c;
-  const primoPick = cols.find(({ c }) => formatCell(c, "x").cls.includes("pick"))?.c;
-  const genere = (c, i) => formatCell(c, (sec.righe.find((r) => r[i]) || [])[i]).cls.split(" ")[0];
-  const head = `<tr><th class="chk"><span class="sr">Multipla</span></th>${cols.map(({ c, i }) => {
-    const on = sort.col === i;
-    return `<th data-col="${esc(c)}" class="${["num", "badge"].includes(genere(c, i)) ? "num" : ""}${c === fisso ? " fix" : ""}" ${on ? `aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}>
-      <button type="button" class="th" data-az="ordina" data-c="${i}" title="Ordina per ${esc(label(c))}"><span>${esc(label(c))}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button>${maniglia(sec.id, c, label(c))}</th>`;
-  }).join("")}<th></th></tr>`;
-  const body = rows.map(({ riga }) => {
-    const r = sceltaDaRiga(sec, riga, state.indice);
-    const celle = cols.map(({ c, i }) => {
-      const f = formatCell(c, riga[i]);
-      const n = parseFloat(f.text.replace(",", "."));
-      const bar = f.cls === "num prob" && n >= 0 && n <= 100;
-      const testo = SQUADRA.test(c) && f.text ? linkPartita(r.ref, f.text, f.text) : cellaHtml(f) + (c === primoPick ? segni(r) : "");
-      return `<td class="${f.cls}${c === fisso ? " fix" : ""}${bar ? " barra" : ""}"${bar ? ` style="--b:${n}%"` : ""}${f.cls === "testo" && f.text ? ` title="${esc(f.text)}"` : ""}>${testo}</td>`;
-    }).join("");
-    return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td>${celle}<td class="act"><button type="button" class="piccolo" data-az="analisi" data-ref="${esc(r.ref)}" data-sport="${esc(sec.sport)}" data-t="${esc(r.partita)}" title="Chiedi alla VM una nuova analisi della partita">Analizza</button></td></tr>`;
+// Colonne uguali in ogni sezione: prima quello che serve per decidere; il resto della riga e' nel dettaglio.
+const CHIAVI = [["quando", "Data"], ["partita", "Partita"], ["selezione", "Scelta"], ["prob", "Prob."], ["quota", "Quota"], ["valore", "Valore"], ["consenso", "Accordo"]];
+const DECRESCENTI = ["prob", "quota", "valore", "consenso"];
+state.secStrategia = load("pronos.secstrategia", false);
+state.aperte = new Set();
+
+const valoreDi = (r, k) => (k === "pos" ? r.posC : r[k]);
+function ordina(rows, { col, dir }) {
+  if (!col) return rows;
+  const s = dir === "desc" ? -1 : 1;
+  return [...rows].sort((a, b) => {
+    const x = valoreDi(a.r, col), y = valoreDi(b.r, col), vx = x === null || x === undefined || x === "", vy = y === null || y === undefined || y === "";
+    if (vx || vy) return vx - vy || a.i - b.i;
+    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "it", { sensitivity: "base" });
+    return s * c || a.i - b.i;
+  });
+}
+
+function dettaglioRiga(sec, riga) {
+  return `<div class="numeri">${sec.colonne.map((c, i) => [c, i]).filter(([, i]) => String(riga[i] ?? "") !== "")
+    .map(([c, i]) => `<div><span>${esc(label(c))}</span><b>${cellaHtml(formatCell(c, riga[i]))}</b></div>`).join("")}</div>`;
+}
+
+function tabella(sec, rows, sort) {
+  const pos = rows.some(({ r }) => r.posC !== null && r.posC !== undefined || r.posO !== null && r.posO !== undefined);
+  const cols = [...CHIAVI, ...(pos ? [["pos", "Pos."]] : [])], ncol = cols.length + 2;
+  const head = `<tr><th class="chk"><span class="sr">Multipla</span></th>${cols.map(([k, l]) => {
+    const on = sort.col === k;
+    return `<th data-col="${k}" class="${DECRESCENTI.includes(k) || k === "pos" ? "num" : ""}" ${on ? `aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}>
+      <button type="button" class="th" data-az="ordina" data-c="${k}" title="Ordina per ${esc(l)}"><span>${l}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button>${maniglia(sec.id, k, l)}</th>`;
+  }).join("")}<th><span class="sr">Dettagli</span></th></tr>`;
+  const posN = (v) => { const x = formatCell("Pos. casa", v === null || v === undefined ? "" : String(v)); return `<span class="pos-n ${x.cls.includes("rk-alta") ? "alta" : x.cls.includes("rk-bassa") ? "bassa" : ""}">${x.text || "–"}</span>`; };
+  const body = rows.map(({ riga, i, r }) => {
+    const k = `${sec.id}:${i}`, aperta = state.aperte.has(k);
+    return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${esc(fmtQuando(r.quando))}</td>
+      <td class="due">${linkPartita(r.ref, r.partita, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(r.lega)}</small></td>
+      <td class="due"><b class="pick">${esc(r.selezione || "–")}</b>${segni({ ...r, consenso: 1 })}<small>${esc(r.mercato)}</small></td>
+      <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td>
+      <td class="num quota">${fmtN(r.quota)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
+      <td class="num">${r.consenso > 1 ? `<span class="cons" title="${esc(r.fonti.join(", "))}">${r.consenso}</span>` : "–"}</td>
+      ${pos ? `<td class="num">${r.posC === null && r.posO === null ? "–" : `${posN(r.posC)} ${posN(r.posO)}`}</td>` : ""}
+      <td class="act"><button type="button" class="piccolo" data-az="dettaglio" data-k="${esc(k)}" aria-expanded="${aperta}" title="Tutti i dati della riga">${aperta ? "Chiudi" : "Dettagli"}</button></td></tr>
+      ${aperta ? `<tr class="riga-dett"><td></td><td colspan="${ncol - 1}">${dettaglioRiga(sec, riga)}<div class="azioni"><button type="button" class="piccolo" data-az="analisi" data-sport="${esc(sec.sport)}" data-t="${esc(r.partita)}">Chiedi una nuova analisi alla VM</button></div></td></tr>` : ""}`;
   }).join("");
   return `<div class="tabella-box"><table class="griglia" data-tab="${esc(sec.id)}"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 
-// Sul telefono: la scelta in evidenza, le altre colonne a richiesta.
-function schede(sec, rows, cols) {
-  const gia = /^(date|data|league|lega|home|home_team|casa|away|away_team|ospite|partita|game|mercato|market|selezione|pick|quota|odd|odds|prob %|valore %|finale %)$/i;
-  return `<div class="schede">${rows.map(({ riga }) => {
-    const r = sceltaDaRiga(sec, riga, state.indice);
-    const altro = cols.filter(({ c, i }) => !gia.test(c) && String(riga[i] ?? "") !== "").map(({ c, i }) => `<div><span>${esc(label(c))}</span><b>${cellaHtml(formatCell(c, riga[i]))}</b></div>`).join("");
-    return cardScelta(r, altro ? `<details class="altro"><summary>Dettagli</summary><div class="numeri">${altro}</div></details>` : "");
-  }).join("")}</div>`;
-}
+// Sul telefono: la scelta in evidenza, gli altri dati a richiesta.
+const schede = (sec, rows) => `<div class="schede">${rows.map(({ riga, r }) => cardScelta(r, `<details class="altro"><summary>Dettagli</summary>${dettaglioRiga(sec, riga)}</details>`)).join("")}</div>`;
 
 export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
@@ -80,48 +96,43 @@ export function renderSezione() {
   state.sec = sec.id;
   const giorni = state.feed?.giorni || [];
   if (state.day && !giorni.includes(state.day)) state.day = "";
-  const hidden = state.hidden[sec.id] ?? defaultHidden(sec.id, sec.colonne), sort = state.sort[sec.id] || { col: -1, dir: "asc" };
-  const rows = sortRows(filterRows(sec, { day: state.day, q: state.q }), sort.col, sort.dir);
-  const cols = sec.colonne.map((c, i) => ({ c, i })).filter((x) => !hidden.includes(x.c));
-  const cur = sort.col < 0 ? "-1" : `${sort.col}:${sort.dir}`;
-  const aperto = $("colonne")?.open;
+  const sort = state.sort[sec.id] || { col: "", dir: "asc" }, filtra = state.secStrategia && !sec.gambe, s = attiva();
+  const base = filterRows(sec, { day: state.day, q: state.q }).map(({ riga, i }) => ({ riga, i, r: sec.gambe ? null : sceltaDaRiga(sec, riga, state.indice) }));
+  const rows = ordina(filtra ? base.filter(({ r }) => passa(r, s)) : base, sort);
+  const cur = sort.col ? `${sort.col}:${sort.dir}` : "";
   const ultimo = box.querySelector(".tabella-box"), sx = ultimo?.scrollLeft || 0, sy = box.dataset.sec === sec.id ? ultimo?.scrollTop || 0 : 0;
   box.dataset.sec = sec.id;
   box.className = `vista ${sec.sport}`;
-  box.innerHTML = `<div class="intestazione"><h2>${esc(sec.titolo)}</h2><span class="conteggio">${plur(rows.length, "pronostico", "pronostici")}</span>
-    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, t]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${t}</button>`).join("")}</div>
+  const interruttore = `<label class="spunta"><input type="checkbox" data-cambia="sec-strategia" ${state.secStrategia ? "checked" : ""}> Filtra questa sezione</label>`;
+  box.innerHTML = `${sec.gambe ? "" : barra(interruttore)}<div class="intestazione"><h2>${esc(sec.titolo)}</h2><span class="conteggio">${filtra ? `${rows.length} di ${plur(base.length, "pronostico", "pronostici")}` : plur(rows.length, "pronostico", "pronostici")}</span>
+    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>
     <span class="grow"></span>
-    <select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per">${sortOptions(sec.colonne, hidden).map((o) => `<option value="${o.value}"${o.value === cur ? " selected" : ""}>${esc(o.label)}</option>`).join("")}</select>
-    ${sec.gambe ? "" : `<details class="pop no-tel" id="colonne"><summary>Colonne</summary><div class="pop-box"><div class="azioni"><button type="button" class="piccolo" data-az="mostra-colonne">Mostra tutte</button>${haLarghezze(sec.id) ? '<button type="button" class="piccolo" data-az="larghezze">Larghezze originali</button>' : ""}</div><span class="aiuto">Trascina il bordo destro di un'intestazione per allargarla; doppio clic la adatta al nome più lungo.</span>${sec.colonne.map((c) => `<label><input type="checkbox" data-cambia="colonna" data-c="${esc(c)}" ${hidden.includes(c) ? "" : "checked"}> ${esc(label(c))}</label>`).join("")}</div></details>`}
+    ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per"><option value="">Ordine della sezione</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
+    ${haLarghezze(sec.id) ? '<button type="button" class="piccolo no-tel" data-az="larghezze">Larghezze originali</button>' : ""}
     ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
-    ${!rows.length ? vuoto(state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : "Nessuna partita ancora da giocare in questa sezione.")
-    : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows, cols) : tabella(sec, rows, cols, sort)}
-    <p class="nota">${notaSezione(sec.id, sec.sport)}</p>`;
-  if (aperto && $("colonne")) $("colonne").open = true;
+    ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : "Nessuna partita ancora da giocare in questa sezione.")
+    : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows) : tabella(sec, rows, sort)}
+    <p class="nota">${notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " Per tutti i dati del modello apri «Dettagli» sulla riga."}</p>`;
   applicaLarghezze(box.querySelector("table[data-tab]"));
   const nuovo = box.querySelector(".tabella-box");
   if (nuovo) { nuovo.scrollTop = sy; nuovo.scrollLeft = sx; }
 }
 
 azioni.giorno = (d) => { state.day = d.g; renderSezione(); };
+// Primo clic: ordine naturale della colonna (numeri dal piu' alto), secondo clic al contrario, terzo: ordine della sezione.
 azioni.ordina = (d) => {
-  const cur = state.sort[state.sec] || { col: -1, dir: "asc" }, col = Number(d.c);
-  state.sort[state.sec] = cur.col !== col ? { col, dir: "asc" } : cur.dir === "asc" ? { col, dir: "desc" } : { col: -1, dir: "asc" };
+  const cur = state.sort[state.sec] || { col: "", dir: "asc" }, primo = DECRESCENTI.includes(d.c) ? "desc" : "asc";
+  state.sort[state.sec] = cur.col !== d.c ? { col: d.c, dir: primo } : cur.dir === primo ? { col: d.c, dir: primo === "asc" ? "desc" : "asc" } : { col: "", dir: "asc" };
   renderSezione();
 };
 cambi["ordina-tel"] = (d, el) => {
   const [col, dir] = el.value.split(":");
-  state.sort[state.sec] = Number(col) < 0 ? { col: -1, dir: "asc" } : { col: Number(col), dir };
+  state.sort[state.sec] = { col: col || "", dir: dir || "asc" };
   renderSezione();
 };
+azioni.dettaglio = (d) => { if (state.aperte.has(d.k)) state.aperte.delete(d.k); else state.aperte.add(d.k); renderSezione(); };
+cambi["sec-strategia"] = (d, el) => { state.secStrategia = el.checked; save("pronos.secstrategia", el.checked); renderSezione(); };
 azioni.larghezze = () => { azzeraLarghezze(state.sec); renderSezione(); };
-azioni["mostra-colonne"] = () => { state.hidden[state.sec] = []; save("pronos.colonne", state.hidden); renderSezione(); };
-cambi.colonna = (d) => {
-  const sec = sezione();
-  state.hidden[sec.id] = toggleHidden(state.hidden[sec.id] ?? defaultHidden(sec.id, sec.colonne), d.c);
-  save("pronos.colonne", state.hidden);
-  renderSezione();
-};
 cambi.bolletta = (d) => {
   const legs = gambeBolletta(sezione(), Number(d.i)), tutte = tutteDentro(legs);
   for (const g of legs) if (tutte || !state.legs.some((l) => sameLeg(l, g))) state.legs = toggleLeg(state.legs, g);

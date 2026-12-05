@@ -205,6 +205,39 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .blocco-testa{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .menu-n select{padding:3px 6px;font-size:12px}
 .oggi-testa{display:flex;align-items:center;gap:8px;margin-bottom:-4px}
+/* strategia */
+.strat{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px}
+.strat-barra{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:8px 12px}
+.strat-nome{display:flex;align-items:center;gap:8px;font-weight:700}
+.strat-nome select{font-weight:700}
+.strat-criteri{display:flex;flex-wrap:wrap;gap:6px}
+.crit{padding:2px 9px;border-radius:12px;background:var(--alt);border:1px solid var(--line2);font-size:12px}
+.strat-ed{border-top:1px solid var(--line2);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.strat-ed h4{margin:0 0 4px}.strat-ed h4 small{font-weight:400;margin-left:6px}
+.strat-griglia{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 20px}
+.cursore{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);margin:4px 0}
+.cursore b{color:var(--ink)}
+.cursore input{width:100%;padding:0;accent-color:#0f7b4a}
+.riga-campo{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;margin:4px 0}
+.riga-campo select{max-width:160px}
+.strat-piede{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* consigli */
+.oggi-griglia{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:12px;align-items:start}
+.oggi-lato{display:flex;flex-direction:column;gap:12px}
+.filtri-bollini{margin-bottom:4px}
+.metr{display:flex;gap:12px;white-space:nowrap}
+.metr .m{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.metr small{font-size:10px;color:var(--muted)}
+.bollini{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.bol{padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;background:var(--line2);color:var(--muted)}
+.bol.probabile{background:var(--ok-bg);color:var(--ok)}.bol.valore{background:var(--med-bg);color:var(--med)}.bol.accordo{background:var(--green-l);color:var(--ink)}
+.fiducia{font-size:11px;color:var(--muted);margin-top:4px}
+.fiducia.neg{color:var(--neg)}
+.blocco.evidenza{border-left:4px solid var(--green)}
+tr.riga-dett td{background:var(--alt)}
+tr.riga-dett .numeri{margin-bottom:6px}
+@media (max-width:1100px){.oggi-griglia{grid-template-columns:1fr}}
+@media (max-width:700px){.strat-barra{padding:8px 10px}.strat-criteri{order:3;flex-basis:100%}.metr{gap:9px}}
 /* pannello */
 .pan-testa{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--card);z-index:2}
 .pan-tabs{display:flex;gap:4px;flex:1}

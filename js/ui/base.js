@@ -2,7 +2,9 @@
 import { Repo } from "../repo.js";
 import { defaultFilters, gambaDa, chiaveScelta } from "../builder.js";
 import { COLONNE_DEFAULT } from "../dati.js";
-import { sameLeg, num } from "../slip.js";
+import { sameLeg } from "../slip.js";
+import { bollini } from "../strategia.js";
+import { fasciaDi } from "../storico.js";
 import { formatCell } from "../model.js";
 import { imposta, regole, limita } from "../larghezze.js";
 
@@ -48,8 +50,6 @@ export const fmtQuando = (q) => (q ? formatCell("Data", q).text : "");
 export const clsV = (v) => (v === null || v === undefined ? "" : v >= 0 ? "pos" : "neg");
 export const plur = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
 
-// Criteri della Bolletta automatica, usati anche per le scommesse consigliate.
-export const criteriAuto = () => ({ probMin: num(state.auto.probMin) ?? 0, valoreMin: num(state.auto.valoreMin), evitaContrasti: state.auto.evitaContrasti });
 
 // --- scelte ------------------------------------------------------------------------------------
 // Registra una scelta e torna la sua chiave: i pulsanti portano solo la chiave.
@@ -67,13 +67,25 @@ export function segni(r) {
 
 export const linkPartita = (ref, testo, intero = "") => `<button type="button" class="lk" data-az="partita" data-ref="${esc(ref)}" title="${esc(intero ? `${intero}: apri la scheda della partita` : "Apri la scheda della partita")}">${esc(testo)}</button>`;
 
-// Scheda compatta di una scelta: usata sul telefono e nella pagina Oggi.
-export function cardScelta(r, extra = "") {
+// Come e' andato il modello nella fascia di probabilita' della scelta (pronostici chiusi pubblicati dalla VM).
+export function fiducia(r) {
+  const f = fasciaDi(state.fasce || [], r.prob);
+  if (!f) return "";
+  const basso = f.n >= 20 && f.reale < f.previsto - 5; // con pochi dati la differenza non dice niente
+  return `<div class="fiducia ${basso ? "neg" : ""}" title="Pronostici singoli chiusi negli ultimi 30 giorni con probabilità tra ${f.da}% e ${f.a}%: previsto ${fmtN(f.previsto, 1)}%, centrati ${fmtN(f.reale, 1)}%">Storico ${f.da}–${f.a}%: centrati ${fmtPct(f.reale)} su ${f.n}${f.n < 20 ? " · pochi dati" : basso ? " · sotto il previsto" : ""}</div>`;
+}
+
+// Numeri di una scelta con l'etichetta: probabilita', quota, valore.
+export const metriche = (r) => `<span class="metr"><span class="m"><small>Prob.</small><b>${fmtPct(r.prob)}</b></span><span class="m"><small>Quota</small><b class="q">${r.quota ? fmtN(r.quota) : "n.d."}</b></span>${r.valore !== null && r.valore !== undefined ? `<span class="m"><small>Valore</small><b class="${clsV(r.valore)}">${fmtV(r.valore)}</b></span>` : ""}</span>`;
+
+// Scheda compatta di una scelta: usata nella pagina Oggi e sul telefono. spiega = bollini e affidabilita'.
+export function cardScelta(r, extra = "", spiega = false) {
+  const b = spiega ? bollini(r) : [];
   return `<article class="sc ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label><div class="sc-c">
     <div class="sc-m"><span>${ICONE[r.sport] || ""} ${esc(fmtQuando(r.quando))}</span><span class="tronca">${esc(r.lega)}</span></div>
     <div class="sc-p">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}</div>
-    <div class="sc-s"><span><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span>
-      <span class="sc-n"><span title="Probabilità">${fmtPct(r.prob)}</span><b class="q" title="Quota">${r.quota ? fmtN(r.quota) : "n.d."}</b>${r.valore !== null && r.valore !== undefined ? `<span class="${clsV(r.valore)}" title="Valore">${fmtV(r.valore)}</span>` : ""}</span></div>${extra}</div></article>`;
+    <div class="sc-s"><span><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span>${metriche(r)}</div>
+    ${b.length ? `<div class="bollini">${b.map(([k, t]) => `<span class="bol ${k}">${esc(t)}</span>`).join("")}</div>` : ""}${spiega ? fiducia(r) : ""}${extra}</div></article>`;
 }
 
 export const vuoto = (testo) => `<div class="vuoto">${testo}</div>`;
