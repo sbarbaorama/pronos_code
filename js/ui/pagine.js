@@ -1,17 +1,20 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, state, save, criteriAuto, azioni, cambi, disegna, cardScelta, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
+import { $, esc, state, save, criteriAuto, azioni, cambi, disegna, scarica, cardScelta, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
 import { statoDati, formatCell, nomeGiorno } from "../model.js";
-import { migliorePerPartita } from "../builder.js";
+import { csvExcel } from "../builder.js";
+import { elenchi, esportaOggi } from "../oggi.js";
+import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, PERIODI } from "../storico.js";
-import { consigliate } from "../auto.js";
-import { conTipi, descrivi } from "../tipi.js";
+import { descrivi } from "../tipi.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 import { lista } from "./sezione.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
 
 // --- Oggi --------------------------------------------------------------------------------------
 const blocco = (titolo, nota, corpo, cls = "", scelta = "") => `<section class="blocco ${cls}"><div class="blocco-testa"><h3>${titolo}</h3>${scelta}</div>${nota ? `<p class="aiuto">${nota}</p>` : ""}${corpo}</section>`;
+
+const elenchiOggi = () => elenchi({ pool: state.pool, partite: state.partite, pref: state.pref, tipi: state.tipi, criteri: criteriAuto() });
 
 // Quante voci mostra ogni elenco di Oggi (0 = tutte); si sceglie dal menu dell'elenco e resta salvato.
 const QUANTE = { consigliate: 6, prossime: 8, preferiti: 6, valore: 5, sicure: 5, accordo: 5, contro: 5 };
@@ -29,20 +32,16 @@ export function renderOggi() {
     box.innerHTML = state.caricamento ? scheletro(8) : vuoto(state.cfg.token ? "Nessun dato dalla VM." : 'Per iniziare collega il repository in <button type="button" class="lk" data-az="impostazioni">Impostazioni</button>.');
     return;
   }
-  const st = statoDati(state.feed), { pool } = state, cr = criteriAuto(), consT = consigliate(conTipi(pool, state.tipi), cr, Infinity), tipi = descrivi(state.tipi);
+  const st = statoDati(state.feed), { pool } = state, cr = criteriAuto(), tipi = descrivi(state.tipi);
+  const { consigliate: consT, valore, sicure, accordo, contro, preferiti: pref, prossime } = elenchiOggi();
   const criteri = [`probabilità da ${fmtPct(cr.probMin)}`, `valore da ${fmtPct(cr.valoreMin ?? 0)}`, ...(cr.evitaContrasti ? ["senza contrasti"] : []), "una per partita", ...(tipi ? [`tipi di scommessa: ${tipi}`] : [])].join(", ");
-  const valore = migliorePerPartita(pool.filter((r) => r.valore > 0 && r.prob >= 55 && !r.contrasti.length), "valore").sort((a, b) => b.valore - a.valore);
-  const sicure = migliorePerPartita(pool.filter((r) => r.quota > 1 && r.prob >= 70 && !r.contrasti.length), "prob").sort((a, b) => b.prob - a.prob);
-  const accordo = migliorePerPartita(pool.filter((r) => r.consenso >= 3), "consenso").sort((a, b) => b.consenso - a.consenso || (b.prob ?? 0) - (a.prob ?? 0));
-  const contro = state.partite.filter((p) => p.scelte.some((r) => r.contrasti.length));
-  const pref = state.partite.filter((p) => inPreferiti(state.pref, p));
-  const prossime = state.partite;
   const cons = taglia("consigliate", consT);
   const riga = (p) => `<li><span>${ICONE[p.sport] || ""} <b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(p.lega)}</small></span><span class="pick">${esc(p.scelte[0].selezione)} <small>${fmtPct(p.scelte[0].prob)}</small></span></li>`;
   const elenco = (l) => `<ul class="elenco">${l.map(riga).join("")}</ul>`;
   const schede = (k, l) => (l.length ? `<div class="schede">${taglia(k, l).map((r) => cardScelta(r)).join("")}</div>` : vuoto("Niente che rispetti questi criteri, per ora."));
   const conta = lista().filter((s) => s.righe.length);
-  box.innerHTML = `<div class="riquadri">
+  box.innerHTML = `<div class="oggi-testa"><span class="grow"></span><button type="button" data-az="oggi-csv" title="Scarica tutte le partite degli elenchi di Oggi, anche quelle oltre il numero mostrato">Esporta CSV</button></div>
+    <div class="riquadri">
       <div class="riquadro ${st.vecchio ? "allerta" : ""}"><span>Dati</span><b>${st.vecchio ? "Da aggiornare" : "Di oggi"}</b><small>${esc(st.testo)}</small></div>
       <div class="riquadro"><span>Partite da giocare</span><b>${state.partite.length}</b><small>${plur(pool.length, "scelta", "scelte")} in ${plur(conta.length, "sezione", "sezioni")}</small></div>
       <div class="riquadro"><span>Con valore positivo</span><b>${new Set(pool.filter((r) => r.valore > 0).map((r) => r.ref)).size}</b><small>partite</small></div>
@@ -57,6 +56,10 @@ export function renderOggi() {
       ${contro.length ? blocco("Scelte che si contraddicono", "Sulla stessa partita due scelte, entrambe date almeno al 50%, non possono vincere insieme. Contano anche quelle senza probabilità.", `<ul class="elenco">${taglia("contro", contro).map((p) => `<li><span>${linkPartita(p.ref, p.partita)}<small>${esc(fmtQuando(p.quando))}</small></span><span class="contr-t">${esc([...new Set(p.scelte.filter((r) => r.contrasti.length).map((r) => r.selezione))].join(" / "))}</span></li>`).join("")}</ul>`, "", menuN("contro", contro.length)) : ""}</div>`;
 }
 
+azioni["oggi-csv"] = () => {
+  const { colonne, righe } = esportaOggi(elenchiOggi());
+  scarica(`oggi_${isoGiorno(new Date())}.csv`, csvExcel(colonne, righe), "text/csv;charset=utf-8");
+};
 cambi["oggi-n"] = (d, el) => { state.oggiN = { ...state.oggiN, [d.k]: Number(el.value) }; save("pronos.oggi", state.oggiN); renderOggi(); };
 
 azioni.criteri = () => {

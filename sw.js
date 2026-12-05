@@ -2,11 +2,11 @@
 // Le risposte di GitHub non passano di qui; l'ultimo feed sta in "pronos-code-dati", scritto da js/cache.js.
 // Il prefisso e' solo di questa app: sullo stesso dominio ce ne sono altre, con le loro cache.
 const PREFISSO = "pronos-code-";
-const CACHE = `${PREFISSO}v13`;
+const CACHE = `${PREFISSO}v14`;
 const DATI = `${PREFISSO}dati`;
 const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/tema.js", "js/model.js", "js/repo.js", "js/slip.js", "js/bankbet.js",
   "js/builder.js", "js/classifiche.js", "js/alias.js", "js/dati.js", "js/salvate.js", "js/cache.js", "js/preferiti.js", "js/consenso.js",
-  "js/auto.js", "js/larghezze.js", "js/tipi.js", "js/storico.js", "js/ui/base.js", "js/ui/multipla.js", "js/ui/sezione.js", "js/ui/costruttore.js", "js/ui/classifiche.js",
+  "js/auto.js", "js/larghezze.js", "js/tipi.js", "js/oggi.js", "js/storico.js", "js/ui/base.js", "js/ui/multipla.js", "js/ui/sezione.js", "js/ui/costruttore.js", "js/ui/classifiche.js",
   "js/ui/pagine.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 
 // "reload" salta la cache HTTP del browser: GitHub Pages tiene i file 10 minuti e si mescolerebbero due versioni.
