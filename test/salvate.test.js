@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Repo } from "../js/repo.js";
-import { nomeDefault, nomeBolletta, nuovaBolletta, caricaSalvate, salvaBolletta, eliminaBolletta, segnaInviata, FILE_SALVATE } from "../js/salvate.js";
+import { nomeDefault, nomeBolletta, stessaBolletta, nuovaBolletta, caricaSalvate, salvaBolletta, eliminaBolletta, segnaInviata, FILE_SALVATE } from "../js/salvate.js";
 
 const GAMBE = [{ e: "Inter - Genoa", m: "Over/Under", s: "Over 1.5", o: 1.2, extra: "x" }, { e: "Roma - Milan", m: "1X2", s: "Roma", o: 1.5 }];
 const NOW = new Date(2026, 10, 28, 17, 10);
@@ -62,4 +62,13 @@ test("eliminaBolletta e segnaInviata", async () => {
 
 test("nomeBolletta corregge solo i nomi automatici vecchi", () => {
   assert.deepEqual(["Multipla 28/11 · 2 gambe", "Multipla 28/11 · 1 gamba", "Le mie gambe"].map((nome) => nomeBolletta({ nome })), ["Multipla 28/11 · 2 eventi", "Multipla 28/11 · 1 evento", "Le mie gambe"]);
+});
+
+test("stessaBolletta trova la salvata con gli stessi eventi in qualunque ordine, la piu' recente", () => {
+  const a = { e: "A - B", m: "1X2", s: "A", o: 1.5 }, c = { e: "C - D", m: "1X2", s: "D", o: 1.4 };
+  const salvate = [{ id: "1", gambe: [a, c] }, { id: "2", gambe: [c, a] }, { id: "3", gambe: [a] }];
+  assert.equal(stessaBolletta(salvate, [{ ...c, o: 2 }, a]).id, "2");
+  assert.equal(stessaBolletta(salvate, [a]).id, "3");
+  assert.equal(stessaBolletta(salvate, [a, { ...c, s: "C" }]), null);
+  assert.equal(stessaBolletta([], [a]), null);
 });

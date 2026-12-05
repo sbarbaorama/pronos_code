@@ -4,7 +4,7 @@ import { riepilogo, toggleLeg, num } from "../slip.js";
 import { gambaDa } from "../builder.js";
 import { contrasta } from "../consenso.js";
 import { iniziata, safeHtml } from "../model.js";
-import { nomeDefault, nomeBolletta, nuovaBolletta, salvaBolletta, eliminaBolletta, segnaInviata, segnaEsito } from "../salvate.js";
+import { nomeDefault, nomeBolletta, stessaBolletta, nuovaBolletta, salvaBolletta, eliminaBolletta, segnaInviata, segnaEsito } from "../salvate.js";
 import { conEsiti } from "../storico.js";
 import { buildUrl, slipParams, MAX_GAMBE } from "../bankbet.js";
 import { messaggioErrore, etaRichiesta } from "../repo.js";
@@ -139,6 +139,9 @@ azioni.invia = async () => {
   if (passate && !(await chiedi({ titolo: "Ci sono eventi già iniziati", testo: `${plur(passate, "evento è già iniziato", "eventi sono già iniziati")}. Inviare lo stesso?`, ok: "Invia lo stesso" }))) return;
   if (legs.length > MAX_GAMBE && !(await chiedi({ titolo: "Troppi eventi", testo: `BankBet terrà solo i primi ${MAX_GAMBE} eventi su ${legs.length}.`, ok: "Invia lo stesso" }))) return;
   window.open(buildUrl(slipParams(legs, new Date(), state.puntata)), "_blank", "noopener");
+  // se la multipla e' gia' salvata, la si segna come inviata
+  const b = stessaBolletta(state.salvate, legs);
+  if (b && !b.inviata) await scrivi(() => segnaInviata(repo(), b.id), `«${nomeBolletta(b)}» segnata come inviata`, "Aperta in BankBet, ma non segnata come inviata");
 };
 
 // Esegue una scrittura su GitHub mostrando l'esito; torna false se non riesce.

@@ -37,6 +37,12 @@ export const eliminaBolletta = (repo, id) => modifica(repo, (l) => l.filter((b) 
 export const segnaInviata = (repo, id, now = new Date()) =>
   aggiorna(repo, id, (b) => ({ ...b, inviata: iso(now) }), "bolletta inviata a BankBet");
 
+// Bolletta salvata con gli stessi eventi (stessa partita, mercato e scelta, in qualunque ordine); null se non c'e'.
+export function stessaBolletta(salvate, legs) {
+  const k = (l) => `${l.e}|${l.m}|${l.s}`.toLowerCase(), mia = legs.map(k).sort().join("\n");
+  return [...salvate].reverse().find((b) => b.gambe.length === legs.length && b.gambe.map(k).sort().join("\n") === mia) || null;
+}
+
 // Esito di una gamba segnato a mano: "won", "lost", "void" oppure "" per tornare all'esito automatico.
 export const segnaEsito = (repo, id, n, esito) => aggiorna(repo, id, (b) => ({ ...b, gambe: b.gambe.map((g, i) => {
   if (i !== n) return g;

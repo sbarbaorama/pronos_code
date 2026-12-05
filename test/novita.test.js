@@ -98,10 +98,10 @@ test("gli esiti delle bollette salvate arrivano dai pronostici chiusi, con l'esi
   assert.equal(esitoBolletta([]), null);
 });
 
-test("riepilogoMie: contano le bollette inviate e chiuse; le gambe rimborsate valgono quota 1", () => {
+test("riepilogoMie: contano tutte le bollette salvate, inviate o no; gli eventi rimborsati valgono quota 1", () => {
   const b = (gambe, puntata, inviata = "x") => ({ gambe, quota: null, puntata, inviata });
   const l = conEsiti([b([{ e: "1", o: 2, x: "won" }, { e: "2", o: 1.5, x: "void" }], 10), b([{ e: "3", o: 3, x: "lost" }], 5), b([{ e: "4", o: 3 }], 5), b([{ e: "5", o: 3, x: "won" }], 5, null)], new Map());
-  assert.deepEqual(riepilogoMie(l), { inviate: 3, chiuse: 2, vinte: 1, aperte: 1, giocato: 15, utile: 5, roi: 33.3 });
+  assert.deepEqual(riepilogoMie(l), { salvate: 4, inviate: 3, chiuse: 3, vinte: 2, perse: 1, aperte: 1, giocato: 20, utile: 15, roi: 75 });
 });
 
 test("preferiti: squadre e campionati, senza badare a maiuscole", () => {

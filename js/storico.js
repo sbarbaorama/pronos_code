@@ -84,9 +84,10 @@ export function conEsiti(bollette, indice) {
   });
 }
 
-// Bilancio delle bollette inviate; una gamba rimborsata vale quota 1. Senza puntata la bolletta conta solo come vinta o persa.
+// Bilancio di tutte le bollette salvate (inviate o no a BankBet); un evento rimborsato vale quota 1.
+// Senza puntata la bolletta conta solo come vinta o persa.
 export function riepilogoMie(lista) {
-  const inv = lista.filter((b) => b.inviata), chiuse = inv.filter((b) => b.esito);
+  const chiuse = lista.filter((b) => b.esito);
   let giocato = 0, utile = 0;
   for (const b of chiuse) {
     if (!(b.puntata > 0) || b.esito === "void") continue;
@@ -95,6 +96,7 @@ export function riepilogoMie(lista) {
     giocato += b.puntata;
     utile += b.esito === "lost" ? -b.puntata : b.puntata * (vive.reduce((a, g) => a * g.o, 1) - 1);
   }
-  return { inviate: inv.length, chiuse: chiuse.length, vinte: chiuse.filter((b) => b.esito === "won").length, aperte: inv.length - chiuse.length,
+  return { salvate: lista.length, inviate: lista.filter((b) => b.inviata).length, chiuse: chiuse.length, vinte: chiuse.filter((b) => b.esito === "won").length,
+    perse: chiuse.filter((b) => b.esito === "lost").length, aperte: lista.length - chiuse.length,
     giocato: Math.round(giocato * 100) / 100, utile: Math.round(utile * 100) / 100, roi: giocato ? uno((utile / giocato) * 100) : null };
 }
