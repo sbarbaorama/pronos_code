@@ -1,5 +1,5 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, state, save, criteriAuto, azioni, disegna, cardScelta, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
+import { $, esc, state, save, criteriAuto, azioni, cambi, disegna, cardScelta, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
 import { statoDati, formatCell, nomeGiorno } from "../model.js";
 import { migliorePerPartita } from "../builder.js";
 import { METRICHE } from "../dati.js";
@@ -11,7 +11,17 @@ import { lista } from "./sezione.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
 
 // --- Oggi --------------------------------------------------------------------------------------
-const blocco = (titolo, nota, corpo, cls = "") => `<section class="blocco ${cls}"><h3>${titolo}</h3>${nota ? `<p class="aiuto">${nota}</p>` : ""}${corpo}</section>`;
+const blocco = (titolo, nota, corpo, cls = "", scelta = "") => `<section class="blocco ${cls}"><div class="blocco-testa"><h3>${titolo}</h3>${scelta}</div>${nota ? `<p class="aiuto">${nota}</p>` : ""}${corpo}</section>`;
+
+// Quante voci mostra ogni elenco di Oggi (0 = tutte); si sceglie dal menu dell'elenco e resta salvato.
+const QUANTE = { consigliate: 6, prossime: 8, preferiti: 6, valore: 5, sicure: 5, accordo: 5, contro: 5 };
+const SCELTE_N = [5, 10, 20, 50, 0];
+const quante = (k) => state.oggiN?.[k] ?? QUANTE[k];
+const taglia = (k, l) => (quante(k) ? l.slice(0, quante(k)) : l);
+// Menu "5 di 23 ▾" accanto al titolo; nessun menu se le voci sono poche.
+const menuN = (k, totale) => (totale <= Math.min(5, QUANTE[k]) ? `<span class="conteggio">${totale}</span>` : `<label class="menu-n"><span class="sr">Quante voci mostrare</span>
+  <select data-cambia="oggi-n" data-k="${k}">${[...new Set([QUANTE[k], ...SCELTE_N])].sort((a, b) => (a || 1e9) - (b || 1e9)).filter((n) => n === 0 || n < totale || n === quante(k))
+    .map((n) => `<option value="${n}"${n === quante(k) ? " selected" : ""}>${n ? `${Math.min(n, totale)} di ${totale}` : `Tutte (${totale})`}</option>`).join("")}</select></label>`);
 
 export function renderOggi() {
   const box = $("v-oggi");
@@ -19,17 +29,18 @@ export function renderOggi() {
     box.innerHTML = state.caricamento ? scheletro(8) : vuoto(state.cfg.token ? "Nessun dato dalla VM." : 'Per iniziare collega il repository in <button type="button" class="lk" data-az="impostazioni">Impostazioni</button>.');
     return;
   }
-  const st = statoDati(state.feed), { pool } = state, cr = criteriAuto(), cons = consigliate(conTipi(pool, state.tipi), cr), tipi = descrivi(state.tipi);
+  const st = statoDati(state.feed), { pool } = state, cr = criteriAuto(), consT = consigliate(conTipi(pool, state.tipi), cr, Infinity), tipi = descrivi(state.tipi);
   const criteri = [`probabilità da ${fmtPct(cr.probMin)}`, `valore da ${fmtPct(cr.valoreMin ?? 0)}`, ...(cr.evitaContrasti ? ["senza contrasti"] : []), "una per partita", ...(tipi ? [`tipi di scommessa: ${tipi}`] : [])].join(", ");
-  const valore = migliorePerPartita(pool.filter((r) => r.valore > 0 && r.prob >= 55 && !r.contrasti.length), "valore").sort((a, b) => b.valore - a.valore).slice(0, 5);
-  const sicure = migliorePerPartita(pool.filter((r) => r.quota > 1 && r.prob >= 70 && !r.contrasti.length), "prob").sort((a, b) => b.prob - a.prob).slice(0, 5);
-  const accordo = migliorePerPartita(pool.filter((r) => r.consenso >= 3), "consenso").sort((a, b) => b.consenso - a.consenso || (b.prob ?? 0) - (a.prob ?? 0)).slice(0, 5);
-  const contro = state.partite.filter((p) => p.scelte.some((r) => r.contrasti.length)).slice(0, 5);
-  const pref = state.partite.filter((p) => inPreferiti(state.pref, p)).slice(0, 6);
-  const prossime = state.partite.slice(0, 8);
+  const valore = migliorePerPartita(pool.filter((r) => r.valore > 0 && r.prob >= 55 && !r.contrasti.length), "valore").sort((a, b) => b.valore - a.valore);
+  const sicure = migliorePerPartita(pool.filter((r) => r.quota > 1 && r.prob >= 70 && !r.contrasti.length), "prob").sort((a, b) => b.prob - a.prob);
+  const accordo = migliorePerPartita(pool.filter((r) => r.consenso >= 3), "consenso").sort((a, b) => b.consenso - a.consenso || (b.prob ?? 0) - (a.prob ?? 0));
+  const contro = state.partite.filter((p) => p.scelte.some((r) => r.contrasti.length));
+  const pref = state.partite.filter((p) => inPreferiti(state.pref, p));
+  const prossime = state.partite;
+  const cons = taglia("consigliate", consT);
   const riga = (p) => `<li><span>${ICONE[p.sport] || ""} <b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(p.lega)}</small></span><span class="pick">${esc(p.scelte[0].selezione)} <small>${fmtPct(p.scelte[0].prob)}</small></span></li>`;
   const elenco = (l) => `<ul class="elenco">${l.map(riga).join("")}</ul>`;
-  const schede = (l) => (l.length ? `<div class="schede">${l.map((r) => cardScelta(r)).join("")}</div>` : vuoto("Niente che rispetti questi criteri, per ora."));
+  const schede = (k, l) => (l.length ? `<div class="schede">${taglia(k, l).map((r) => cardScelta(r)).join("")}</div>` : vuoto("Niente che rispetti questi criteri, per ora."));
   const conta = lista().filter((s) => s.righe.length);
   box.innerHTML = `<div class="riquadri">
       <div class="riquadro ${st.vecchio ? "allerta" : ""}"><span>Dati</span><b>${st.vecchio ? "Da aggiornare" : "Di oggi"}</b><small>${esc(st.testo)}</small></div>
@@ -37,14 +48,16 @@ export function renderOggi() {
       <div class="riquadro"><span>Con valore positivo</span><b>${new Set(pool.filter((r) => r.valore > 0).map((r) => r.ref)).size}</b><small>partite</small></div>
       <div class="riquadro"><span>Scelte in contrasto</span><b>${state.partite.filter((p) => p.scelte.some((r) => r.contrasti.length)).length}</b><small>partite</small></div></div>
     ${blocco("Scommesse consigliate", `Stessi criteri della Bolletta automatica: ${criteri}, dalla migliore per probabilità × quota. Sono stime dei modelli. <button type="button" class="lk" data-az="criteri">Cambia i criteri</button>`,
-      cons.length ? `<div class="schede affiancate">${cons.map((r) => cardScelta(r)).join("")}</div>` : vuoto("Nessuna scommessa rispetta i criteri, per ora."))}
-    <div class="griglia-oggi">${blocco("Prossime partite", "", prossime.length ? elenco(prossime) : vuoto("Nessuna partita ancora da giocare."))}
-      ${pref.length ? blocco("I tuoi preferiti", "", elenco(pref)) : ""}
-      ${blocco("Miglior valore", "Quota più alta del dovuto secondo i modelli, probabilità da 55%, senza contrasti.", schede(valore))}
-      ${blocco("Più probabili", "Probabilità da 70% e quota nota.", schede(sicure))}
-      ${blocco("Sezioni d'accordo", "La stessa scelta in almeno tre sezioni. Alcune usano gli stessi modelli: non sono conferme del tutto indipendenti.", schede(accordo))}
-      ${contro.length ? blocco("Scelte che si contraddicono", "Sulla stessa partita due scelte, entrambe date almeno al 50%, non possono vincere insieme. Contano anche quelle senza probabilità.", `<ul class="elenco">${contro.map((p) => `<li><span>${linkPartita(p.ref, p.partita)}<small>${esc(fmtQuando(p.quando))}</small></span><span class="contr-t">${esc([...new Set(p.scelte.filter((r) => r.contrasti.length).map((r) => r.selezione))].join(" / "))}</span></li>`).join("")}</ul>`) : ""}</div>`;
+      cons.length ? `<div class="schede affiancate">${cons.map((r) => cardScelta(r)).join("")}</div>` : vuoto("Nessuna scommessa rispetta i criteri, per ora."), "", menuN("consigliate", consT.length))}
+    <div class="griglia-oggi">${blocco("Prossime partite", "", prossime.length ? elenco(taglia("prossime", prossime)) : vuoto("Nessuna partita ancora da giocare."), "", menuN("prossime", prossime.length))}
+      ${pref.length ? blocco("I tuoi preferiti", "", elenco(taglia("preferiti", pref)), "", menuN("preferiti", pref.length)) : ""}
+      ${blocco("Miglior valore", "Quota più alta del dovuto secondo i modelli, probabilità da 55%, senza contrasti.", schede("valore", valore), "", menuN("valore", valore.length))}
+      ${blocco("Più probabili", "Probabilità da 70% e quota nota.", schede("sicure", sicure), "", menuN("sicure", sicure.length))}
+      ${blocco("Sezioni d'accordo", "La stessa scelta in almeno tre sezioni. Alcune usano gli stessi modelli: non sono conferme del tutto indipendenti.", schede("accordo", accordo), "", menuN("accordo", accordo.length))}
+      ${contro.length ? blocco("Scelte che si contraddicono", "Sulla stessa partita due scelte, entrambe date almeno al 50%, non possono vincere insieme. Contano anche quelle senza probabilità.", `<ul class="elenco">${taglia("contro", contro).map((p) => `<li><span>${linkPartita(p.ref, p.partita)}<small>${esc(fmtQuando(p.quando))}</small></span><span class="contr-t">${esc([...new Set(p.scelte.filter((r) => r.contrasti.length).map((r) => r.selezione))].join(" / "))}</span></li>`).join("")}</ul>`, "", menuN("contro", contro.length)) : ""}</div>`;
 }
+
+cambi["oggi-n"] = (d, el) => { state.oggiN = { ...state.oggiN, [d.k]: Number(el.value) }; save("pronos.oggi", state.oggiN); renderOggi(); };
 
 azioni.criteri = () => {
   azioni.vista({ v: "costruttore" });

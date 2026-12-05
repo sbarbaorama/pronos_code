@@ -41,10 +41,11 @@ test("proponi: quota vicina all'obiettivo, numero di gambe giusto, una scelta pe
   for (const b of out) {
     assert.equal(b.scelte.length, 4);
     assert.equal(new Set(b.scelte.map((r) => r.ref)).size, 4);
-    assert.ok(b.quota >= 2.7 && b.quota <= 3.45, `quota ${b.quota}`);
-    assert.ok(b.vicina);
+    assert.equal(b.vicina, b.quota >= 2.7 && b.quota <= 3.45, `quota ${b.quota}`); // "vicina" dice il vero
   }
-  assert.equal(new Set(out.map((b) => b.scelte.map((r) => r.ref).sort().join())).size, 3);
+  assert.ok(out[0].vicina); // le altre usano i pronostici rimasti, con quote piu' alte: segnate come lontane
+  const tuttiIPronostici = out.flatMap((b) => b.scelte);
+  assert.equal(new Set(tuttiIPronostici).size, tuttiIPronostici.length); // nessun pronostico in due proposte
 });
 
 test("proponi: rispetta probabilita' minima, quote mancanti, scelte in contrasto e casi impossibili", () => {
@@ -161,4 +162,15 @@ test("le bollette usano le stesse scelte di consigliate quando le partite sono q
   const pool = [R("a", 80, 1.4), R("b", 75, 1.5), R("c", 30, 4)];
   const b = proponi(pool, { obiettivo: 2.1, gambe: 2, probMin: 65 })[0];
   assert.deepEqual(b.scelte.map((r) => r.ref).sort(), consigliate(pool, { probMin: 65 }).map((r) => r.ref).sort());
+});
+
+test("proponi: un pronostico dominante va in una sola proposta; la stessa partita puo' tornare con un altro pronostico", () => {
+  const R = (ref, sel, prob, quota) => S("1X2", sel, { ref, partita: ref, prob, quota, valore: 0, contrasti: [] });
+  const pool = [R("star", "A", 95, 1.3), R("star", "B", 66, 1.6), R("x", "1", 80, 1.5), R("y", "1", 78, 1.55), R("z", "1", 76, 1.6), R("w", "1", 74, 1.65), R("v", "1", 72, 1.7)];
+  const out = proponi(pool, { obiettivo: 2, gambe: 2, probMin: 65 });
+  const chiavi = out.flatMap((b) => b.scelte.map((r) => `${r.ref}:${r.selezione}`));
+  assert.equal(out.length, 3);
+  assert.equal(chiavi.filter((k) => k === "star:A").length, 1);
+  assert.equal(new Set(chiavi).size, chiavi.length);
+  assert.deepEqual(proponi(pool.slice(0, 3), { obiettivo: 2, gambe: 2, probMin: 65 }).length, 1); // finite le scelte, meno proposte
 });

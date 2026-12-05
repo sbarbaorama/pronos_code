@@ -202,6 +202,8 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .tipi-riga{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start}
 .tipi-sport{font-weight:700;padding-top:4px}
 @media (max-width:700px){.tipi-riga{grid-template-columns:1fr;gap:4px}}
+.blocco-testa{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.menu-n select{padding:3px 6px;font-size:12px}
 /* pannello */
 .pan-testa{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--card);z-index:2}
 .pan-tabs{display:flex;gap:4px;flex:1}

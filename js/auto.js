@@ -24,14 +24,10 @@ function candidate(pool, { probMin = 60, valoreMin = null, quotaMin = 1.05, evit
 export const consigliate = (pool, opzioni = {}, quante = 6) =>
   candidate(pool, { ...opzioni, valoreMin: opzioni.valoreMin ?? 0 }).slice(0, quante).map((g) => g[0].r);
 
-// {obiettivo, gambe (0 = da 2 a 8), probMin, valoreMin, quotaMin, evitaContrasti} -> al massimo 3 proposte
-// {scelte, quota, prob, valore, vicina}. Ricerca "a fascio": si tengono solo le strade piu' promettenti.
-export function proponi(pool, { obiettivo, gambe = 0, quante = 3, ...criteri } = {}) {
-  const T = Math.log(obiettivo);
-  if (!(T > 0)) return [];
-  const gruppi = candidate(pool, criteri).slice(0, 40).map((l) => l.slice(0, 3)); // poche alternative per partita
+// La combinazione migliore tra i gruppi dati: la piu' probabile vicina alla quota obiettivo, altrimenti la piu' vicina.
+function migliore(gruppi, T, obiettivo, gambe) {
   const possibili = (gambe > 0 ? [gambe] : [2, 3, 4, 5, 6, 7, 8]).filter((n) => n <= gruppi.length);
-  const finali = [];
+  let best = null;
   for (const n of possibili) {
     let stati = [{ i: -1, q: 0, p: 0, scelte: [] }];
     for (let k = 0; k < n; k++) {
@@ -47,22 +43,30 @@ export function proponi(pool, { obiettivo, gambe = 0, quante = 3, ...criteri } =
       next.sort((a, b) => b.v - a.v);
       stati = next.slice(0, FASCIO).map((s) => ({ i: s.i, q: s.q, p: s.p, scelte: [...s.prec.scelte, s.x.r] }));
     }
-    finali.push(...stati);
-  }
-  const tutte = finali.map(({ q, p, scelte }) => {
-    const quota = Math.exp(q), prob = Math.exp(p);
-    return { scelte, quota: Math.round(quota * 100) / 100, prob: Math.round(prob * 1000) / 10, valore: Math.round((quota * prob - 1) * 1000) / 10,
-      vicina: quota >= obiettivo * TOLL[0] && quota <= obiettivo * TOLL[1], p, dist: Math.abs(q - T) };
-  });
-  const vicine = tutte.filter((b) => b.vicina).sort((a, b) => b.p - a.p);
-  const ordinate = vicine.length ? vicine : tutte.sort((a, b) => a.dist - b.dist);
-  // proposte diverse: prima quelle con al massimo meta' delle partite in comune, poi si completa con le altre
-  const out = [], comuni = (a, b) => a.scelte.filter((r) => b.scelte.some((x) => x.ref === r.ref)).length;
-  for (const soglia of [0.5, 0.75, 0.99]) {
-    for (const b of ordinate) {
-      if (out.length >= quante) break;
-      if (!out.includes(b) && out.every((o) => comuni(b, o) <= soglia * Math.min(b.scelte.length, o.scelte.length))) out.push(b);
+    for (const s of stati) {
+      const quota = Math.exp(s.q), vicina = quota >= obiettivo * TOLL[0] && quota <= obiettivo * TOLL[1], dist = Math.abs(s.q - T);
+      const meglio = !best || (vicina && !best.vicina) || (vicina === best.vicina && (vicina ? s.p > best.s.p : dist < best.dist));
+      if (meglio) best = { s, vicina, dist };
     }
   }
-  return out.map(({ p, dist, ...b }) => b);
+  if (!best) return null;
+  const { s, vicina } = best, quota = Math.exp(s.q), prob = Math.exp(s.p);
+  return { scelte: s.scelte, quota: Math.round(quota * 100) / 100, prob: Math.round(prob * 1000) / 10, valore: Math.round((quota * prob - 1) * 1000) / 10, vicina };
+}
+
+// {obiettivo, gambe (0 = da 2 a 8), probMin, valoreMin, quotaMin, evitaContrasti} -> al massimo `quante` proposte
+// {scelte, quota, prob, valore, vicina}. Ogni pronostico compare in una sola proposta: dopo ogni proposta i suoi pronostici
+// escono dalla ricerca (la stessa partita puo' tornare con un pronostico diverso). Ricerca "a fascio".
+export function proponi(pool, { obiettivo, gambe = 0, quante = 3, ...criteri } = {}) {
+  const T = Math.log(obiettivo);
+  if (!(T > 0)) return [];
+  const tutti = candidate(pool, criteri), usati = new Set(), out = [];
+  while (out.length < quante) {
+    const gruppi = tutti.map((l) => l.filter((x) => !usati.has(x.r)).slice(0, 3)).filter((l) => l.length).slice(0, 40); // poche alternative per partita
+    const b = migliore(gruppi, T, obiettivo, gambe);
+    if (!b) break;
+    b.scelte.forEach((r) => usati.add(r));
+    out.push(b);
+  }
+  return out;
 }
