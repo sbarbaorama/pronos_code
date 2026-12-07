@@ -10,7 +10,7 @@ import { METRICHE } from "../dati.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI } from "../storico.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 state.bollino = load("pronos.bollino", "");
-state.giornoOggi = load("pronos.giorno", "");
+state.giornoOggi = load("pronos.giorno", "oggi");
 import { lista } from "./sezione.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
 
