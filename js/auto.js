@@ -24,6 +24,24 @@ function candidate(pool, { probMin = 60, valoreMin = null, quotaMin = 1.05, evit
 export const consigliate = (pool, opzioni = {}, quante = 6) =>
   candidate(pool, { ...opzioni, valoreMin: opzioni.valoreMin ?? 0 }).slice(0, quante).map((g) => g[0].r);
 
+// I migliori `n` per punteggio v (a parita', il primo generato): un mucchio dal peggiore, senza ordinare tutto.
+// Stesso risultato di ordinare tutti i candidati e tenerne i primi n, ma senza creare un oggetto per ogni scartato.
+const peggiore = (a, b) => a.v < b.v || (a.v === b.v && a.o > b.o);
+function inMucchio(h, x) {
+  let i = h.push(x) - 1;
+  while (i > 0) { const p = (i - 1) >> 1; if (!peggiore(h[i], h[p])) break; [h[i], h[p]] = [h[p], h[i]]; i = p; }
+}
+function sostituisciMinimo(h, x) {
+  h[0] = x;
+  for (let i = 0; ;) {
+    const l = 2 * i + 1, r = l + 1; let m = i;
+    if (l < h.length && peggiore(h[l], h[m])) m = l;
+    if (r < h.length && peggiore(h[r], h[m])) m = r;
+    if (m === i) return;
+    [h[i], h[m]] = [h[m], h[i]]; i = m;
+  }
+}
+
 // La combinazione migliore tra i gruppi dati: la piu' probabile vicina alla quota obiettivo, altrimenti la piu' vicina.
 function migliore(gruppi, T, obiettivo, gambe) {
   const possibili = (gambe > 0 ? [gambe] : [2, 3, 4, 5, 6, 7, 8]).filter((n) => n <= gruppi.length);
@@ -32,16 +50,19 @@ function migliore(gruppi, T, obiettivo, gambe) {
     let stati = [{ i: -1, q: 0, p: 0, scelte: [] }];
     for (let k = 0; k < n; k++) {
       const next = [], atteso = (T * (k + 1)) / n;
+      let o = 0;
       for (const s of stati) {
         for (let i = s.i + 1; i <= gruppi.length - (n - k); i++) {
           for (const x of gruppi[i]) {
-            const q = s.q + x.q, p = s.p + x.p;
-            next.push({ i, q, p, v: p - 1.5 * Math.abs(q - atteso), prec: s, x });
+            const q = s.q + x.q, p = s.p + x.p, v = p - 1.5 * Math.abs(q - atteso);
+            o++;
+            if (next.length < FASCIO) inMucchio(next, { i, q, p, v, o, prec: s, x });
+            else if (v > next[0].v) sostituisciMinimo(next, { i, q, p, v, o, prec: s, x });
           }
         }
       }
-      next.sort((a, b) => b.v - a.v);
-      stati = next.slice(0, FASCIO).map((s) => ({ i: s.i, q: s.q, p: s.p, scelte: [...s.prec.scelte, s.x.r] }));
+      next.sort((a, b) => b.v - a.v || a.o - b.o);
+      stati = next.map((s) => ({ i: s.i, q: s.q, p: s.p, scelte: [...s.prec.scelte, s.x.r] }));
     }
     for (const s of stati) {
       const quota = Math.exp(s.q), vicina = quota >= obiettivo * TOLL[0] && quota <= obiettivo * TOLL[1], dist = Math.abs(s.q - T);

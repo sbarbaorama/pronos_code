@@ -13,10 +13,38 @@
 <meta name="apple-mobile-web-app-title" content="Pronostici">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="js/tema.js"></script>
 <link rel="stylesheet" href="css/app.css">
+<!-- tutti i moduli in parallelo, non a cascata import dopo import -->
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/ui/base.js">
+<link rel="modulepreload" href="js/model.js">
+<link rel="modulepreload" href="js/builder.js">
+<link rel="modulepreload" href="js/consenso.js">
+<link rel="modulepreload" href="js/classifiche.js">
+<link rel="modulepreload" href="js/abbina.js">
+<link rel="modulepreload" href="js/salvate.js">
+<link rel="modulepreload" href="js/alias.js">
+<link rel="modulepreload" href="js/dati.js">
+<link rel="modulepreload" href="js/storico.js">
+<link rel="modulepreload" href="js/ui/strategia.js">
+<link rel="modulepreload" href="js/preferiti.js">
+<link rel="modulepreload" href="js/repo.js">
+<link rel="modulepreload" href="js/cache.js">
+<link rel="modulepreload" href="js/ui/multipla.js">
+<link rel="modulepreload" href="js/ui/sezione.js">
+<link rel="modulepreload" href="js/ui/costruttore.js">
+<link rel="modulepreload" href="js/ui/classifiche.js">
+<link rel="modulepreload" href="js/ui/pagine.js">
+<link rel="modulepreload" href="js/slip.js">
+<link rel="modulepreload" href="js/strategia.js">
+<link rel="modulepreload" href="js/larghezze.js">
+<link rel="modulepreload" href="js/tipi.js">
+<link rel="modulepreload" href="js/bankbet.js">
+<link rel="modulepreload" href="js/auto.js">
+<link rel="modulepreload" href="js/oggi.js">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -40,7 +68,7 @@
   </defs>
 </svg>
 <header class="top">
-  <button type="button" class="marchio" data-az="vista" data-v="oggi" aria-label="Pronostici, vai a Oggi"><img src="icons/icon-192.png" alt="" width="30" height="30"><h1>Pronostici</h1></button>
+  <button type="button" class="marchio" data-az="vista" data-v="oggi" aria-label="Pronostici, vai a Oggi"><img src="icons/icon-64.png" alt="" width="30" height="30"><h1>Pronostici</h1></button>
   <span id="stato" class="stato"></span>
   <span class="grow"></span>
   <div class="cerca-box"><input id="cerca" type="search" placeholder="Cerca squadra o campionato" aria-label="Cerca squadra o campionato" autocomplete="off"><div id="risultati" class="risultati" role="listbox" hidden></div></div>
