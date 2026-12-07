@@ -1,5 +1,5 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
+import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
 import { statoDati, formatCell, nomeGiorno } from "../model.js";
 import { csvExcel } from "../builder.js";
 import { elenchi, esportaOggi, conBollino } from "../oggi.js";
@@ -41,18 +41,18 @@ export function renderOggi() {
   const nb = (k) => conBollino(tutti, k).length;
   const filtri = `<div class="chips filtri-bollini" role="group" aria-label="Mostra solo">${[["", "Tutti", tutti.length], ...Object.entries(BOLLINI).map(([k, t]) => [k, t, nb(k)])]
     .map(([k, t, n]) => `<button type="button" class="chip ${state.bollino === k ? "on" : ""}" aria-pressed="${state.bollino === k}" data-az="bollino" data-k="${k}">${esc(t)} <small>${n}</small></button>`).join("")}</div>`;
-  const riga = (p) => `<li><span>${ICONE[p.sport] || ""} <b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(p.lega)}</small></span><span class="pick">${esc(p.scelte[0].selezione)} <small>${fmtPct(p.scelte[0].prob)}</small></span></li>`;
+  const riga = (p) => `<li><span>${ICONE[p.sport] || ""} <b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(nomeLega(p.lega))}</small></span><span class="pick">${esc(p.scelte[0].selezione)} <small>${fmtPct(p.scelte[0].prob)}</small></span></li>`;
   const elenco = (l) => `<ul class="elenco">${l.map(riga).join("")}</ul>`;
   const conta = lista().filter((x) => x.righe.length);
   const oggiNome = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   box.innerHTML = `<div class="intestazione"><h2>Oggi</h2><span class="conteggio">${esc(oggiNome)}</span><span class="grow"></span>
       <button type="button" class="no-tel" data-az="oggi-csv" title="Scarica tutti gli elenchi di Oggi, anche le voci oltre il numero mostrato">Esporta CSV</button></div>
     <p class="sommario ${st.vecchio ? "allerta" : ""}"><span><b>${state.partite.length}</b> partite da giocare</span><span><b>${tutti.length}</b> consigli</span><span><b>${contro.length}</b> in contrasto</span>
-      <span class="sommario-dati">${st.vecchio ? `${ico("attenzione")} ` : ""}${esc(st.testo)} · ${plur(pool.length, "scelta", "scelte")} da ${plur(conta.length, "sezione", "sezioni")}</span></p>
+      <span class="sommario-dati">${st.vecchio ? `${ico("attenzione")} ${esc(st.testo)} · ` : ""}${plur(pool.length, "scelta", "scelte")} da ${plur(conta.length, "sezione", "sezioni")}</span></p>
     ${barra()}
-    <div class="oggi-griglia"><div>${blocco("Consigli", `Una scelta per partita, in ordine di ${ORDINI[s.ordine].toLowerCase()}. I bollini dicono perché è lì, la riga «Storico» come è andato il modello in quella fascia. Sono stime dei modelli.`,
-      `${filtri}${cons.length ? `<div class="schede affiancate">${cons.map((r) => cardScelta(r, "", true)).join("")}</div>` : vuoto(tutti.length ? "Nessun consiglio con questo bollino." : 'Nessuna scelta rispetta la strategia. <button type="button" class="lk" data-az="strat-apri">Cambia i criteri</button>')}`, "", menuN("consigli", scelti.length))}</div>
-    <div class="oggi-lato">${blocco("Prossime partite", "", prossime.length ? elenco(taglia("prossime", prossime)) : vuoto("Nessuna partita ancora da giocare."), "", menuN("prossime", prossime.length))}
+    <div class="oggi-griglia"><div>${blocco("La classifica dei consigli", `Una scelta per partita, in ordine di ${ORDINI[s.ordine].toLowerCase()}. I bollini dicono perché è lì, la riga «Storico» come è andato il modello in quella fascia. Sono stime dei modelli.`,
+      `${filtri}${cons.length ? `${tabellaConsigli(cons)}<div class="schede oggi-schede">${cons.map((r, i) => cardScelta(r, "", true, i + 1)).join("")}</div>` : vuoto(tutti.length ? "Nessun consiglio con questo bollino." : 'Nessuna scelta rispetta la strategia. <button type="button" class="lk" data-az="strat-apri">Cambia i criteri</button>')}`, "consigli", menuN("consigli", scelti.length))}</div>
+    <div class="oggi-lato">${blocco("Il tabellino di oggi", "", prossime.length ? elenco(taglia("prossime", prossime)) : vuoto("Nessuna partita ancora da giocare."), "", menuN("prossime", prossime.length))}
       ${pref.length ? blocco("I tuoi preferiti", "", elenco(taglia("preferiti", pref)), "", menuN("preferiti", pref.length)) : ""}
       ${contro.length ? blocco("Scelte che si contraddicono", "Sulla stessa partita due scelte, entrambe date almeno al 50%, non possono vincere insieme.", `<ul class="elenco">${taglia("contro", contro).map((p) => `<li><span>${linkPartita(p.ref, p.partita)}<small>${esc(fmtQuando(p.quando))}</small></span><span class="contr-t">${esc([...new Set(p.scelte.filter((r) => r.contrasti.length).map((r) => r.selezione))].join(" / "))}</span></li>`).join("")}</ul>`, "", menuN("contro", contro.length)) : ""}</div></div>`;
 }

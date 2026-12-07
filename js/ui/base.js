@@ -53,6 +53,8 @@ export const fmtV = (v) => (v === null || v === undefined ? "–" : `${v >= 0 ? 
 export const fmtEuro = (v) => (v === null || v === undefined ? "–" : `${fmtN(v)} €`);
 export const fmtQuando = (q) => (q ? formatCell("Data", q).text : "");
 export const clsV = (v) => (v === null || v === undefined ? "" : v >= 0 ? "pos" : "neg");
+// Nome del campionato senza la bandiera iniziale (le emoji delle bandiere su Windows diventano lettere): resta "Serie A (IT)".
+export const nomeLega = (s) => String(s ?? "").replace(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\u{E0020}-\u{E007F}\uFE0F\s]+/u, "").trim();
 export const plur = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
 
 
@@ -84,14 +86,24 @@ export function fiducia(r) {
 export const metriche = (r) => `<span class="metr"><span class="m"><small>Prob.</small><b>${fmtPct(r.prob)}</b></span><span class="m"><small>Quota</small><b class="q">${r.quota ? fmtN(r.quota) : "n.d."}</b></span>${r.valore !== null && r.valore !== undefined ? `<span class="m"><small>Valore</small><b class="${clsV(r.valore)}">${fmtV(r.valore)}</b></span>` : ""}</span>`;
 
 // Scheda compatta di una scelta: usata nella pagina Oggi e sul telefono. spiega = bollini e affidabilita'.
-export function cardScelta(r, extra = "", spiega = false) {
+export function cardScelta(r, extra = "", spiega = false, pos = 0) {
   const b = spiega ? bollini(r) : [];
-  return `<article class="sc ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label><div class="sc-c">
-    <div class="sc-m"><span>${ICONE[r.sport] || ""} ${esc(fmtQuando(r.quando))}</span><span class="tronca">${esc(r.lega)}</span></div>
+  return `<article class="sc ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label>${pos ? `<span class="sc-pos" title="Posizione ${pos}">${pos}</span>` : ""}<div class="sc-c">
+    <div class="sc-m"><span>${ICONE[r.sport] || ""} ${esc(fmtQuando(r.quando))}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}</div>
     <div class="sc-s"><span><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span>${metriche(r)}</div>
     ${b.length ? `<div class="bollini">${b.map(([k, t]) => `<span class="bol ${k}">${esc(t)}</span>`).join("")}</div>` : ""}${spiega ? fiducia(r) : ""}${extra}</div></article>`;
 }
+
+// Riga della classifica dei consigli (Oggi su schermo largo): una riga per scelta, cifre in colonna.
+export function rigaConsiglio(r, pos) {
+  const b = bollini(r);
+  return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="pos-c"><span class="sc-pos">${pos}</span></td><td class="date">${esc(fmtQuando(r.quando))}</td>
+    <td class="due">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}${b.map(([k, t]) => ` <span class="bol ${k}">${esc(t)}</span>`).join("")}${fiducia(r)}</small></td>
+    <td class="due"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b>${segni(r)}<small>${esc(r.mercato)}</small></td>
+    <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td><td class="num quota">${r.quota ? fmtN(r.quota) : "n.d."}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td></tr>`;
+}
+export const tabellaConsigli = (righe) => `<div class="tabella-box auto oggi-tab"><table class="griglia"><thead><tr><th class="chk"><span class="sr">Multipla</span></th><th>#</th><th>Ora</th><th>Partita</th><th>Scelta</th><th class="num">Prob.</th><th class="num">Quota</th><th class="num">Valore</th></tr></thead><tbody>${righe.map((r, i) => rigaConsiglio(r, i + 1)).join("")}</tbody></table></div>`;
 
 export const vuoto = (testo) => `<div class="vuoto">${testo}</div>`;
 export const scheletro = (n = 6) => `<div class="scheletro" aria-label="Caricamento">${"<i></i>".repeat(n)}</div>`;

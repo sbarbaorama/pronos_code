@@ -139,7 +139,8 @@ const it = (n, d) => n.toLocaleString("it-IT", { minimumFractionDigits: 0, maxim
 
 // Testo da mostrare e classi CSS di una cella, dal nome della colonna e dal valore grezzo.
 export function formatCell(col, value) {
-  const v = String(value ?? "").trim();
+  const v0 = String(value ?? "").trim();
+  const v = /^(lega|league|campionato|competition|torneo)$/i.test(col) ? v0.replace(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\u{E0020}-\u{E007F}\uFE0F\s]+/u, "").trim() : v0;
   if (/^(date|data)$/i.test(col)) {
     const m = v.match(/^\d{4}-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}))?/);
     return { text: m ? `${m[2]}/${m[1]}${m[3] ? " " + m[3] : ""}` : v, cls: "date" };

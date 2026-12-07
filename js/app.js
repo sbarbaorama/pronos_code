@@ -95,11 +95,16 @@ async function refresh(aMano = false) {
 // --- disegno -----------------------------------------------------------------------------------
 function renderNav() {
   const st = statoDati(state.feed), nuove = richiesteNuove();
-  $("stato").textContent = state.offline && state.feed ? `${st.testo} (senza rete)` : st.testo;
+  const giorno = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+  const ora = (st.testo || "").match(/\d{1,2}[:.]\d{2}/);
+  const breve = new Date().toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "") + (ora ? ` · ${ora[0]}` : "");
+  $("stato").innerHTML = `${st.vecchio || state.offline ? ico("attenzione") : ""}<b>${esc(giorno.replace(/^./, (c) => c.toUpperCase()))}</b><span>${esc(state.offline && state.feed ? `${st.testo} (senza rete)` : st.testo)}</span><i class="breve">${esc(breve)}</i>`;
   $("stato").className = `stato ${st.vecchio || state.offline ? "vecchio" : ""}`;
   document.title = `${nuove ? `(${nuove}) ` : ""}Pronostici`;
   const attiva = state.vista === "sezione" ? sezione()?.id : null;
-  $("lato").innerHTML = `<div class="gruppo">${STRUMENTI.map(([k, i, t]) => `<button type="button" class="voce ${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}><span>${ico(i)} ${t}</span></button>`).join("")}</div>
+  const strumenti = STRUMENTI.map(([k, i, t]) => `<button type="button" class="${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}>${ico(i)}${t}</button>`).join("");
+  $("rubriche").innerHTML = `${strumenti}`;
+  $("lato").innerHTML = `<div class="gruppo strumenti">${STRUMENTI.map(([k, i, t]) => `<button type="button" class="voce ${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}><span>${ico(i)} ${t}</span></button>`).join("")}</div>
     ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ico({ volley: "volley", calcio: "calcio", basket: "basket", misto: "misto" }[k])} ${t}</h4>${ss.map((s) => `<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/^./, (c) => c.toUpperCase()))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
   $("sez-tel").innerHTML = SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<optgroup label="${t}">${ss.map((s) => `<option value="${esc(s.id)}"${attiva === s.id ? " selected" : ""}>${esc(s.titolo)} (${s.righe.length})</option>`).join("")}</optgroup>` : ""; }).join("");
   $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;

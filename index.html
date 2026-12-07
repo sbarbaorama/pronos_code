@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Pronostici</title>
 <meta name="description" content="Pronostici sportivi, multiple e storico dai dati del proprio repository privato.">
-<meta name="theme-color" content="#0b5c37">
+<meta name="theme-color" content="#16120f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pronostici">
@@ -16,6 +16,8 @@
 <link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="js/tema.js"></script>
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo-narrow-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 <!-- tutti i moduli in parallelo, non a cascata import dopo import -->
 <link rel="modulepreload" href="js/app.js">
@@ -76,6 +78,7 @@
   <button type="button" data-az="aggiorna" class="icona" aria-label="Aggiorna i dati" title="Aggiorna i dati"><svg class="ico" aria-hidden="true"><use href="#i-aggiorna"/></svg></button>
   <button type="button" data-az="impostazioni" class="icona" aria-label="Impostazioni" title="Impostazioni"><svg class="ico" aria-hidden="true"><use href="#i-impostazioni"/></svg></button>
 </header>
+<nav id="rubriche" class="rubriche" aria-label="Strumenti"></nav>
 <div class="progresso" aria-hidden="true"></div>
 <div id="avviso" class="avviso" role="status" hidden></div>
 
@@ -100,7 +103,7 @@
 
 <dialog id="dlg" aria-labelledby="imp-titolo">
   <form method="dialog" id="form-imp">
-    <h3 id="imp-titolo">Impostazioni</h3>
+    <h2 id="imp-titolo">Impostazioni</h2>
     <p class="aiuto">Repository privato su cui la VM pubblica. Il token resta solo in questo browser: usane uno limitato a questo repository, con il solo permesso «Contents».</p>
     <label>Utente GitHub <input name="owner" autocomplete="off"></label>
     <label>Repository <input name="repo" autocomplete="off"></label>
