@@ -1,5 +1,5 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, state, save, load, azioni, cambi, disegna, scarica, cardScelta, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
+import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
 import { statoDati, formatCell, nomeGiorno } from "../model.js";
 import { csvExcel } from "../builder.js";
 import { elenchi, esportaOggi, conBollino } from "../oggi.js";
@@ -44,13 +44,13 @@ export function renderOggi() {
   const riga = (p) => `<li><span>${ICONE[p.sport] || ""} <b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(p.lega)}</small></span><span class="pick">${esc(p.scelte[0].selezione)} <small>${fmtPct(p.scelte[0].prob)}</small></span></li>`;
   const elenco = (l) => `<ul class="elenco">${l.map(riga).join("")}</ul>`;
   const conta = lista().filter((x) => x.righe.length);
-  box.innerHTML = `${barra('<button type="button" data-az="oggi-csv" title="Scarica tutti gli elenchi di Oggi, anche le voci oltre il numero mostrato">Esporta CSV</button>')}
-    <div class="riquadri">
-      <div class="riquadro ${st.vecchio ? "allerta" : ""}"><span>Dati</span><b>${st.vecchio ? "Da aggiornare" : "Di oggi"}</b><small>${esc(st.testo)}</small></div>
-      <div class="riquadro"><span>Partite da giocare</span><b>${state.partite.length}</b><small>${plur(pool.length, "scelta", "scelte")} in ${plur(conta.length, "sezione", "sezioni")}</small></div>
-      <div class="riquadro"><span>Consigli con «${esc(s.nome)}»</span><b>${tutti.length}</b><small>uno per partita</small></div>
-      <div class="riquadro"><span>Scelte in contrasto</span><b>${contro.length}</b><small>partite</small></div></div>
-    <div class="oggi-griglia"><div>${blocco("Consigli", `Le scelte che rispettano la strategia, una per partita, in ordine di ${ORDINI[s.ordine].toLowerCase()}. I bollini dicono perché sono interessanti; sotto, come è andato il modello nella stessa fascia di probabilità. Sono stime dei modelli.`,
+  const oggiNome = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+  box.innerHTML = `<div class="intestazione"><h2>Oggi</h2><span class="conteggio">${esc(oggiNome)}</span><span class="grow"></span>
+      <button type="button" class="no-tel" data-az="oggi-csv" title="Scarica tutti gli elenchi di Oggi, anche le voci oltre il numero mostrato">Esporta CSV</button></div>
+    <p class="sommario ${st.vecchio ? "allerta" : ""}"><span><b>${state.partite.length}</b> partite da giocare</span><span><b>${tutti.length}</b> consigli</span><span><b>${contro.length}</b> in contrasto</span>
+      <span class="sommario-dati">${st.vecchio ? `${ico("attenzione")} ` : ""}${esc(st.testo)} · ${plur(pool.length, "scelta", "scelte")} da ${plur(conta.length, "sezione", "sezioni")}</span></p>
+    ${barra()}
+    <div class="oggi-griglia"><div>${blocco("Consigli", `Una scelta per partita, in ordine di ${ORDINI[s.ordine].toLowerCase()}. I bollini dicono perché è lì, la riga «Storico» come è andato il modello in quella fascia. Sono stime dei modelli.`,
       `${filtri}${cons.length ? `<div class="schede affiancate">${cons.map((r) => cardScelta(r, "", true)).join("")}</div>` : vuoto(tutti.length ? "Nessun consiglio con questo bollino." : 'Nessuna scelta rispetta la strategia. <button type="button" class="lk" data-az="strat-apri">Cambia i criteri</button>')}`, "", menuN("consigli", scelti.length))}</div>
     <div class="oggi-lato">${blocco("Prossime partite", "", prossime.length ? elenco(taglia("prossime", prossime)) : vuoto("Nessuna partita ancora da giocare."), "", menuN("prossime", prossime.length))}
       ${pref.length ? blocco("I tuoi preferiti", "", elenco(taglia("preferiti", pref)), "", menuN("preferiti", pref.length)) : ""}
@@ -89,7 +89,7 @@ export function renderPartita() {
   const p = state.partite.find((x) => x.ref === aperta);
   if (!p) { $("par-corpo").innerHTML = vuoto("Questa partita non è più tra i pronostici."); return; }
   const [casa, osp] = p.partita.split(" - ").map((x) => x.trim()), r0 = p.scelte[0];
-  const stella = (tipo, v) => { const on = ha(state.pref, tipo, v); return `<button type="button" class="stella ${on ? "on" : ""}" data-az="preferito" data-t="${tipo}" data-v="${esc(v)}" aria-pressed="${on}" aria-label="${esc(`Preferito: ${v}`)}">${on ? "★" : "☆"}</button>`; };
+  const stella = (tipo, v) => { const on = ha(state.pref, tipo, v); return `<button type="button" class="stella ${on ? "on" : ""}" data-az="preferito" data-t="${tipo}" data-v="${esc(v)}" aria-pressed="${on}" aria-label="${esc(`Preferito: ${v}`)}">${ico("stella")}</button>`; };
   const sq = (t) => {
     const c = rigaClassifica(p, t), f = formatCell("Form", c?.forma || "").text;
     return `<div class="squadra-box"><h4>${esc(t)} ${stella("squadre", t)}</h4>${c ? `<div><b class="pos-n ${c.pos <= 4 ? "alta" : ""}">${c.pos}ª</b> ${esc(c.testo)}</div><div class="s">Casa ${esc(c.casa)} · Fuori ${esc(c.fuori)}</div><span class="forma-box">${[...f].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span>` : '<div class="s">Classifica non disponibile</div>'}</div>`;

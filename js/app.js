@@ -1,5 +1,5 @@
 // Avvio dell'app: lettura dei dati, navigazione, ricerca, impostazioni e smistamento degli eventi.
-import { $, esc, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, fmtQuando, plur } from "./ui/base.js";
+import { $, esc, ico, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, fmtQuando, plur } from "./ui/base.js";
 import { buildSections, nascondiIniziate, statoDati, leghePartite } from "./model.js";
 import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
@@ -20,7 +20,7 @@ import { renderClassifiche } from "./ui/classifiche.js";
 import { renderOggi, renderStorico, renderPartita } from "./ui/pagine.js";
 
 const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, classifiche: renderClassifiche, storico: renderStorico };
-const STRUMENTI = [["oggi", "🏠", "Oggi"], ["costruttore", "🎫", "Crea bolletta"], ["classifiche", "📊", "Classifiche"], ["storico", "📈", "Storico"]];
+const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"]];
 const SPORT = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
 // scorciatoie dell'app installata: ?vista=costruttore
 const chiesta = new URLSearchParams(location.search).get("vista");
@@ -99,13 +99,13 @@ function renderNav() {
   $("stato").className = `stato ${st.vecchio || state.offline ? "vecchio" : ""}`;
   document.title = `${nuove ? `(${nuove}) ` : ""}Pronostici`;
   const attiva = state.vista === "sezione" ? sezione()?.id : null;
-  $("lato").innerHTML = `<div class="gruppo">${STRUMENTI.map(([k, i, t]) => `<button type="button" class="voce ${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}><span><i aria-hidden="true">${i}</i> ${t}</span></button>`).join("")}</div>
-    ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ICONE[k]} ${t}</h4>${ss.map((s) => `<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/^./, (c) => c.toUpperCase()))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
+  $("lato").innerHTML = `<div class="gruppo">${STRUMENTI.map(([k, i, t]) => `<button type="button" class="voce ${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}><span>${ico(i)} ${t}</span></button>`).join("")}</div>
+    ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ico({ volley: "volley", calcio: "calcio", basket: "basket", misto: "misto" }[k])} ${t}</h4>${ss.map((s) => `<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/^./, (c) => c.toUpperCase()))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
   $("sez-tel").innerHTML = SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<optgroup label="${t}">${ss.map((s) => `<option value="${esc(s.id)}"${attiva === s.id ? " selected" : ""}>${esc(s.titolo)} (${s.righe.length})</option>`).join("")}</optgroup>` : ""; }).join("");
   $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
-  $("basso").innerHTML = [["vista", "oggi", "🏠", "Oggi"], ["vista", "sezione", "📋", "Pronostici"], ["vista", "costruttore", "🎫", "Crea"], ["pannello", "", "🧾", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "☰", "Altro"]]
-    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["classifiche", "storico"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}"><i aria-hidden="true">${i}</i><span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
+  $("basso").innerHTML = [["vista", "oggi", "oggi", "Oggi"], ["vista", "sezione", "pronostici", "Pronostici"], ["vista", "costruttore", "crea", "Crea"], ["pannello", "", "multipla", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "altro", "Altro"]]
+    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["classifiche", "storico"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}">${ico(i)}<span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
 }
 
 function mostraVista() {

@@ -1,5 +1,5 @@
 // Pannello: multipla in costruzione, bollette salvate e richieste di analisi.
-import { $, esc, state, save, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur } from "./base.js";
+import { $, esc, ico, state, save, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur } from "./base.js";
 import { riepilogo, toggleLeg, num } from "../slip.js";
 import { gambaDa } from "../builder.js";
 import { contrasta } from "../consenso.js";
@@ -49,7 +49,7 @@ function htmlMultipla() {
       <div class="s">${l.s ? `<b class="pick">${esc(l.s)}</b> · ` : ""}${esc(l.m)}</div>
       <div class="s">${[l.q ? esc(fmtQuando(l.q)) : "", l.p ? `prob. ${fmtPct(l.p)}` : "", iniziata(l.q) ? "già iniziata" : ""].filter(Boolean).join(" · ")}</div></div>
       <input class="quota-in" inputmode="decimal" data-cambia="quota" data-i="${i}" value="${l.o > 1 ? fmtN(l.o) : ""}" placeholder="quota" aria-label="Quota di ${esc(l.e)}">
-      <button type="button" class="icona" data-az="togli-gamba" data-i="${i}" aria-label="Togli ${esc(l.e)}">×</button></div>`).join("")}</div>
+      <button type="button" class="icona" data-az="togli-gamba" data-i="${i}" aria-label="Togli ${esc(l.e)}">${ico("chiudi")}</button></div>`).join("")}</div>
     <label class="puntata">Puntata <span><input inputmode="decimal" id="puntata" data-scrivi="puntata" value="${esc(state.puntata)}" placeholder="0,00"> €</span></label>
     <div id="numeri">${numeri(legs)}</div>
     <button type="button" class="primario" data-az="invia">Invia a BankBet</button>

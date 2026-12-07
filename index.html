@@ -19,14 +19,34 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-oggi" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pronostici" viewBox="0 0 24 24"><path d="M9 5h10M9 12h10M9 19h10"/><circle cx="5" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="19" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-crea" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5Z"/><path d="M14 5v14" stroke-dasharray="2 2.2"/></symbol>
+    <symbol id="i-classifiche" viewBox="0 0 24 24"><path d="M5 20V13M12 20V5M19 20v-9M3 20h18"/></symbol>
+    <symbol id="i-storico" viewBox="0 0 24 24"><path d="M3 17l5.5-5.5 4 4L21 7"/><path d="M15 7h6v6"/></symbol>
+    <symbol id="i-multipla" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-altro" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-aggiorna" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-impostazioni" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></symbol>
+    <symbol id="i-chiudi" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-calcio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.5l3.3 2.4-1.3 3.9h-4l-1.3-3.9Z"/><path d="M12 8.5V4M15.3 10.9l4-1.3M14 14.8l2.5 3.5M10 14.8l-2.5 3.5M8.7 10.9l-4-1.3"/></symbol>
+    <symbol id="i-basket" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5v17"/><path d="M6 6c2.5 2 3.5 4 3.5 6S8.5 16 6 18M18 6c-2.5 2-3.5 4-3.5 6s1 4 3.5 6"/></symbol>
+    <symbol id="i-volley" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5c0 5 2 8.5 7.4 12.3M12 12c-4.3 2.4-6.7 5.6-7.4 8.3M12 12c4.6-1.8 7.7-1.6 8.4-.6M12 3.5c-3 2-4.6 5.4-4.4 8.5"/></symbol>
+    <symbol id="i-misto" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5Z"/><path d="M9 12h6"/></symbol>
+    <symbol id="i-stella" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8Z"/></symbol>
+    <symbol id="i-attenzione" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.2"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></symbol>
+  </defs>
+</svg>
 <header class="top">
   <button type="button" class="marchio" data-az="vista" data-v="oggi" aria-label="Pronostici, vai a Oggi"><img src="icons/icon-192.png" alt="" width="30" height="30"><h1>Pronostici</h1></button>
   <span id="stato" class="stato"></span>
   <span class="grow"></span>
   <div class="cerca-box"><input id="cerca" type="search" placeholder="Cerca squadra o campionato" aria-label="Cerca squadra o campionato" autocomplete="off"><div id="risultati" class="risultati" role="listbox" hidden></div></div>
   <button type="button" data-az="pannello" class="no-tel" aria-controls="pannello">Multipla <span id="n-top" class="pill">0</span> <b id="q-top"></b></button>
-  <button type="button" data-az="aggiorna" class="icona" aria-label="Aggiorna i dati" title="Aggiorna i dati">↻</button>
-  <button type="button" data-az="impostazioni" class="icona" aria-label="Impostazioni" title="Impostazioni">⚙</button>
+  <button type="button" data-az="aggiorna" class="icona" aria-label="Aggiorna i dati" title="Aggiorna i dati"><svg class="ico" aria-hidden="true"><use href="#i-aggiorna"/></svg></button>
+  <button type="button" data-az="impostazioni" class="icona" aria-label="Impostazioni" title="Impostazioni"><svg class="ico" aria-hidden="true"><use href="#i-impostazioni"/></svg></button>
 </header>
 <div class="progresso" aria-hidden="true"></div>
 <div id="avviso" class="avviso" role="status" hidden></div>
@@ -42,7 +62,7 @@
     <div id="v-storico" class="vista" hidden></div>
   </main>
   <aside id="pannello" class="pannello" aria-label="Multipla, bollette salvate e analisi">
-    <div class="pan-testa"><div id="pan-tabs" class="pan-tabs" role="tablist"></div><button type="button" class="icona" data-az="chiudi-pannello" aria-label="Chiudi il pannello">×</button></div>
+    <div class="pan-testa"><div id="pan-tabs" class="pan-tabs" role="tablist"></div><button type="button" class="icona" data-az="chiudi-pannello" aria-label="Chiudi il pannello"><svg class="ico" aria-hidden="true"><use href="#i-chiudi"/></svg></button></div>
     <div id="pan-corpo" class="pan-corpo"></div>
   </aside>
 </div>
@@ -75,12 +95,12 @@
 </dialog>
 
 <dialog id="dlg-partita" class="largo" aria-labelledby="par-titolo">
-  <form method="dialog" class="chiudi"><button class="icona" aria-label="Chiudi">×</button></form>
+  <form method="dialog" class="chiudi"><button class="icona" aria-label="Chiudi"><svg class="ico" aria-hidden="true"><use href="#i-chiudi"/></svg></button></form>
   <div id="par-corpo" class="par-corpo"></div>
 </dialog>
 
 <dialog id="dlg-report" class="pieno" aria-labelledby="rep-titolo">
-  <div class="riga"><h3 id="rep-titolo"></h3><span class="grow"></span><button type="button" id="rep-scarica">Scarica HTML</button><form method="dialog"><button class="icona" aria-label="Chiudi">×</button></form></div>
+  <div class="riga"><h3 id="rep-titolo"></h3><span class="grow"></span><button type="button" id="rep-scarica">Scarica HTML</button><form method="dialog"><button class="icona" aria-label="Chiudi"><svg class="ico" aria-hidden="true"><use href="#i-chiudi"/></svg></button></form></div>
   <iframe id="rep-frame" title="Report" sandbox="allow-scripts"></iframe>
 </dialog>
 

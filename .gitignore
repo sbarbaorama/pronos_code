@@ -6,3 +6,5 @@ backup/
 .env*
 config.ini
 node_modules/
+# skill e agenti installati localmente (Impeccable): non vanno nel repository pubblico
+.claude/

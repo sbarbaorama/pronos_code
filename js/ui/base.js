@@ -38,7 +38,12 @@ export const azioni = {}, cambi = {}, scritture = {};
 // Funzioni di disegno, riempite da app.js: cosi' i moduli non si importano a vicenda.
 export const disegna = { tutto() {}, multipla() {}, vista() {} };
 
-export const ICONE = { Calcio: "⚽", Basket: "🏀", Pallavolo: "🏐", Misto: "🎫", calcio: "⚽", basket: "🏀", volley: "🏐", misto: "🎫" };
+// Icone disegnate (sprite in index.html). Con un'etichetta l'icona ha un nome per i lettori di schermo, altrimenti e' decorativa.
+export const ico = (nome, etichetta = "") => `<svg class="ico ico-${nome}"${etichetta ? ` role="img" aria-label="${esc(etichetta)}"` : ' aria-hidden="true"'}><use href="#i-${nome}"/></svg>`;
+const SPORT_ICO = { Calcio: "calcio", Basket: "basket", Pallavolo: "volley", Misto: "misto" };
+// Icona dello sport, con il nome dello sport come etichetta; accetta sia "Calcio" sia "calcio".
+export const ICONE = Object.fromEntries([...Object.entries(SPORT_ICO), ["calcio", "calcio"], ["basket", "basket"], ["volley", "volley"], ["misto", "misto"]]
+  .map(([k, n]) => [k, ico(n, { calcio: "Calcio", basket: "Basket", volley: "Pallavolo", misto: "Misto" }[n])]));
 export const telefono = () => matchMedia("(max-width:700px)").matches;
 
 // --- numeri e date -----------------------------------------------------------------------------
@@ -61,7 +66,7 @@ export const spunta = (r) => `<input type="checkbox" data-cambia="gamba" data-k=
 export function segni(r) {
   let h = "";
   if (r.consenso > 1) h += ` <span class="cons" title="${esc(`${r.consenso} sezioni d'accordo: ${r.fonti.join(", ")}`)}">×${r.consenso}</span>`;
-  if (r.contrasti?.length) h += ` <span class="contr" title="${esc(`In contrasto con ${r.contrasti.join(", ")}`)}" role="img" aria-label="${esc(`In contrasto con ${r.contrasti.join(", ")}`)}">⚠</span>`;
+  if (r.contrasti?.length) h += ` <span class="contr" title="${esc(`In contrasto con ${r.contrasti.join(", ")}`)}" role="img" aria-label="${esc(`In contrasto con ${r.contrasti.join(", ")}`)}">${ico("attenzione")}</span>`;
   return h;
 }
 
