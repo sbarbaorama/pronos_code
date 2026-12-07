@@ -112,6 +112,20 @@ export function squadreSenzaPosizione(sections, mappa, extra = {}, alias = new M
   return [...viste.values()].sort((a, b) => a.sport.localeCompare(b.sport) || a.lega.localeCompare(b.lega) || a.squadra.localeCompare(b.squadra));
 }
 
+// Riga di classifica di una squadra di NBA o pallavolo per una partita di quel campionato: {lega, riga} o null.
+// Prima l'abbinamento (a mano o automatico) per quel campionato, poi la classifica con lo stesso nome del campionato
+// della partita, e solo se manca la prima classifica che contiene la squadra (una squadra puo' stare anche in coppa).
+export function rigaSquadraGen(leghe, sport, lega, squadra, alias = new Map()) {
+  const trova = (l, nome) => { const i = l.colonne.indexOf("Squadra"), r = l.righe.find((x) => norm(x[i]) === norm(nome)); return r ? { lega: l, riga: r } : null; };
+  const a = trovaAlias(alias, sport, lega, squadra);
+  if (a === null) return null;
+  if (a) { for (const l of leghe) if (norm(l.lega) === norm(a.lega)) { const x = trova(l, a.squadra); if (x) return x; } }
+  const nome = norm(pulisciLega(lega)).replace(/^[^:]+:\s*/, "");
+  for (const l of leghe) if (norm(l.lega) === nome) { const x = trova(l, squadra); if (x) return x; }
+  for (const l of leghe) { const x = trova(l, squadra); if (x) return x; }
+  return null;
+}
+
 // Classifiche generiche (NBA, pallavolo): colonne e righe cosi' come le pubblica il feed, una tabella per lega.
 export function parseClassificheGen(sec) {
   const col = sec?.colonne || [], fuori = new Set(["Paese", "Lega", "Aggiornata"]);

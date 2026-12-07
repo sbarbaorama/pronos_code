@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseClassifiche, tabella, posizioni, aggiungiPosizioni } from "../js/classifiche.js";
+import { parseClassifiche, tabella, posizioni, aggiungiPosizioni, rigaSquadraGen } from "../js/classifiche.js";
 
 const COL = ["Paese", "Lega", "Pos", "Squadra", "Pt", "G", "V", "N", "P", "GF", "GS", "DR",
   "Casa G", "Casa V", "Casa N", "Casa P", "Casa GF", "Casa GS", "Fuori G", "Fuori V", "Fuori N", "Fuori P", "Fuori GF", "Fuori GS", "Forma"];
@@ -84,4 +84,19 @@ test("parseClassificheGen (NBA, pallavolo): una tabella per lega con le colonne 
   assert.deepEqual(leghe[0].colonne, ["Pos", "Squadra", "V", "P", "Forma"]);
   assert.deepEqual(leghe[0].righe[1], ["2", "Miami", "8", "4", "LWW"]);
   assert.deepEqual(parseClassificheGen(undefined).leghe, []);
+});
+
+test("rigaSquadraGen: per la partita di campionato prende il campionato, non la coppa", () => {
+  const sec = { colonne: ["Paese", "Lega", "Pos", "Squadra", "V", "P"], righe: [
+    ["Europe", "Champions League Women", "15", "Budowlani Łódź Women", "0", "4"],
+    ["Poland", "TAURON Liga Women", "3", "Budowlani Łódź Women", "9", "2"],
+    ["Poland", "TAURON Liga Women", "4", "Chemik Police Women", "8", "3"]] };
+  const { leghe } = parseClassificheGen(sec);
+  const pos = (lega, sq, alias) => { const x = rigaSquadraGen(leghe, "volley", lega, sq, alias); return x && `${x.lega.lega} ${x.riga[0]}`; };
+  assert.equal(pos("🇵🇱 TAURON Liga Women (PL)", "Budowlani Łódź Women"), "TAURON Liga Women 3");
+  assert.equal(pos("Champions League Women", "Budowlani Łódź Women"), "Champions League Women 15");
+  assert.equal(pos("Coppa sconosciuta", "Chemik Police Women"), "TAURON Liga Women 4");
+  const alias = new Map([["volley|tauron liga women|budowlani w", { lega: "TAURON Liga Women", squadra: "Budowlani Łódź Women" }]]);
+  assert.equal(pos("TAURON Liga Women (PL)", "Budowlani W", alias), "TAURON Liga Women 3");
+  assert.equal(pos("TAURON Liga Women", "Nessuna"), null);
 });

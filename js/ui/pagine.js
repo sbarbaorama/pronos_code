@@ -7,6 +7,7 @@ import { BOLLINI, ORDINI, passa } from "../strategia.js";
 import { barra, attiva } from "./strategia.js";
 import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
+import { rigaSquadraGen } from "../classifiche.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI } from "../storico.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 state.bollino = load("pronos.bollino", "");
@@ -81,11 +82,10 @@ const rigaClassifica = (p, squadra) => {
     const r = pos(l);
     return { pos: r.pos, testo: `${r.pt} punti in ${r.g} · gol ${r.gf}-${r.gs}`, casa: `${r.casa.v}-${r.casa.n}-${r.casa.p}`, fuori: `${r.fuori.v}-${r.fuori.n}-${r.fuori.p}`, forma: r.forma };
   }
-  for (const l of state.class2[sport]?.leghe || []) {
-    const r = l.righe.find((x) => n(x[l.colonne.indexOf("Squadra")]) === n(squadra));
-    if (r) { const g = (c) => r[l.colonne.indexOf(c)] || ""; return { pos: g("Pos"), testo: `${g("V")} vinte, ${g("P")} perse`, casa: g("Casa"), fuori: g("Fuori"), forma: g("Forma") }; }
-  }
-  return null;
+  const x = rigaSquadraGen(state.class2[sport]?.leghe || [], sport, p.lega, squadra, state.aliasEff);
+  if (!x) return null;
+  const g = (c) => x.riga[x.lega.colonne.indexOf(c)] || "";
+  return { pos: g("Pos"), testo: `${g("V")} vinte, ${g("P")} perse · ${x.lega.lega}`, casa: g("Casa"), fuori: g("Fuori"), forma: g("Forma") };
 };
 
 export function renderPartita() {
