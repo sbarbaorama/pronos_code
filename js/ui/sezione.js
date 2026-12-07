@@ -1,6 +1,6 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
 import { $, esc, state, save, load, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, plur, ICONE } from "./base.js";
-import { filterRows, formatCell, label, notaSezione, nomeGiorno, legaDi } from "../model.js";
+import { filterRows, formatCell, label, notaSezione, nomeGiorno, legaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { barra, attiva } from "./strategia.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
@@ -28,7 +28,7 @@ function cellaHtml(f) {
 function dettaglioBolletta(sec, i) {
   const d = sec.dettagli?.[i];
   if (!d?.length) return "";
-  return `<table class="mini"><tbody>${d.map((x) => `<tr><td class="date">${esc(fmtQuando(x.quando))}</td><td class="due"><b>${esc(x.evento)}</b><small>${esc(legaDi(state.leghe, x))}</small></td><td>${esc(x.mercato)}</td>
+  return `<table class="mini"><tbody>${d.map((x) => `<tr><td class="date">${esc(fmtQuando(x.quando))}</td><td class="due"><b>${esc(x.evento)}</b><small>${esc(nomeLega(legaDi(state.leghe, x)))}</small></td><td>${esc(x.mercato)}</td>
     <td class="forte pick">${esc(x.selezione)}</td><td class="num quota">${esc(x.quota || "n.d.")}</td><td>${badgeEsito(x.esito)}</td></tr>`).join("")}</tbody></table>`;
 }
 
@@ -75,7 +75,7 @@ function tabella(sec, rows, sort) {
   const body = rows.map(({ riga, i, r }) => {
     const k = `${sec.id}:${i}`, aperta = state.aperte.has(k);
     return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${esc(fmtQuando(r.quando))}</td>
-      <td class="due">${linkPartita(r.ref, r.partita, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(r.lega)}</small></td>
+      <td class="due">${linkPartita(r.ref, r.partita, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small></td>
       <td class="due"><b class="pick">${esc(r.selezione || "–")}</b>${segni({ ...r, consenso: 1 })}<small>${esc(r.mercato)}</small></td>
       <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td>
       <td class="num quota">${fmtN(r.quota)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>

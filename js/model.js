@@ -30,8 +30,9 @@ const BANDIERA = /^(\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007F}]+|\p
 export const nomeLega = (s) => {
   const t = String(s ?? "").trim(), m = BANDIERA.exec(t);
   if (!m) return t;
-  // Inghilterra, Scozia e Galles (bandiera nera + etichette): il font non le ha, resta la sigla
-  if (m[1].startsWith("\u{1F3F4}")) return t.slice(m[0].length).trim();
+  // Inghilterra, Scozia e Galles: il font non ha le loro bandiere, si usa quella del Regno Unito e resta la sigla
+  // (serve a distinguere, per esempio, la Championship inglese da quella scozzese)
+  if (m[1].startsWith("\u{1F3F4}")) return `\u{1F1EC}\u{1F1E7} ${t.slice(m[0].length).trim()}`;
   return `${m[1]} ${t.slice(m[0].length).replace(/\s*\((?:[A-Z]{2,3}-)?[A-Z]{2,5}\)\s*$/, "").trim()}`;
 };
 

@@ -196,6 +196,6 @@ test("nomeLega: bandiera al posto della sigla; sigla dove la bandiera manca o no
   const { nomeLega } = await import("../js/model.js");
   assert.equal(nomeLega("🇵🇱 TAURON Liga Women (PL)"), "🇵🇱 TAURON Liga Women");
   assert.equal(nomeLega("🇧🇷 Serie A (BR)"), "🇧🇷 Serie A");
-  assert.equal(nomeLega("🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League (ENG)"), "Premier League (ENG)");
+  assert.equal(nomeLega("🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League (ENG)"), "🇬🇧 Premier League (ENG)");
   assert.equal(nomeLega("Serie A (IT)"), "Serie A (IT)");
 });

@@ -100,7 +100,7 @@ export function renderPartita() {
     return `<div class="squadra-box"><h4>${esc(t)} ${stella("squadre", t)}</h4>${c ? `<div><b class="pos-n ${c.pos <= 4 ? "alta" : ""}">${c.pos}ª</b> ${esc(c.testo)}</div><div class="s">Casa ${esc(c.casa)} · Fuori ${esc(c.fuori)}</div><span class="forma-box">${[...f].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span>` : '<div class="s">Classifica non disponibile</div>'}</div>`;
   };
   const met = METRICHE.filter((x) => r0[`m_${x.k}`] !== null && r0[`m_${x.k}`] !== undefined);
-  $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${esc(fmtQuando(p.quando))} · ${esc(p.lega)} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
+  $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${esc(fmtQuando(p.quando))} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
     <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>
     ${met.length ? `<div class="numeri">${met.map((x) => `<div title="${esc(x.titolo)}"><span>${esc(x.etichetta)}</span><b>${fmtN(r0[`m_${x.k}`], x.dec)}</b></div>`).join("")}</div>` : ""}
     <h4>Pronostici (${p.scelte.length})</h4><div class="schede">${p.scelte.map((r) => `<article class="sc"><label class="sc-chk">${spunta(r)}</label><div class="sc-c"><div class="sc-s"><span><b class="pick">${esc(r.selezione)}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><span>${fmtPct(r.prob)}</span><b class="q">${r.quota ? fmtN(r.quota) : "n.d."}</b>${r.valore !== null ? `<span class="${clsV(r.valore)}">${fmtV(r.valore)}</span>` : ""}</span></div>

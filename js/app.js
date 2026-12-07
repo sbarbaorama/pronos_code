@@ -5,6 +5,7 @@ import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
 import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaPosizione } from "./classifiche.js";
 import { abbinaTutte } from "./abbina.js";
+import { decoraLeghe, indicePaesi } from "./bandiere.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
 import { parseDati } from "./dati.js";
@@ -31,7 +32,9 @@ if (!VISTE[state.vista]) state.vista = "oggi";
 // Tutto quello che deriva dai dati grezzi: sezioni con le posizioni, scelte, partite, consenso.
 function ricalcola() {
   const adesso = new Date(), extra = { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa };
-  const intere = buildSections(state.feed, state.pron);
+  const costruite = buildSections(state.feed, state.pron);
+  // calcio: il campionato con bandiera e sigla del paese, come nelle scelte
+  const intere = decoraLeghe(costruite, indicePaesi(parseClassifiche(costruite.find((s) => s.id === "classifiche"))));
   state.leghe = leghePartite(intere);
   state.grezze = intere.map((s) => nascondiIniziate(s, adesso));
   state.class = parseClassifiche(state.grezze.find((s) => s.id === "classifiche"));
