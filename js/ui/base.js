@@ -5,7 +5,7 @@ import { COLONNE_DEFAULT } from "../dati.js";
 import { sameLeg } from "../slip.js";
 import { bollini } from "../strategia.js";
 import { fasciaDi } from "../storico.js";
-import { formatCell } from "../model.js";
+import { formatCell, nomeLega } from "../model.js";
 import { imposta, regole, limita } from "../larghezze.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -54,7 +54,7 @@ export const fmtEuro = (v) => (v === null || v === undefined ? "–" : `${fmtN(v
 export const fmtQuando = (q) => (q ? formatCell("Data", q).text : "");
 export const clsV = (v) => (v === null || v === undefined ? "" : v >= 0 ? "pos" : "neg");
 // Nome del campionato senza la bandiera iniziale (le emoji delle bandiere su Windows diventano lettere): resta "Serie A (IT)".
-export const nomeLega = (s) => String(s ?? "").replace(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\u{E0020}-\u{E007F}\uFE0F\s]+/u, "").trim();
+export { nomeLega };
 export const plur = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
 
 

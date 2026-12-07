@@ -24,6 +24,17 @@ function fromItems(id, titolo, sport, items, giorni) {
   return { id, titolo, sport, colonne: HEAD, righe, gambe, dettagli, html: null };
 }
 
+// Nome del campionato da mostrare: con la bandiera davanti la sigla del paese finale non serve ("🇵🇱 TAURON Liga (PL)" ->
+// "🇵🇱 TAURON Liga"); senza bandiera resta com'e'. Su Windows le bandiere le disegna il font "Bandiere" (fonts/twemoji-flags.woff2).
+const BANDIERA = /^(\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007F}]+|\p{Extended_Pictographic}\uFE0F?)\s*/u;
+export const nomeLega = (s) => {
+  const t = String(s ?? "").trim(), m = BANDIERA.exec(t);
+  if (!m) return t;
+  // Inghilterra, Scozia e Galles (bandiera nera + etichette): il font non le ha, resta la sigla
+  if (m[1].startsWith("\u{1F3F4}")) return t.slice(m[0].length).trim();
+  return `${m[1]} ${t.slice(m[0].length).replace(/\s*\((?:[A-Z]{2,3}-)?[A-Z]{2,5}\)\s*$/, "").trim()}`;
+};
+
 // --- tempo -------------------------------------------------------------------------------------
 const dd = (n) => String(n).padStart(2, "0");
 export const isoGiorno = (d) => `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`;
@@ -140,7 +151,7 @@ const it = (n, d) => n.toLocaleString("it-IT", { minimumFractionDigits: 0, maxim
 // Testo da mostrare e classi CSS di una cella, dal nome della colonna e dal valore grezzo.
 export function formatCell(col, value) {
   const v0 = String(value ?? "").trim();
-  const v = /^(lega|league|campionato|competition|torneo)$/i.test(col) ? v0.replace(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\u{E0020}-\u{E007F}\uFE0F\s]+/u, "").trim() : v0;
+  const v = /^(lega|league|campionato|competition|torneo)$/i.test(col) ? nomeLega(v0) : v0;
   if (/^(date|data)$/i.test(col)) {
     const m = v.match(/^\d{4}-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}))?/);
     return { text: m ? `${m[2]}/${m[1]}${m[3] ? " " + m[3] : ""}` : v, cls: "date" };
