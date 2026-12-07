@@ -2,7 +2,7 @@
 // Le risposte di GitHub non passano di qui; l'ultimo feed sta in "pronos-code-dati", scritto da js/cache.js.
 // Il prefisso e' solo di questa app: sullo stesso dominio ce ne sono altre, con le loro cache.
 const PREFISSO = "pronos-code-";
-const CACHE = `${PREFISSO}v19`;
+const CACHE = `${PREFISSO}v20`;
 const DATI = `${PREFISSO}dati`;
 const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/tema.js", "js/model.js", "js/repo.js", "js/slip.js", "js/bankbet.js",
   "js/builder.js", "js/classifiche.js", "js/alias.js", "js/dati.js", "js/salvate.js", "js/cache.js", "js/preferiti.js", "js/consenso.js",
