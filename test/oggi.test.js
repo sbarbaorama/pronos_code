@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { elenchi, esportaOggi, conBollino, TITOLI } from "../js/oggi.js";
+import { elenchi, esportaOggi, conBollino, delGiorno, TITOLI } from "../js/oggi.js";
 import { annota, partite } from "../js/consenso.js";
 import { csvExcel } from "../js/builder.js";
 import { normalizza } from "../js/strategia.js";
@@ -38,4 +38,14 @@ test("esportaOggi: una riga per scelta con elenco, posizione e motivo; contrasti
   assert.deepEqual(di(TITOLI.prossime).map((r) => [r[1], r[5], r[6]]), [[1, "Pisa - Bari", "Over 1.5"], [2, "Inter - Lecce", "Inter"], [3, "Roma - Como", "Roma"]]);
   assert.deepEqual(di(TITOLI.contro).map((r) => [r[1], r[6], r[13]]), [[1, "Roma", "Doppia chance: X2"], [1, "X2", "1X2: Roma"]]);
   assert.match(csvExcel(colonne, righe), /^﻿Elenco di Oggi;Posizione;/);
+});
+
+test("delGiorno: solo oggi, solo domani o tutti", () => {
+  const adesso = new Date(2026, 11, 5, 9, 0);
+  const l = [{ giorno: "2026-12-05" }, { quando: "2026-12-06 20:45" }, { giorno: "2026-12-07" }];
+  assert.equal(delGiorno(l, "", adesso).length, 3);
+  assert.deepEqual(delGiorno(l, "oggi", adesso), [l[0]]);
+  assert.deepEqual(delGiorno(l, "domani", adesso), [l[1]]);
+  const g = elenchi({ pool, partite: partite(pool), pref: { squadre: [], leghe: [] }, strategia: normalizza({ probMin: 65, valoreMin: 0 }), giorno: "domani", adesso });
+  assert.equal(g.consigli.length + g.prossime.length, 0);
 });

@@ -1,11 +1,23 @@
 // Elenchi della pagina Oggi (gli stessi per la pagina e per l'esportazione in CSV).
 import { consigli, bollini } from "./strategia.js";
 import { inPreferiti } from "./preferiti.js";
+import { isoGiorno } from "./model.js";
 
 export const TITOLI = { consigli: "Consigli", prossime: "Prossime partite", preferiti: "I tuoi preferiti", contro: "Scelte che si contraddicono" };
 
+// Filtro per giorno di Oggi: "" = tutti i giorni pubblicati, "oggi", "domani".
+export const GIORNI = { oggi: "Oggi", domani: "Domani", "": "Tutti i giorni" };
+const giornoDi = (x) => String(x.giorno || x.quando || "").slice(0, 10);
+export function delGiorno(l, g, adesso = new Date()) {
+  if (!g) return l;
+  const d = isoGiorno(new Date(adesso.getFullYear(), adesso.getMonth(), adesso.getDate() + (g === "domani" ? 1 : 0)));
+  return l.filter((x) => giornoDi(x) === d);
+}
+
 // I consigli seguono la strategia attiva; prossime partite, preferiti e contrasti sono elenchi di partite.
-export function elenchi({ pool, partite, pref, strategia }) {
+export function elenchi({ pool, partite, pref, strategia, giorno = "", adesso = new Date() }) {
+  pool = delGiorno(pool, giorno, adesso);
+  partite = delGiorno(partite, giorno, adesso);
   return {
     consigli: consigli(pool, strategia),
     prossime: partite,
