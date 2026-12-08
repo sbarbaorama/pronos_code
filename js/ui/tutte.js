@@ -1,41 +1,71 @@
 // Vista "Tutte le partite" di uno sport: tabella su PC, schede sul telefono. I valori calcolati dall'app sono in corsivo matita.
-import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, plur, ICONE } from "./base.js";
+import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, plur, spunta } from "./base.js";
 import { filterRows, nomeGiorno, nomeLega } from "../model.js";
-import { COLONNE } from "../tutte.js";
 
-const SPORT_NOME = { calcio: "Calcio", basket: "Basket", volley: "Pallavolo" };
+// Colonne per sport: [campo, intestazione, tipo, campo della quota].
+const COLONNE = {
+  calcio: [["partita", "Partita"], ["cl", "Classifica", "cl"], ["xg", "xG", "xg"], ["p1", "1", "pct", "q1"], ["px", "X", "pct", "qx"],
+    ["p2", "2", "pct", "q2"], ["o15", "O1.5", "pct", "qo15"], ["pron", "Pronostico", "pron"]],
+  basket: [["partita", "Partita"], ["cl", "Classifica", "cl"], ["vinc", "Vincente", "pron"], ["ou", "Over/Under", "pron"], ["tot", "Punti tot.", "num"]],
+  volley: [["partita", "Partita"], ["cl", "Classifica", "cl"], ["vinc", "Vincente", "pron"]],
+};
 
-// Riga per CSV e ricerca: valori grezzi, "≈" davanti a quelli calcolati.
-const valori = (sport) => COLONNE[sport].flatMap(([k, l, t, q]) => t === "pct" ? [[k, `${l} %`], [q, `Q. ${l}`]] : t === "xg2" ? [["xgC", "xG casa"], ["xgO", "xG ospite"]] : t === "num" ? [[k, l]] : []);
+const v0 = (x) => (x === null || x === undefined ? "" : x);
+const conStima = (on, x) => (x === null || x === undefined || x === "" ? "" : `${on ? "≈" : ""}${x}`);
+
+// Sezione per il menu, la ricerca e il CSV: righe di testo, "≈" davanti ai valori calcolati.
 export function sezioneTutte(sport, righe) {
-  const cols = valori(sport);
-  const colonne = ["Data", "Lega", "Partita", "Pos. casa", "Pos. ospite", ...cols.map(([, l]) => l), "Pronostico", "Mercato", "Prob. pronostico %"];
-  const val = (r, k) => { const x = r.v[k]; return x === null || x === undefined ? "" : `${r.stima.has(k) ? "≈" : ""}${x}`; };
-  return { id: `tutte_${sport}`, titolo: "Tutte le partite", sport, tutte: righe, colonne,
-    righe: righe.map((r) => [r.quando, r.lega, r.partita, r.v.posC ?? "", r.v.posO ?? "", ...cols.map(([k]) => val(r, k)),
-      r.pron ? `${r.pron.stima ? "≈" : ""}${r.pron.sel}` : "", r.pron?.mercato || "", r.pron?.prob ?? ""]) };
+  const t = (r, k) => r.cl[k] || {};
+  const pr = (p) => (p ? [`${p.stima ? "≈" : ""}${p.sel}`, p.mercato || "", conStima(p.stimaP, p.prob), conStima(p.stimaQ, p.quota)] : ["", "", "", ""]);
+  const vp = (x) => (x.v !== undefined && x.v !== null ? `${x.v}-${x.p}` : "");
+  const def = {
+    calcio: [["Pos. casa", "Pt casa", "G casa", "Pos. ospite", "Pt ospite", "G ospite", "xG casa", "xG ospite", "Goal %", "Over 2.5 %", "1 %", "Q. 1", "X %", "Q. X", "2 %", "Q. 2", "Over 1.5 %", "Q. Over 1.5", "Pronostico", "Mercato", "Prob. %", "Quota"],
+      (r) => [t(r, "c").pos ?? r.v.posC, t(r, "c").pt, t(r, "c").g, t(r, "o").pos ?? r.v.posO, t(r, "o").pt, t(r, "o").g, r.v.xgC, r.v.xgO, r.v.gg, r.v.o25,
+        ...["p1", "q1", "px", "qx", "p2", "q2", "o15", "qo15"].map((k) => conStima(r.stima.has(k), r.v[k])), ...pr(r.pron)]],
+    basket: [["Pos. casa", "V-P casa", "In casa", "Pos. ospite", "V-P ospite", "Fuori casa", "Vincente", "Prob. vincente %", "Quota vincente", "Over/Under", "Prob. over/under %", "Quota over/under", "Punti tot."],
+      (r) => [t(r, "c").pos, vp(t(r, "c")), t(r, "c").casa, t(r, "o").pos, vp(t(r, "o")), t(r, "o").fuori,
+        ...pr(r.vinc).filter((_, i) => i !== 1), ...pr(r.ou).filter((_, i) => i !== 1), r.v.tot]],
+    volley: [["Pos. casa", "Pt casa", "G casa", "Pos. ospite", "Pt ospite", "G ospite", "Vincente", "Prob. %", "Quota"],
+      (r) => [t(r, "c").pos, t(r, "c").pt, t(r, "c").g, t(r, "o").pos, t(r, "o").pt, t(r, "o").g, ...pr(r.vinc).filter((_, i) => i !== 1)]],
+  }[sport];
+  return { id: `tutte_${sport}`, titolo: "Tutte le partite", sport, tutte: righe, colonne: ["Data", "Lega", "Partita", ...def[0]],
+    righe: righe.map((r) => [r.quando, r.lega, r.partita, ...def[1](r)].map(v0)) };
 }
 
 const posN = (n) => `<span class="pos-n ${n !== null && n !== undefined && n <= 4 ? "alta" : n >= 11 ? "bassa" : ""}">${n ?? "–"}</span>`;
-const segna = (r, k, testo) => (r.stima.has(k) ? `<span class="stima" title="Calcolato dall'app">${testo}</span>` : testo);
+const segna = (on, testo) => (on ? `<span class="stima" title="Calcolato dall'app">${testo}</span>` : testo);
 const vuota = (x) => x === null || x === undefined;
-function contenuto(r, [k, , t, q]) {
-  if (t === "pos") return r.v.posC === null && r.v.posO === null ? "–" : `${posN(r.v.posC)} ${posN(r.v.posO)}`;
-  if (t === "pct") return `${segna(r, k, fmtPct(r.v[k]))}<small>${segna(r, q, fmtN(r.v[q]))}</small>`;
-  if (t === "xg2") return vuota(r.v.xgC) ? "–" : `${fmtN(r.v.xgC)} <small>–</small> ${fmtN(r.v.xgO)}`;
+
+// Una riga di classifica per squadra: posizione e, secondo lo sport, punti e partite o vinte-perse in casa / fuori.
+function lineaCl(sport, x, lato) {
+  if (!x) return `<div class="cl-l" title="Squadra non trovata nelle classifiche">${posN(null)} <small>n.d.</small></div>`;
+  const forma = x.forma ? ` title="Forma: ${esc(x.forma)}"` : "";
+  if (sport === "basket") return `<div class="cl-l"${forma}>${posN(x.pos)} <b>${x.v ?? "–"}-${x.p ?? "–"}</b> <small>${lato === "c" ? `casa ${esc(x.casa || "–")}` : `fuori ${esc(x.fuori || "–")}`}</small></div>`;
+  return `<div class="cl-l"${forma}>${posN(x.pos)} <b>${x.pt ?? "–"}</b><small> pt · ${x.g ?? "–"} g</small></div>`;
+}
+function pronHtml(p) {
+  if (!p) return "–";
+  const chk = p.scelta ? spunta(p.scelta) : "";
+  const dati = [p.mercato && !/testa a testa|vincente/i.test(p.mercato) ? esc(p.mercato) : "", vuota(p.prob) ? "" : segna(p.stimaP || p.stima, fmtPct(p.prob)), vuota(p.quota) ? "" : segna(p.stimaQ, fmtN(p.quota))].filter(Boolean).join(" · ");
+  return `<div class="pron-t">${chk ? `<label class="pron-chk">${chk}</label>` : ""}<span class="${p.stima ? "stima" : ""}"${p.stima ? ' title="Il più probabile secondo i numeri: non è una scelta della VM"' : ""}><b class="pick">${esc(p.sel)}</b><small>${dati}</small></span></div>`;
+}
+function contenuto(sport, r, [k, , t, q]) {
+  if (t === "cl") return `${lineaCl(sport, r.cl.c, "c")}${lineaCl(sport, r.cl.o, "o")}`;
+  if (t === "pct") return `${segna(r.stima.has(k), fmtPct(r.v[k]))}<small>${segna(r.stima.has(q), fmtN(r.v[q]))}</small>`;
+  if (t === "xg") return vuota(r.v.xgC) ? "–" : `${fmtN(r.v.xgC)} <span class="in">–</span> ${fmtN(r.v.xgO)}<small>${[vuota(r.v.gg) ? "" : `Goal ${fmtPct(r.v.gg)}`, vuota(r.v.o25) ? "" : `O2.5 ${fmtPct(r.v.o25)}`].filter(Boolean).join(" · ")}</small>`;
   if (t === "num") return vuota(r.v[k]) ? "–" : fmtN(r.v[k], 1);
+  if (t === "pron") return pronHtml(r[k]);
   return "";
 }
-const cella = (r, c) => `<td class="num${c[2] === "pct" ? " pq" : ""}">${contenuto(r, c)}</td>`;
-const pronostico = (r) => (r.pron ? `<span class="${r.pron.stima ? "stima" : ""}"${r.pron.stima ? ' title="Il più probabile secondo i numeri: non è una scelta della VM"' : ""}><b class="pick">${esc(r.pron.sel)}</b> <small>${esc(r.pron.mercato || "")}${r.pron.prob !== null && r.pron.prob !== undefined ? ` · ${fmtPct(r.pron.prob)}` : ""}</small></span>` : "–");
-const partita = (r) => `${r.ref ? linkPartita(r.ref, r.partita, r.partita) : `<b>${esc(r.partita)}</b>`}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small>`;
+const partita = (r) => `${r.ref ? linkPartita(r.ref, r.partita, r.partita) : `<b>${esc(r.partita)}</b>`}<small>${esc(fmtQuando(r.quando))} · ${esc(nomeLega(r.lega))}</small>`;
+const classeTd = (t) => (t === "pct" ? "num pq" : t === "xg" ? "num xg" : t === "num" ? "num" : t === "cl" ? "cl" : t === "pron" ? "pron" : "due");
 
-const valore = (r, k) => (k === "pos" ? r.v.posC : k === "xg" ? (vuota(r.v.xgC) ? null : r.v.xgC + r.v.xgO) : k === "pron" ? r.pron?.prob : k === "quando" ? r.quando : k === "partita" ? r.partita : r.v[k]);
+const valore = (r, k) => ({ partita: r.quando, cl: r.cl.c?.pos ?? r.v.posC, xg: vuota(r.v.xgC) ? null : r.v.xgC + r.v.xgO, pron: r.pron?.prob, vinc: r.vinc?.prob, ou: r.ou?.prob }[k] ?? r.v[k]);
 function ordina(rows, { col, dir }) {
   if (!col) return rows;
   const s = dir === "desc" ? -1 : 1;
   return [...rows].sort((a, b) => {
-    const x = valore(a.r, col), y = valore(b.r, col), vx = x === null || x === undefined, vy = y === null || y === undefined;
+    const x = valore(a.r, col), y = valore(b.r, col), vx = vuota(x), vy = vuota(y);
     if (vx || vy) return vx - vy || a.i - b.i;
     return s * (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "it")) || a.i - b.i;
   });
@@ -44,27 +74,35 @@ function ordina(rows, { col, dir }) {
 export function renderTutte(sec) {
   const box = $("v-sezione"), sport = sec.sport, cols = COLONNE[sport], giorni = state.feed?.giorni || [];
   const sort = state.sort[sec.id] || { col: "", dir: "asc" };
-  const rows = ordina(filterRows(sec, { day: state.day, q: state.q }).map(({ i }) => ({ i, r: { ...sec.tutte[i], sport: SPORT_NOME[sport] } })), sort);
+  const rows = ordina(filterRows(sec, { day: state.day, q: state.q }).map(({ i }) => ({ i, r: sec.tutte[i] })), sort);
   const head = `<tr>${cols.map(([k, l, t]) => { const on = sort.col === k;
-    return `<th class="${t && t !== "pos" ? "num" : ""}"${on ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="ordina-tutte" data-c="${k}" title="Ordina per ${esc(l)}"><span>${esc(l)}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("")}</tr>`;
-  const riga = ({ r }) => `<tr>${cols.map((c) => c[0] === "quando" ? `<td class="date">${esc(fmtQuando(r.quando))}</td>` : c[0] === "partita" ? `<td class="due">${partita(r)}</td>` : c[0] === "pron" ? `<td class="due">${pronostico(r)}</td>` : cella(r, c)).join("")}</tr>`;
+    return `<th class="${t === "pct" || t === "num" || t === "xg" ? "num" : ""}"${on ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="ordina-tutte" data-c="${k}" title="Ordina per ${esc(l)}"><span>${esc(l)}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("")}</tr>`;
+  const riga = ({ r }) => `<tr>${cols.map((c) => `<td class="${classeTd(c[2])}">${c[0] === "partita" ? partita(r) : contenuto(sport, r, c)}</td>`).join("")}</tr>`;
+  const numerici = cols.filter(([, , t]) => ["pct", "xg", "num"].includes(t));
   const scheda = ({ r }) => `<article class="sc tutte-sc"><div class="sc-c"><div class="sc-m"><span>${esc(fmtQuando(r.quando))}</span><span>${esc(nomeLega(r.lega))}</span></div>
-    <h4>${r.ref ? linkPartita(r.ref, r.partita, r.partita) : esc(r.partita)}</h4><div>${pronostico(r)}</div>
-    <div class="numeri">${cols.filter(([, , t]) => t).map((c) => `<div class="${c[2] === "pct" ? "pq" : ""}"><span>${esc(c[1])}</span><b>${contenuto(r, c)}</b></div>`).join("")}</div></div></article>`;
+    <h4>${r.ref ? linkPartita(r.ref, r.partita, r.partita) : esc(r.partita)}</h4>
+    ${cols.filter(([, , t]) => t === "pron").map((c) => `<div class="tutte-pron"><span class="et">${esc(c[1])}</span>${contenuto(sport, r, c)}</div>`).join("")}
+    <div class="tutte-pron"><span class="et">Classifica</span><div class="tutte-cl">${contenuto(sport, r, ["cl", "", "cl"])}</div></div>
+    ${numerici.length ? `<div class="numeri">${numerici.map((c) => `<div class="${classeTd(c[2])}"><span>${esc(c[1])}</span><b>${contenuto(sport, r, c)}</b></div>`).join("")}</div>` : ""}</div></article>`;
   const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : "Nessuna partita in questo giorno.")
     : telefono() ? `<div class="schede">${rows.map(scheda).join("")}</div>`
-    : `<div class="tabella-box"><table class="griglia tutte-tab"><thead>${head}</thead><tbody>${rows.map(riga).join("")}</tbody></table></div>`;
+    : `<div class="tabella-box"><table class="griglia tutte-tab tutte-${sport}"><thead>${head}</thead><tbody>${rows.map(riga).join("")}</tbody></table></div>`;
   box.dataset.sec = sec.id;
   box.className = `vista ${sport}`;
+  const note = {
+    calcio: "Sotto ogni probabilità c'è la quota; sotto gli xG, la probabilità di Goal e di Over 2.5. In classifica: posizione, punti e partite giocate (passa sopra per la forma).",
+    basket: "In classifica: posizione, vinte-perse e il record in casa (per chi gioca in casa) o fuori (per l'ospite).",
+    volley: "In classifica: posizione, punti e partite giocate.",
+  }[sport];
   box.innerHTML = `<div class="intestazione"><h2>Tutte le partite</h2><span class="conteggio">${plur(rows.length, "partita", "partite")}</span>
     <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>
     <span class="grow"></span><button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
     ${corpo}
-    <p class="nota">Sotto ogni probabilità c'è la quota. <span class="stima">In corsivo, color matita</span>, i valori calcolati dall'app:${sport === "calcio" ? " 1, X, 2 dagli xG quando il modello della VM non li dà, e" : ""} le quote eque (100 / probabilità) dove manca quella del bookmaker. Il pronostico è la scelta più probabile dell'app; se la VM non ne ha date, è in corsivo e indica il segno o l'over più probabile secondo i numeri.</p>`;
+    <p class="nota">${note} <span class="stima">In corsivo, color matita</span>, i valori calcolati dall'app:${sport === "calcio" ? " 1, X, 2 dagli xG quando il modello della VM non li dà, e" : ""} le quote eque (100 / probabilità) dove manca quella del bookmaker${sport === "volley" ? ", e la probabilità ricavata dalla quota dove il modello non la dà" : ""}. ${sport === "calcio" ? "Il pronostico è la scelta più probabile dell'app; se la VM non ne ha date, è in corsivo e indica il segno o l'over più probabile secondo i numeri." : "Una riga per partita, anche quando la stessa partita arriva da più fonti."} La casella accanto al pronostico lo aggiunge alla multipla.</p>`;
 }
 
 azioni["ordina-tutte"] = (d) => {
-  const id = state.sec, cur = state.sort[id] || { col: "", dir: "asc" }, primo = ["quando", "partita"].includes(d.c) ? "asc" : "desc";
+  const id = state.sec, cur = state.sort[id] || { col: "", dir: "asc" }, primo = d.c === "partita" || d.c === "cl" ? "asc" : "desc";
   state.sort[id] = cur.col !== d.c ? { col: d.c, dir: primo } : cur.dir === primo ? { col: d.c, dir: primo === "asc" ? "desc" : "asc" } : { col: "", dir: "asc" };
   renderTutte(state.sections.find((s) => s.id === id));
 };

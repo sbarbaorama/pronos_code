@@ -80,13 +80,47 @@ const rigaClassifica = (p, squadra) => {
     const l = state.class.leghe.find((x) => n(p.lega).includes(n(x.lega)) && pos(x)) || (al && state.class.leghe.find((x) => x.lega === al.lega && pos(x)));
     if (!l) return null;
     const r = pos(l);
-    return { pos: r.pos, testo: `${r.pt} punti in ${r.g} · gol ${r.gf}-${r.gs}`, casa: `${r.casa.v}-${r.casa.n}-${r.casa.p}`, fuori: `${r.fuori.v}-${r.fuori.n}-${r.fuori.p}`, forma: r.forma };
+    return { pos: r.pos, testo: `${r.pt} punti in ${r.g} · gol ${r.gf}-${r.gs}`, casa: `${r.casa.v}-${r.casa.n}-${r.casa.p}`, fuori: `${r.fuori.v}-${r.fuori.n}-${r.fuori.p}`, forma: r.forma, lega: l, riga: r, sport };
   }
   const x = rigaSquadraGen(state.class2[sport]?.leghe || [], sport, p.lega, squadra, state.aliasEff);
   if (!x) return null;
   const g = (c) => x.riga[x.lega.colonne.indexOf(c)] || "";
-  return { pos: g("Pos"), testo: `${g("V")} vinte, ${g("P")} perse · ${x.lega.lega}`, casa: g("Casa"), fuori: g("Fuori"), forma: g("Forma") };
+  return { pos: g("Pos"), testo: `${g("V")} vinte, ${g("P")} perse · ${x.lega.lega}`, casa: g("Casa"), fuori: g("Fuori"), forma: g("Forma"), lega: x.lega, riga: x.riga, sport };
 };
+
+// Classifica completa in un popup sopra la scheda: chiudendolo si torna alla partita.
+let legheAperte = [];
+const formaMini = (v) => `<span class="forma-box">${[...formatCell("Form", v || "").text].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span>`;
+function tabellaLega({ lega, sport }, evidenzia) {
+  const calcio = sport === "calcio";
+  // i punti subito dopo il nome, cosi' sul telefono si vedono senza scorrere
+  const cols = calcio ? ["Pos", "Squadra", "Pt", "G", "V", "N", "P", "Gol", "Diff", "Forma"]
+    : ["Pos", "Squadra", ...lega.colonne.filter((c) => c === "Pt"), ...lega.colonne.filter((c) => !["Pos", "Squadra", "Pt"].includes(c))];
+  const cella = (r, c) => {
+    if (calcio) return { Pos: r.pos, Squadra: r.squadra, G: r.g, V: r.v, N: r.n, P: r.p, Gol: `${r.gf}:${r.gs}`, Diff: r.gf - r.gs > 0 ? `+${r.gf - r.gs}` : r.gf - r.gs, Pt: r.pt, Forma: r.forma }[c];
+    return r[lega.colonne.indexOf(c)];
+  };
+  const num = (c) => !["Squadra", "Forma", "Casa", "Fuori"].includes(c);
+  const td = (r, c) => {
+    const v = cella(r, c) ?? "";
+    if (c === "Forma") return `<td>${formaMini(v)}</td>`;
+    if (c === "Pos") return `<td class="num"><b class="pos-n">${esc(v)}</b></td>`;
+    return `<td class="${num(c) ? "num" : ""}${c === "Squadra" ? " sq" : ""}${c === "Pt" ? " pt" : ""}">${esc(v)}</td>`;
+  };
+  return `<div class="tabella-box"><table class="griglia cla-tab"><thead><tr>${cols.map((c) => `<th class="${num(c) ? "num" : ""}">${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${lega.righe.map((r) => `<tr class="${evidenzia.includes(r) ? "evid" : ""}">${cols.map((c) => td(r, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function apriClassifica(i) {
+  const g = legheAperte[i];
+  if (!g) return;
+  const dl = $("dlg-classifica");
+  $("cla-corpo").innerHTML = `<div class="s">Classifica</div><h3 id="cla-titolo">${esc(g.lega.lega)}${g.lega.paese ? ` <small>${esc(g.lega.paese)}</small>` : ""}</h3>
+    <p class="aiuto">In evidenza ${esc(g.squadre.join(" e "))}. Chiudi per tornare alla partita.</p>${tabellaLega(g, g.righe)}`;
+  if (!dl.open) dl.showModal();
+  $("cla-corpo").scrollTop = 0;
+  dl.querySelector("tr.evid")?.scrollIntoView({ block: "center" });
+}
+azioni["partita-classifica"] = (d) => apriClassifica(Number(d.i));
 
 export function renderPartita() {
   const d = $("dlg-partita");
@@ -99,9 +133,17 @@ export function renderPartita() {
     const c = rigaClassifica(p, t), f = formatCell("Form", c?.forma || "").text;
     return `<div class="squadra-box"><h4>${esc(t)} ${stella("squadre", t)}</h4>${c ? `<div><b class="pos-n ${c.pos <= 4 ? "alta" : ""}">${c.pos}ª</b> ${esc(c.testo)}</div><div class="s">Casa ${esc(c.casa)} · Fuori ${esc(c.fuori)}</div><span class="forma-box">${[...f].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span>` : '<div class="s">Classifica non disponibile</div>'}</div>`;
   };
+  // le classifiche delle due squadre (una sola se giocano nello stesso campionato)
+  legheAperte = [];
+  for (const [t, c] of [[casa, rigaClassifica(p, casa)], [osp, osp ? rigaClassifica(p, osp) : null]]) {
+    if (!c) continue;
+    const g = legheAperte.find((x) => x.lega === c.lega);
+    if (g) { g.righe.push(c.riga); g.squadre.push(t); } else legheAperte.push({ lega: c.lega, sport: c.sport, righe: [c.riga], squadre: [t] });
+  }
+  const bottoniCl = legheAperte.length ? `<div class="riga cla-apri">${legheAperte.map((g, i) => `<button type="button" data-az="partita-classifica" data-i="${i}">${ico("classifiche")} Classifica${legheAperte.length > 1 ? ` ${esc(g.lega.lega)}` : ""}</button>`).join("")}</div>` : "";
   const met = METRICHE.filter((x) => r0[`m_${x.k}`] !== null && r0[`m_${x.k}`] !== undefined);
   $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${esc(fmtQuando(p.quando))} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
-    <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>
+    <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>${bottoniCl}
     ${met.length ? `<div class="numeri">${met.map((x) => `<div title="${esc(x.titolo)}"><span>${esc(x.etichetta)}</span><b>${fmtN(r0[`m_${x.k}`], x.dec)}</b></div>`).join("")}</div>` : ""}
     <h4>Pronostici (${p.scelte.length})</h4><div class="schede">${p.scelte.map((r) => `<article class="sc"><label class="sc-chk">${spunta(r)}</label><div class="sc-c"><div class="sc-s"><span><b class="pick">${esc(r.selezione)}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><span>${fmtPct(r.prob)}</span><b class="q">${r.quota ? fmtN(r.quota) : "n.d."}</b>${r.valore !== null ? `<span class="${clsV(r.valore)}">${fmtV(r.valore)}</span>` : ""}</span></div>
       <div class="s">${esc(r.fonti.join(" · "))}${r.equa ? ` · quota equa ${fmtN(r.equa)}` : ""}${r.contrasti.length ? ` · <span class="contr-t">in contrasto con ${esc(r.contrasti.join(", "))}</span>` : ""}</div></div></article>`).join("")}</div>
@@ -119,7 +161,7 @@ azioni.preferito = (d) => {
   for (const r of state.pool) r.pref = inPreferiti(state.pref, r);
   disegna.tutto();
 };
-$("dlg-partita").addEventListener("close", () => { aperta = null; });
+$("dlg-partita").addEventListener("close", () => { aperta = null; if ($("dlg-classifica").open) $("dlg-classifica").close(); });
 
 // --- Storico -----------------------------------------------------------------------------------
 export function renderStorico() {

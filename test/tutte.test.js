@@ -35,3 +35,36 @@ test("tuttePartite calcio: modello dove c'e', stime segnate dove l'app calcola",
   assert.equal(roma.pron.stima, true);
   assert.equal(roma.pron.sel, "Over 1.5");
 });
+
+test("tuttePartite calcio: punti e partite giocate dalla classifica, anche via posizione", () => {
+  const cl = { calcio: { leghe: [{ paese: "Italy", lega: "Serie A", righe: [
+    { pos: 1, squadra: "Inter", pt: 30, g: 12, v: 9, n: 3, p: 0, gf: 25, gs: 6, casa: { v: 5, n: 1, p: 0 }, fuori: { v: 4, n: 2, p: 0 }, forma: "VVVNV" },
+    { pos: 18, squadra: "US Lecce", pt: 8, g: 12, v: 1, n: 5, p: 6, gf: 7, gs: 20, casa: { v: 1, n: 2, p: 3 }, fuori: { v: 0, n: 3, p: 3 }, forma: "PPNPN" }] }] } };
+  const inter = tuttePartite("calcio", SEZ, POOL, cl).find((r) => r.partita === "Inter - Lecce");
+  assert.deepEqual([inter.cl.c.pt, inter.cl.c.g, inter.cl.c.forma], [30, 12, "VVVNV"]);
+  assert.deepEqual([inter.cl.o.pos, inter.cl.o.pt], [18, 8]); // "Lecce" non e' "US Lecce": trovata dalla posizione
+});
+
+test("tuttePartite volley: una riga per partita anche con nomi diversi tra le fonti, vincente con probabilita' dalla quota", () => {
+  const p = (ref, partita, scelte) => ({ ref, partita, quando: "2026-12-08 18:00", giorno: "2026-12-08", sport: "Pallavolo", lega: "Sultanlar Ligi", scelte });
+  const righe = tuttePartite("volley", [], [
+    p("a", "Fenerbahce Women - Eczacibasi Women", [{ selezione: "Fenerbahce Women", mercato: "Vincente", quota: 1.5 }]),
+    p("b", "Fenerbahce W - Eczacibasi W", [{ selezione: "Fenerbahce W", mercato: "Testa a testa", prob: null, quota: null }]),
+  ]);
+  assert.equal(righe.length, 1);
+  assert.equal(righe[0].vinc.quota, 1.5);
+  assert.equal(righe[0].vinc.prob, 66.67);
+  assert.equal(righe[0].vinc.stimaP, true);
+  assert.equal(righe[0].pron, righe[0].vinc);
+});
+
+test("tuttePartite basket: vincente e over/under in colonne separate, punti totali dal modello", () => {
+  const sez = [sec("basket_favorite", ["date", "home_team", "away_team", "total"], [["2026-12-08 20:30", "Lakers", "Celtics", "221.4"]])];
+  const [r] = tuttePartite("basket", sez, [{ ref: "k", partita: "Lakers - Celtics", quando: "2026-12-08 20:30", giorno: "2026-12-08", sport: "Basket", lega: "NBA",
+    scelte: [{ selezione: "Over 215.5", mercato: "Totale punti", prob: 70, quota: 1.4 }, { selezione: "Lakers", mercato: "Vincente", prob: 62 }] }]);
+  assert.equal(r.vinc.sel, "Lakers");
+  assert.equal(r.vinc.stimaQ, true);
+  assert.equal(r.vinc.quota, 1.61);
+  assert.equal(r.ou.sel, "Over 215.5");
+  assert.equal(r.v.tot, 221.4);
+});

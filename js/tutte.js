@@ -1,9 +1,14 @@
-// "Tutte le partite" di uno sport: ogni partita con posizioni, xG, probabilita' 1X2 e over 1.5, quote e pronostico.
-// I valori del modello della VM restano come sono; quelli che l'app calcola (1X2 dagli xG, quote eque) sono segnati come stime.
+// "Tutte le partite" di uno sport: una riga per partita con classifica, numeri del modello e pronostici per mercato.
+// I valori della VM restano come sono; quelli che l'app calcola (1X2 dagli xG, quote eque) sono segnati come stime.
+import { norm as normA, pulisciLega, trovaAlias } from "./alias.js";
+import { rigaSquadraGen } from "./classifiche.js";
+import { parole } from "./abbina.js";
 
 const num = (v) => { const s = String(v ?? "").trim().replace(",", "."); const n = Number(s); return s !== "" && Number.isFinite(n) ? n : null; };
 const norm = (s) => String(s ?? "").trim().toLowerCase();
 const chiave = (quando, casa, osp) => `${String(quando ?? "").slice(0, 10)}|${norm(casa)}|${norm(osp)}`;
+const squadre = (p) => String(p ?? "").split(" - ").map((x) => x.trim());
+const equa = (p) => (p > 0 ? Math.round(10000 / p) / 100 : null);
 
 // Probabilita' (in %) di 1, X, 2 e over 1.5 con due Poisson indipendenti sugli xG.
 export function daXg(xgC, xgO, max = 10) {
@@ -17,8 +22,6 @@ export function daXg(xgC, xgO, max = 10) {
   return { p1: r(p1 / tot), px: r(px / tot), p2: r(p2 / tot), o15: r(1 - u15) };
 }
 
-const equa = (p) => (p > 0 ? Math.round(10000 / p) / 100 : null);
-
 // Righe di una sezione come oggetti {colonna: valore}, per partita.
 function indice(sec, casa = "Home", osp = "Away", data = "Date") {
   const m = new Map(), c = sec?.colonne || [];
@@ -29,31 +32,58 @@ function indice(sec, casa = "Home", osp = "Away", data = "Date") {
   return m;
 }
 
-// Colonne per sport: [campo, intestazione, tipo, campo della quota]. pct = probabilita' con la quota sotto; xg2 = xG casa e ospite.
-export const COLONNE = {
-  calcio: [["quando", "Data"], ["partita", "Partita"], ["pos", "Pos.", "pos"], ["xg", "xG", "xg2"],
-    ["p1", "1", "pct", "q1"], ["px", "X", "pct", "qx"], ["p2", "2", "pct", "q2"], ["o15", "Over 1.5", "pct", "qo15"], ["pron", "Pronostico"]],
-  basket: [["quando", "Data"], ["partita", "Partita"], ["pos", "Pos.", "pos"], ["pC", "Casa", "pct", "qC"], ["pO", "Ospite", "pct", "qO"],
-    ["tot", "Punti tot.", "num"], ["pron", "Pronostico"]],
-  volley: [["quando", "Data"], ["partita", "Partita"], ["pos", "Pos.", "pos"], ["pron", "Pronostico"], ["prob", "Prob.", "pct", "quota"]],
-};
+// Riga di classifica di una squadra: {pos, pt, g, v, n, p, casa, fuori, forma}; null se non c'e'.
+// cl = {calcio: parseClassifiche, basket/volley: parseClassificheGen, alias}.
+export function rigaClassifica(cl, sport, lega, squadra, pos = null) {
+  if (sport === "calcio") {
+    const a = trovaAlias(cl.alias || new Map(), "calcio", lega, squadra);
+    if (a === null) return null;
+    const nome = normA(a?.squadra ?? squadra), lg = normA(a?.lega ?? pulisciLega(lega));
+    const leghe = (cl.calcio?.leghe || []).filter((l) => normA(l.lega) === lg);
+    const r = leghe.flatMap((l) => l.righe).find((x) => normA(x.squadra) === nome)
+      || (pos !== null && leghe.length === 1 ? leghe[0].righe.find((x) => x.pos === pos) : null);
+    return r ? { pos: r.pos, pt: r.pt, g: r.g, v: r.v, n: r.n, p: r.p, casa: `${r.casa.v}-${r.casa.n}-${r.casa.p}`, fuori: `${r.fuori.v}-${r.fuori.n}-${r.fuori.p}`, forma: r.forma } : null;
+  }
+  const x = rigaSquadraGen(cl[sport]?.leghe || [], sport, lega, squadra, cl.alias || new Map());
+  if (!x) return null;
+  const g = (c) => x.riga[x.lega.colonne.indexOf(c)] ?? "";
+  return { pos: num(g("Pos")), pt: num(g("Pt")), g: num(g("G")), v: num(g("V")), p: num(g("P")), casa: g("Casa"), fuori: g("Fuori"), forma: g("Forma") };
+}
 
-// Pronostico dell'app per la partita: la scelta piu' probabile del pool.
-const pronDaPool = (p) => (p?.scelte?.[0] ? { sel: p.scelte[0].selezione, mercato: p.scelte[0].mercato, prob: p.scelte[0].prob } : null);
+// Pronostico da una scelta del pool: {sel, mercato, prob, quota, stimaQ, scelta}; la quota manca -> equa, segnata.
+function daScelta(s) {
+  if (!s) return null;
+  const quota = s.quota || s.equa || equa(s.prob);
+  return { sel: s.selezione, mercato: s.mercato, prob: s.prob ?? null, quota: quota ?? null, stimaQ: !s.quota && quota !== null && quota !== undefined, scelta: s };
+}
+const piuProbabile = (l) => l.filter((s) => s.prob !== null && s.prob !== undefined).sort((a, b) => b.prob - a.prob)[0] || l[0] || null;
 
-// sections = sezioni gia' con bandiere e posizioni; partite = partite(pool) dell'app.
-// Torna [{quando, giorno, lega, partita, ref, v: {campo: valore}, stima: Set(campi calcolati), pron}].
-export function tuttePartite(sport, sections, partite) {
+// Partite dello stesso giorno con i nomi scritti in modo diverso dalle varie fonti ("Fenerbahce Women" e "Fenerbahce W")
+// diventano una sola: chiave = giorno + prima parola di casa e ospite.
+const chiaveLarga = (p) => { const [c, o] = squadre(p.partita); return `${p.giorno}|${parole(c)[0] || ""}|${parole(o)[0] || ""}`; };
+export function unisci(partite) {
+  const per = new Map();
+  for (const p of partite) {
+    const k = chiaveLarga(p), g = per.get(k);
+    if (!g) per.set(k, { ...p, scelte: [...p.scelte], refs: [p.ref] });
+    else { g.scelte.push(...p.scelte); g.refs.push(p.ref); if (p.partita.length > g.partita.length) { g.partita = p.partita; g.lega = p.lega; g.ref = p.ref; } }
+  }
+  return [...per.values()];
+}
+
+// sections = sezioni gia' con bandiere e posizioni; partite = partite(pool) dell'app; cl = classifiche (vedi rigaClassifica).
+// Torna [{quando, giorno, lega, partita, ref, cl: {c, o}, v: {campo: valore}, stima: Set(campi calcolati), pron, vinc, ou}].
+export function tuttePartite(sport, sections, partite, cl = {}) {
   const per = (id) => sections.find((s) => s.id === id);
-  const pool = new Map(partite.map((p) => { const [c, o] = String(p.partita).split(" - "); return [chiave(p.quando, c, o), p]; }));
   if (sport === "calcio") {
     const dati = per("calcio_dati");
     if (!dati) return [];
+    const pool = new Map(partite.filter((p) => p.sport === "Calcio").map((p) => { const [c, o] = squadre(p.partita); return [chiave(p.quando, c, o), p]; }));
     const fav = indice(per("calcio_favorita")), seg = indice(per("calcio_segno1")), o15 = indice(per("calcio_over15"));
-    return indice(dati).size ? [...indice(dati).entries()].map(([k, d]) => {
+    return [...indice(dati).entries()].map(([k, d]) => {
       const f = fav.get(k), s = seg.get(k), ov = o15.get(k), p = pool.get(k), v = {}, stima = new Set();
       v.posC = num(d["Pos. casa"]); v.posO = num(d["Pos. ospite"]);
-      v.xgC = num(d["xG H"]); v.xgO = num(d["xG A"]);
+      v.xgC = num(d["xG H"]); v.xgO = num(d["xG A"]); v.gg = num(d["GG %"]); v.o25 = num(d["O2.5"]);
       const modello = f ? [num(f["Ens 1%"]), num(f["Ens X%"]), num(f["Ens 2%"])] : s ? [num(s["1 %"]), num(s["X %"]), num(s["2 %"])] : null;
       const x = daXg(v.xgC, v.xgO);
       if (modello && modello.every((n) => n !== null)) [v.p1, v.px, v.p2] = modello;
@@ -68,33 +98,35 @@ export function tuttePartite(sport, sections, partite) {
         if (book[q]) v[q] = book[q];
         else if (v[pk] !== null && v[pk] !== undefined) { v[q] = equa(v[pk]); stima.add(q); }
       }
-      let pron = pronDaPool(p);
+      let pron = p ? daScelta(p.scelte[0]) : null;
       if (!pron) {
-        const cand = [["1", "1X2", v.p1], ["X", "1X2", v.px], ["2", "1X2", v.p2], ["Over 1.5", "Over/Under", v.o15]].filter((c) => c[2] !== null && c[2] !== undefined);
-        if (cand.length) { const m = cand.reduce((a, b) => (b[2] > a[2] ? b : a)); pron = { sel: m[0], mercato: m[1], prob: m[2], stima: true }; }
+        const cand = [["1", "1X2", v.p1, v.q1, "q1"], ["X", "1X2", v.px, v.qx, "qx"], ["2", "1X2", v.p2, v.q2, "q2"], ["Over 1.5", "Over/Under", v.o15, v.qo15, "qo15"]].filter((c) => c[2] !== null && c[2] !== undefined);
+        if (cand.length) { const m = cand.reduce((a, b) => (b[2] > a[2] ? b : a)); pron = { sel: m[0], mercato: m[1], prob: m[2], quota: m[3], stimaQ: stima.has(m[4]), stima: true }; }
       }
-      return { quando: d.Date, giorno: String(d.Date).slice(0, 10), lega: d.League, partita: `${d.Home} - ${d.Away}`, ref: p?.ref || null, v, stima, pron };
-    }).sort((a, b) => String(a.quando).localeCompare(String(b.quando)) || a.partita.localeCompare(b.partita)) : [];
+      const lega = d.League;
+      return { quando: d.Date, giorno: String(d.Date).slice(0, 10), lega, partita: `${d.Home} - ${d.Away}`, ref: p?.ref || null, v, stima, pron,
+        cl: { c: rigaClassifica(cl, "calcio", lega, d.Home, v.posC), o: rigaClassifica(cl, "calcio", lega, d.Away, v.posO) } };
+    }).sort((a, b) => String(a.quando).localeCompare(String(b.quando)) || a.partita.localeCompare(b.partita));
   }
   const nome = { basket: "Basket", volley: "Pallavolo" }[sport];
   const bf = sport === "basket" ? indice(per("basket_favorite"), "home_team", "away_team", "date") : new Map();
-  return partite.filter((p) => p.sport === nome).map((p) => {
-    const [c, o] = String(p.partita).split(" - "), k = chiave(p.quando, c, o), r0 = p.scelte[0] || {}, v = {}, stima = new Set();
-    v.posC = r0.posC ?? null; v.posO = r0.posO ?? null;
-    const b = bf.get(k);
-    if (b) {
-      const fh = num(b.fair_home), fa = num(b.fair_away);
-      if (fh && fa) { v.pC = Math.round(1000 / fh) / 10; v.pO = Math.round(1000 / fa) / 10; }
-      v.tot = num(b.total);
-      // quota del bookmaker dalla scelta del pool sulla stessa squadra, altrimenti equa
-      for (const [q, pk, sq] of [["qC", "pC", c], ["qO", "pO", o]]) {
-        const s = p.scelte.find((x) => /testa a testa|vincente/i.test(x.mercato || "") && norm(x.selezione) === norm(sq) && x.quota);
-        if (s) v[q] = s.quota;
-        else if (v[pk]) { v[q] = equa(v[pk]); stima.add(q); }
-      }
+  return unisci(partite.filter((p) => p.sport === nome)).map((p) => {
+    const [c, o] = squadre(p.partita), v = {}, stima = new Set();
+    const vincenti = p.scelte.filter((s) => /testa a testa|vincente/i.test(s.mercato || ""));
+    // la vincente: la scelta piu' probabile; la quota del bookmaker anche da un'altra fonte sulla stessa squadra
+    const best = piuProbabile(vincenti), vinc = daScelta(best);
+    if (vinc && vinc.stimaQ) {
+      const conQuota = vincenti.find((s) => s.quota && parole(s.selezione)[0] === parole(best.selezione)[0]);
+      if (conQuota) Object.assign(vinc, { quota: conQuota.quota, stimaQ: false });
     }
-    v.prob = r0.prob ?? null;
-    if (r0.quota) v.quota = r0.quota; else if (r0.prob) { v.quota = equa(r0.prob); stima.add("quota"); }
-    return { quando: p.quando, giorno: p.giorno, lega: p.lega, partita: p.partita, ref: p.ref, v, stima, pron: pronDaPool(p) };
-  });
+    if (vinc && (vinc.prob === null || vinc.prob === undefined) && vinc.quota) { vinc.prob = Math.round(10000 / vinc.quota) / 100; vinc.stimaP = true; }
+    const ou = sport === "basket" ? daScelta(piuProbabile(p.scelte.filter((s) => /totale|over|under/i.test(s.mercato || "")))) : null;
+    const b = bf.get(chiave(p.quando, c, o));
+    v.tot = b ? num(b.total) : null;
+    const pos0 = p.scelte.find((s) => s.posC !== null && s.posC !== undefined) || {};
+    const lega = p.lega;
+    return { quando: p.quando, giorno: p.giorno, lega, partita: p.partita, ref: p.ref, v, stima, vinc, ou,
+      pron: sport === "volley" ? vinc : daScelta(p.scelte[0]),
+      cl: { c: rigaClassifica(cl, sport, lega, c, pos0.posC ?? null), o: rigaClassifica(cl, sport, lega, o, pos0.posO ?? null) } };
+  }).sort((a, b) => String(a.quando).localeCompare(String(b.quando)) || a.partita.localeCompare(b.partita));
 }

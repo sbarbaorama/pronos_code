@@ -181,7 +181,10 @@ cambi.esito = (d, el) => scrivi(() => segnaEsito(repo(), d.id, Number(d.i), el.v
 cambi.gamba = (d) => {
   const r = state.reg.get(d.k);
   if (!r) return;
+  const prima = state.legs.length;
   state.legs = toggleLeg(state.legs, gambaDa(r));
+  // aggiunta con il pannello su Salvate o Analisi: si torna alla multipla, cosi' la scelta si vede subito
+  if (state.legs.length > prima) state.scheda = "multipla";
   disegna.tutto();
 };
 cambi.quota = (d, el) => {

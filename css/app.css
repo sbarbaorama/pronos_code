@@ -275,7 +275,7 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .fiducia.neg{color:var(--neg)}
 .blocco.evidenza{border:2px solid var(--filo);background:var(--card);padding:0 12px 12px}
 tr.riga-dett td{background:var(--alt)}
-.tutte-tab td{padding:6px 8px}.tutte-tab td.due small{white-space:nowrap}.tutte-tab th .th{white-space:nowrap}
+.tutte-tab td{padding:6px 6px}.tutte-tab td.due small{white-space:nowrap}.tutte-tab th .th{white-space:nowrap}
 .tutte-sc .sc-c{padding:10px 0}.tutte-sc h4{margin:2px 0}.tutte-sc .numeri{margin-top:6px}
 .oggi-tab{margin-top:4px}
 .oggi-tab td{padding:6px 8px}
@@ -465,3 +465,29 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 .numeri b .stima{font-size:inherit;font-family:inherit;letter-spacing:inherit;text-transform:none;display:inline;margin:0;font-weight:inherit}
 .numeri .pq b small .stima{font-weight:600}
 .numeri b .pos-n{font:700 15px var(--stretto);text-transform:none;letter-spacing:0;color:var(--ink)}.numeri b .pos-n.alta{color:var(--ok)}.numeri b .pos-n.bassa{color:var(--no)}
+/* Tutte le partite: classifica su due righe, xG con Goal/Over sotto, pronostico con la casella della multipla */
+.tutte-tab td.cl{white-space:nowrap}
+.cl-l{display:flex;align-items:baseline;gap:5px;line-height:1.5}.cl-l small{color:var(--muted);font-size:12px}
+.cl-l .pos-n{font-size:12.5px;min-width:24px}
+.tutte-tab td.xg{white-space:nowrap}.tutte-tab td.xg .in{display:inline;color:var(--muted)}
+.tutte-tab td.xg small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.pron-t{display:flex;align-items:flex-start;gap:7px}.pron-t>span{display:flex;flex-direction:column;line-height:1.25}
+.pron-t small{font-size:12px;color:var(--muted)}.tutte-tab .pron-t{max-width:128px}.pron-t .pick{white-space:nowrap}
+.pron-t.stima .pick,.pron-t>span.stima .pick{font-weight:600}
+.pron-chk{display:inline-flex;padding-top:2px;cursor:pointer}
+.tutte-pron{display:flex;align-items:flex-start;gap:10px;margin-top:6px}.tutte-pron .et{min-width:86px;font:600 11px var(--stretto);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding-top:3px}
+.tutte-cl{display:grid;gap:1px}
+/* Classifica in popup sopra la scheda partita */
+.cla-apri{display:flex;flex-wrap:wrap;gap:8px}.cla-apri button{display:inline-flex;align-items:center;gap:6px}
+#cla-corpo>.s:first-child{padding-right:44px}
+#cla-titolo{font:800 22px/1.05 var(--testo);letter-spacing:-.02em;text-transform:uppercase;margin-top:-8px;padding-bottom:6px;border-bottom:3px solid var(--filo)}
+#cla-titolo small{font:600 13px var(--stretto);color:var(--muted);text-transform:none;letter-spacing:0}
+.cla-tab td{padding:5px 7px}.cla-tab td.sq{font-weight:600;white-space:nowrap}.cla-tab td.pt{font-weight:800}
+.cla-tab tr.evid td{background:var(--alt);box-shadow:inset 0 -1px 0 var(--filo),inset 0 1px 0 var(--filo)}.cla-tab tr.evid td.sq{font-weight:800}
+.cla-tab .forma-box{white-space:nowrap}
+.tutte-tab td.due{max-width:165px}.tutte-tab td.due small{display:block;overflow:hidden;text-overflow:ellipsis}
+.tutte-tab td.xg small{white-space:normal;max-width:78px;margin-left:auto}
+.numeri .xg b{white-space:nowrap}.numeri .xg b small{display:block;font:500 12px var(--testo);color:var(--muted);white-space:normal}.numeri .xg b .in{display:inline;margin:0;color:var(--muted)}
+.tutte-cl .cl-l .pos-n{font-size:12.5px}
+@media (max-width:700px){.cla-tab td.sq{white-space:normal;min-width:120px;line-height:1.2}}
+.pron-t>span{min-width:0}.tutte-tab .pron-t small{overflow-wrap:anywhere}

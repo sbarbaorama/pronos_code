@@ -53,7 +53,8 @@ function ricalcola() {
   state.indice = new Map(state.pool.map((r) => [chiaveScelta(r), r]));
   state.partite = partite(state.pool);
   // "Tutte le partite" di ogni sport, prima voce del suo gruppo nel menu
-  const tutte = ["calcio", "basket", "volley"].map((sp) => sezioneTutte(sp, tuttePartite(sp, state.sections, state.partite))).filter((x) => x.tutte.length);
+  const cl = { calcio: state.class, basket: state.class2.basket, volley: state.class2.volley, alias: state.aliasEff };
+  const tutte = ["calcio", "basket", "volley"].map((sp) => sezioneTutte(sp, tuttePartite(sp, state.sections, state.partite, cl))).filter((x) => x.tutte.length);
   state.sections = [...tutte, ...state.sections];
   state.indiceEsiti = indiceEsiti(state.pron);
   state.fasce = fasce(state.pron);
@@ -253,7 +254,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !document.querySelector("dialog[open]")) azioni["chiudi-veli"]();
 });
 // un clic fuori chiude la scheda della partita e il report
-for (const id of ["dlg-partita", "dlg-report"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).close(); });
+for (const id of ["dlg-partita", "dlg-classifica", "dlg-report"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).close(); });
 $("dlg-report").addEventListener("close", () => { $("rep-frame").srcdoc = ""; });
 matchMedia("(max-width:700px)").addEventListener("change", render);
 matchMedia("(min-width:1200px)").addEventListener("change", () => { document.body.classList.remove("pannello-aperto"); render(); });
