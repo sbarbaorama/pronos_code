@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { daXg, tuttePartite } from "../js/tutte.js";
+import { daXg, tuttePartite, rigaClassifica } from "../js/tutte.js";
 
 test("daXg: 1X2 e over 1.5 da due Poisson", () => {
   const x = daXg(1.5, 1.0);
@@ -67,4 +67,21 @@ test("tuttePartite basket: vincente e over/under in colonne separate, punti tota
   assert.equal(r.vinc.quota, 1.61);
   assert.equal(r.ou.sel, "Over 215.5");
   assert.equal(r.v.tot, 221.4);
+});
+
+test("rigaClassifica calcio: campionato a nome esatto, in coppa nessuna classifica di campionato", () => {
+  const riga = (pos, squadra) => ({ pos, squadra, pt: 30 - pos, g: 12, v: 1, n: 1, p: 1, gf: 10, gs: 5, casa: { v: 1, n: 0, p: 0 }, fuori: { v: 0, n: 1, p: 1 }, forma: "" });
+  const cl = { calcio: { leghe: [
+    { paese: "England", lega: "Premier League", righe: [riga(1, "Arsenal"), riga(2, "Chelsea")] },
+    { paese: "England", lega: "Championship", righe: [riga(3, "Leeds")] },
+    { paese: "Scotland", lega: "Championship", righe: [riga(4, "Dunfermline")] }] } };
+  const r = (lega, sq, pos = null) => { const x = rigaClassifica(cl, "calcio", lega, sq, pos); return x && `${x.lega.paese} ${x.lega.lega} ${x.pos}`; };
+  assert.equal(r("🏴 Championship (ENG)", "Leeds"), "England Championship 3");
+  assert.equal(r("🏴 Championship (SCO)", "Dunfermline"), "Scotland Championship 4");
+  assert.equal(r("🇪🇺 UEFA Champions League (EU)", "Arsenal"), null);
+  assert.equal(r("🏴 FA Cup (ENG)", "Chelsea", 2), null);
+  assert.equal(r("🏴 Premier League Cup (ENG)", "Arsenal"), null); // contiene "Premier League" ma e' un'altra competizione
+  assert.equal(r("Premier League", "Chelsea").startsWith("England Premier League 2"), true);
+  const alias = new Map([["calcio|fa cup|arsenal fc", { lega: "Premier League", squadra: "Arsenal" }]]);
+  assert.equal(rigaClassifica({ ...cl, alias }, "calcio", "FA Cup", "Arsenal FC").pos, 1); // abbinamento a mano: vince sempre
 });

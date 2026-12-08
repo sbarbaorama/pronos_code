@@ -8,6 +8,7 @@ import { barra, attiva } from "./strategia.js";
 import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
 import { rigaSquadraGen } from "../classifiche.js";
+import { rigaClassifica as rigaCalcio } from "../tutte.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI } from "../storico.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 state.bollino = load("pronos.bollino", "");
@@ -73,14 +74,10 @@ cambi["oggi-n"] = (d, el) => { state.oggiN = { ...state.oggiN, [d.k]: Number(el.
 // --- scheda della partita -----------------------------------------------------------------------
 let aperta = null;
 const rigaClassifica = (p, squadra) => {
-  const n = (s) => String(s).trim().toLowerCase(), sport = { Calcio: "calcio", Basket: "basket", Pallavolo: "volley" }[p.sport];
+  const sport = { Calcio: "calcio", Basket: "basket", Pallavolo: "volley" }[p.sport];
   if (sport === "calcio") {
-    const al = [...state.alias].find(([k, v]) => v && k.startsWith("calcio|") && k.endsWith(`|${n(squadra)}`))?.[1];
-    const pos = (l) => l.righe.find((r) => n(r.squadra) === n(al?.squadra ?? squadra));
-    const l = state.class.leghe.find((x) => n(p.lega).includes(n(x.lega)) && pos(x)) || (al && state.class.leghe.find((x) => x.lega === al.lega && pos(x)));
-    if (!l) return null;
-    const r = pos(l);
-    return { pos: r.pos, testo: `${r.pt} punti in ${r.g} · gol ${r.gf}-${r.gs}`, casa: `${r.casa.v}-${r.casa.n}-${r.casa.p}`, fuori: `${r.fuori.v}-${r.fuori.n}-${r.fuori.p}`, forma: r.forma, lega: l, riga: r, sport };
+    const r = rigaCalcio({ calcio: state.class, alias: state.aliasEff }, "calcio", p.lega, squadra);
+    return r && { pos: r.pos, testo: `${r.pt} punti in ${r.g} · gol ${r.gf}-${r.gs}`, casa: r.casa, fuori: r.fuori, forma: r.forma, lega: r.lega, riga: r.riga, sport };
   }
   const x = rigaSquadraGen(state.class2[sport]?.leghe || [], sport, p.lega, squadra, state.aliasEff);
   if (!x) return null;

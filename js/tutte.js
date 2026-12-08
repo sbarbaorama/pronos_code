@@ -1,7 +1,7 @@
 // "Tutte le partite" di uno sport: una riga per partita con classifica, numeri del modello e pronostici per mercato.
 // I valori della VM restano come sono; quelli che l'app calcola (1X2 dagli xG, quote eque) sono segnati come stime.
 import { norm as normA, pulisciLega, trovaAlias } from "./alias.js";
-import { rigaSquadraGen } from "./classifiche.js";
+import { rigaSquadraGen, coppa } from "./classifiche.js";
 import { parole } from "./abbina.js";
 
 const num = (v) => { const s = String(v ?? "").trim().replace(",", "."); const n = Number(s); return s !== "" && Number.isFinite(n) ? n : null; };
@@ -37,12 +37,13 @@ function indice(sec, casa = "Home", osp = "Away", data = "Date") {
 export function rigaClassifica(cl, sport, lega, squadra, pos = null) {
   if (sport === "calcio") {
     const a = trovaAlias(cl.alias || new Map(), "calcio", lega, squadra);
-    if (a === null) return null;
+    if (a === null || (!a && coppa(lega))) return null; // in coppa niente classifica di campionato (salvo un abbinamento a mano)
     const nome = normA(a?.squadra ?? squadra), lg = normA(a?.lega ?? pulisciLega(lega));
+    // stesso nome esatto del campionato ("Championship" c'e' in Inghilterra e in Scozia: decide la squadra)
     const leghe = (cl.calcio?.leghe || []).filter((l) => normA(l.lega) === lg);
-    const r = leghe.flatMap((l) => l.righe).find((x) => normA(x.squadra) === nome)
-      || (pos !== null && leghe.length === 1 ? leghe[0].righe.find((x) => x.pos === pos) : null);
-    return r ? { pos: r.pos, pt: r.pt, g: r.g, v: r.v, n: r.n, p: r.p, casa: `${r.casa.v}-${r.casa.n}-${r.casa.p}`, fuori: `${r.fuori.v}-${r.fuori.n}-${r.fuori.p}`, forma: r.forma } : null;
+    let l = leghe.find((x) => x.righe.some((y) => normA(y.squadra) === nome)) || null, r = l?.righe.find((y) => normA(y.squadra) === nome) || null;
+    if (!r && pos !== null && leghe.length === 1) { l = leghe[0]; r = l.righe.find((x) => x.pos === pos) || null; }
+    return r ? { pos: r.pos, pt: r.pt, g: r.g, v: r.v, n: r.n, p: r.p, gf: r.gf, gs: r.gs, casa: `${r.casa.v}-${r.casa.n}-${r.casa.p}`, fuori: `${r.fuori.v}-${r.fuori.n}-${r.fuori.p}`, forma: r.forma, lega: l, riga: r } : null;
   }
   const x = rigaSquadraGen(cl[sport]?.leghe || [], sport, lega, squadra, cl.alias || new Map());
   if (!x) return null;
