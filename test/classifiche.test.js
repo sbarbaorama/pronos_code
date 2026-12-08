@@ -73,7 +73,7 @@ test("parseClassifiche legge la data di aggiornamento di ogni campionato", () =>
   assert.equal(parseClassifiche(SEC).leghe[0].aggiornata, "");
 });
 
-import { parseClassificheGen } from "../js/classifiche.js";
+import { parseClassificheGen, posizioniSquadre } from "../js/classifiche.js";
 
 test("parseClassificheGen (NBA, pallavolo): una tabella per lega con le colonne del feed", () => {
   const sec = { colonne: ["Paese", "Lega", "Pos", "Squadra", "V", "P", "Forma", "Aggiornata"], righe: [
@@ -95,8 +95,30 @@ test("rigaSquadraGen: per la partita di campionato prende il campionato, non la 
   const pos = (lega, sq, alias) => { const x = rigaSquadraGen(leghe, "volley", lega, sq, alias); return x && `${x.lega.lega} ${x.riga[0]}`; };
   assert.equal(pos("🇵🇱 TAURON Liga Women (PL)", "Budowlani Łódź Women"), "TAURON Liga Women 3");
   assert.equal(pos("Champions League Women", "Budowlani Łódź Women"), "Champions League Women 15");
-  assert.equal(pos("Coppa sconosciuta", "Chemik Police Women"), "TAURON Liga Women 4");
+  assert.equal(pos("Liga sconosciuta", "Chemik Police Women"), "TAURON Liga Women 4");
   const alias = new Map([["volley|tauron liga women|budowlani w", { lega: "TAURON Liga Women", squadra: "Budowlani Łódź Women" }]]);
   assert.equal(pos("TAURON Liga Women (PL)", "Budowlani W", alias), "TAURON Liga Women 3");
   assert.equal(pos("TAURON Liga Women", "Nessuna"), null);
+});
+
+test("rigaSquadraGen e posizioniSquadre: in coppa la classifica della coppa o nessuna, mai quella del campionato", () => {
+  const sec = { colonne: ["Paese", "Lega", "Pos", "Squadra", "V", "P"], righe: [
+    ["Europe", "CEV Champions League", "2", "Fino Kaposvar SE", "4", "2"],
+    ["Europe", "Champions League Women", "15", "Budowlani Łódź Women", "0", "4"],
+    ["Poland", "TAURON Liga Women", "3", "Budowlani Łódź Women", "9", "2"],
+    ["Italy", "SuperLega", "2", "Cucine Lube Civitanova", "9", "2"],
+    ["Netherlands", "Eredivisie", "2", "Lycurgus Groningen", "9", "2"]] };
+  const { leghe, mappa } = parseClassificheGen(sec);
+  const pos = (lega, sq) => { const x = rigaSquadraGen(leghe, "volley", lega, sq); return x && `${x.lega.lega} ${x.riga[0]}`; };
+  assert.equal(pos("🇪🇺 CEV Champions League (EU)", "Cucine Lube Civitanova"), null); // non e' nella tabella della coppa
+  assert.equal(pos("🇪🇺 CEV Cup (EU)", "Fino Kaposvar SE"), null); // CEV Cup non e' la Champions League
+  assert.equal(pos("🇪🇺 CEV Cup (EU)", "Lycurgus Groningen"), null);
+  assert.equal(pos("Europe: Champions League", "Fino Kaposvar SE"), "CEV Champions League 2"); // "CEV" e paese davanti non contano
+  assert.equal(pos("Europe: Champions League", "Budowlani Łódź Women"), "Champions League Women 15");
+  assert.equal(pos("Coppa Italia", "Cucine Lube Civitanova"), null);
+  assert.equal(pos("🇮🇹 SuperLega (IT)", "Cucine Lube Civitanova"), "SuperLega 2");
+  const extra = { volley: mappa };
+  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "🇪🇺 CEV Champions League (EU)", "Cucine Lube Civitanova", "Fino Kaposvar SE"), [null, 2]);
+  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "🇪🇺 CEV Cup (EU)", "Fino Kaposvar SE", "Lycurgus Groningen"), [null, null]);
+  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "Liga", "Cucine Lube Civitanova", "Lycurgus Groningen"), [2, 2]);
 });

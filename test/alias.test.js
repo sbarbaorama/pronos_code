@@ -30,9 +30,12 @@ test("alias con lega vuota vale per ogni lega", () => {
 });
 
 test("alias volley risolve un nome ambiguo tra leghe", () => {
-  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "SuperLega", "Trento", "Modena"), [null, 2]);
-  const alias = A([chiaveAlias("volley", "SuperLega", "Trento"), { lega: "SuperLega", squadra: "Trento" }]);
-  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "SuperLega", "Trento", "Modena", alias), [1, 2]);
+  // campionato con un nome che non compare tra le classifiche: Trento e' in due leghe, serve l'alias
+  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "Serie A1", "Trento", "Modena"), [null, 2]);
+  const alias = A([chiaveAlias("volley", "Serie A1", "Trento"), { lega: "SuperLega", squadra: "Trento" }]);
+  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "Serie A1", "Trento", "Modena", alias), [1, 2]);
+  // con il nome del campionato giusto basta la classifica di quel campionato
+  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "🇮🇹 SuperLega (IT)", "Trento", "Modena"), [1, 2]);
 });
 
 test("aggiungiPosizioni e buildPool rispettano l'alias", () => {
@@ -54,9 +57,9 @@ const VOL = (righe) => ({ id: "volley_giocate", sport: "volley", colonne: ["Date
 
 test("squadreSenzaPosizione elenca una volta le squadre non risolte e salta quelle risolte da alias", () => {
   const secs = [FAV([["d", "Serie A", "Inter FC", "Lecce", "", ""], ["d", "Serie A", "Inter FC", "Roma", "", ""]]),
-    VOL([["d", "SuperLega", "Trento - Verona"]]), { id: "classifiche", sport: "calcio", colonne: [], righe: [] }];
+    VOL([["d", "Serie A1", "Trento - Verona"]]), { id: "classifiche", sport: "calcio", colonne: [], righe: [] }];
   const lista = squadreSenzaPosizione(secs, CALCIO.mappa, extra);
-  assert.deepEqual(lista.map((x) => `${x.sport}|${x.lega}|${x.squadra}`), ["calcio|Serie A|Inter FC", "calcio|Serie A|Roma", "volley|SuperLega|Trento", "volley|SuperLega|Verona"]);
+  assert.deepEqual(lista.map((x) => `${x.sport}|${x.lega}|${x.squadra}`), ["calcio|Serie A|Inter FC", "calcio|Serie A|Roma", "volley|Serie A1|Trento", "volley|Serie A1|Verona"]);
   const alias = A([chiaveAlias("calcio", "Serie A", "Inter FC"), { lega: "Serie A", squadra: "Inter" }], [chiaveAlias("calcio", "Serie A", "Roma"), null]);
   assert.deepEqual(squadreSenzaPosizione(secs, CALCIO.mappa, extra, alias).map((x) => x.squadra), ["Trento", "Verona"]);
 });

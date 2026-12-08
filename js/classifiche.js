@@ -44,6 +44,15 @@ export function posizioni(mappa, lega, casa, ospite) {
 const TROVA = { lega: ["League", "Lega", "league"], casa: ["Home", "Casa", "home_team", "home"], osp: ["Away", "Ospite", "away_team", "away"], partita: ["Partita", "game"] };
 const first = (col, nomi) => nomi.map((x) => col.indexOf(x)).find((i) => i >= 0) ?? -1;
 
+// Coppe (europee, mondiali o nazionali): la posizione e' quella della coppa, mai quella del campionato della squadra,
+// anche quando la classifica della coppa non c'e' o non contiene la squadra.
+const COPPA = /\b(cev|champions league|challenge cup|european league|club world|world championship|cup|coppa|copa|ta[cç]a|pokal|coupe|kupa|puchar|supercup|supercoppa)\b/i;
+export const coppa = (lega) => { const l = pulisciLega(lega); return COPPA.test(l) || /^(europe|world|international)\s*:/i.test(l); };
+// Nome del campionato per i confronti: senza paese davanti ("Europe: ") ne' "CEV" ("CEV Champions League" = "Champions League").
+const base = (lega) => norm(pulisciLega(lega)).replace(/^[^:]+:\s*/, "").replace(/^cev\s+/, "");
+// Nomi con cui il campionato puo' comparire tra le classifiche (anche la versione femminile, che ha "Women" in fondo).
+const varianti = (lega) => { const b = base(lega); return [b, `cev ${b}`, `${b} women`, `cev ${b} women`]; };
+
 // [pos. casa, pos. ospite] di una partita di qualunque sport: il calcio cerca per lega e squadra, NBA e pallavolo
 // per nome di squadra (extra = {basket: Map, volley: Map}, da parseClassificheGen).
 export function posizioniSquadre(sport, mappa, extra, lega, casa, ospite, alias = new Map()) {
@@ -54,7 +63,9 @@ export function posizioniSquadre(sport, mappa, extra, lega, casa, ospite, alias 
     const a = trovaAlias(alias, s, lega, t);
     if (a === null) return null;
     if (a) return m.get(s === "calcio" ? chiave(a.lega, a.squadra) : `${norm(a.lega)}|${norm(a.squadra)}`) ?? null;
-    return s === "calcio" ? (m.get(chiave(lega, t)) ?? null) : (m.get(norm(t)) ?? null);
+    if (s === "calcio") return m.get(chiave(lega, t)) ?? null;
+    for (const l of varianti(lega)) { const v = m.get(`${l}|${norm(t)}`); if (v !== undefined) return v; }
+    return coppa(lega) ? null : (m.get(norm(t)) ?? null); // il solo nome della squadra porta al suo campionato
   };
   return [p(casa), p(ospite)];
 }
@@ -115,13 +126,15 @@ export function squadreSenzaPosizione(sections, mappa, extra = {}, alias = new M
 // Riga di classifica di una squadra di NBA o pallavolo per una partita di quel campionato: {lega, riga} o null.
 // Prima l'abbinamento (a mano o automatico) per quel campionato, poi la classifica con lo stesso nome del campionato
 // della partita, e solo se manca la prima classifica che contiene la squadra (una squadra puo' stare anche in coppa).
+// Per le partite di coppa niente ripiego: o la classifica della coppa, o nessuna.
 export function rigaSquadraGen(leghe, sport, lega, squadra, alias = new Map()) {
   const trova = (l, nome) => { const i = l.colonne.indexOf("Squadra"), r = l.righe.find((x) => norm(x[i]) === norm(nome)); return r ? { lega: l, riga: r } : null; };
   const a = trovaAlias(alias, sport, lega, squadra);
   if (a === null) return null;
   if (a) { for (const l of leghe) if (norm(l.lega) === norm(a.lega)) { const x = trova(l, a.squadra); if (x) return x; } }
-  const nome = norm(pulisciLega(lega)).replace(/^[^:]+:\s*/, "");
-  for (const l of leghe) if (norm(l.lega) === nome) { const x = trova(l, squadra); if (x) return x; }
+  const nomi = varianti(lega);
+  for (const l of leghe) if (nomi.includes(norm(l.lega))) { const x = trova(l, squadra); if (x) return x; }
+  if (coppa(lega)) return null;
   for (const l of leghe) { const x = trova(l, squadra); if (x) return x; }
   return null;
 }
