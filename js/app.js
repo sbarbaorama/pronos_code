@@ -6,6 +6,8 @@ import { annota, partite } from "./consenso.js";
 import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaPosizione } from "./classifiche.js";
 import { abbinaTutte } from "./abbina.js";
 import { decoraLeghe, indicePaesi } from "./bandiere.js";
+import { tuttePartite } from "./tutte.js";
+import { sezioneTutte } from "./ui/tutte.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
 import { parseDati } from "./dati.js";
@@ -50,6 +52,9 @@ function ricalcola() {
   for (const r of state.pool) r.pref = inPreferiti(state.pref, r);
   state.indice = new Map(state.pool.map((r) => [chiaveScelta(r), r]));
   state.partite = partite(state.pool);
+  // "Tutte le partite" di ogni sport, prima voce del suo gruppo nel menu
+  const tutte = ["calcio", "basket", "volley"].map((sp) => sezioneTutte(sp, tuttePartite(sp, state.sections, state.partite))).filter((x) => x.tutte.length);
+  state.sections = [...tutte, ...state.sections];
   state.indiceEsiti = indiceEsiti(state.pron);
   state.fasce = fasce(state.pron);
   state.reg.clear();

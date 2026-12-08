@@ -7,6 +7,7 @@ import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
 import { toggleLeg, sameLeg } from "../slip.js";
 import { messaggioErrore } from "../repo.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
+import { renderTutte } from "./tutte.js";
 
 const NASCOSTE = ["scelte", "calcio_dati"];
 export const lista = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"));
@@ -94,6 +95,7 @@ export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
   if (!sec) { box.innerHTML = state.caricamento ? scheletro() : vuoto("Nessun pronostico: la VM pubblica i report ogni mattina."); return; }
   state.sec = sec.id;
+  if (sec.tutte) { renderTutte(sec); return; }
   const giorni = state.feed?.giorni || [];
   if (state.day && !giorni.includes(state.day)) state.day = "";
   const sort = state.sort[sec.id] || { col: "", dir: "asc" }, filtra = state.secStrategia && !sec.gambe, s = attiva();

@@ -275,6 +275,8 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .fiducia.neg{color:var(--neg)}
 .blocco.evidenza{border:2px solid var(--filo);background:var(--card);padding:0 12px 12px}
 tr.riga-dett td{background:var(--alt)}
+.tutte-tab td{padding:6px 8px}.tutte-tab td.due small{white-space:nowrap}.tutte-tab th .th{white-space:nowrap}
+.tutte-sc .sc-c{padding:10px 0}.tutte-sc h4{margin:2px 0}.tutte-sc .numeri{margin-top:6px}
 .oggi-tab{margin-top:4px}
 .oggi-tab td{padding:6px 8px}
 .oggi-tab td.pos-c{width:1%;padding:6px 2px}.oggi-tab .sc-pos{margin:0}
@@ -456,3 +458,10 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
   .auto-form{grid-template-columns:1fr 1fr}.auto-form .spunta,.auto-form .primario{grid-column:1/-1}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Tutte le partite: probabilita' con la quota sotto; i valori calcolati dall'app in corsivo matita */
+.tutte-tab td.pq,.numeri .pq b{line-height:1.15}.tutte-tab td.pq small,.numeri .pq b small{display:block;font-size:12.5px;color:var(--ink);font-weight:600}
+.tutte-tab td.num small{font-weight:500}
+.stima,.tutte-tab td .stima,.numeri .stima{font-style:italic;color:var(--muted);font-weight:500}
+.numeri b .stima{font-size:inherit;font-family:inherit;letter-spacing:inherit;text-transform:none;display:inline;margin:0;font-weight:inherit}
+.numeri .pq b small .stima{font-weight:600}
+.numeri b .pos-n{font:700 15px var(--stretto);text-transform:none;letter-spacing:0;color:var(--ink)}.numeri b .pos-n.alta{color:var(--ok)}.numeri b .pos-n.bassa{color:var(--no)}
