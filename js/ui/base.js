@@ -19,7 +19,7 @@ export const state = {
   feed: null, pron: null, grezze: [], sections: [], pool: [], indice: new Map(), partite: [], indiceEsiti: new Map(), reg: new Map(), leghe: new Map(),
   alias: new Map(), dati: new Map(), class: { leghe: [], mappa: new Map() },
   class2: { basket: { leghe: [], mappa: new Map() }, volley: { leghe: [], mappa: new Map() } },
-  vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), day: "", q: "", coppe: load("pronos.coppe", false), caricamento: true, offline: false,
+  vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), day: "", q: "", senzaCoppe: load("pronos.senzaCoppe", false), caricamento: true, offline: false,
   cl: { vista: "tutto", sport: "calcio", ...load("pronos.classifica", { lega: "" }) },
   fil: { ...defaultFilters(), ...filtri, sort: { ...defaultFilters().sort, ...(filtri.sort || {}) } },
   filSalvati: load("pronos.filtrisalvati", []), colCos: load("pronos.coscolonne", COLONNE_DEFAULT), criterio: load("pronos.criterio", "prob"),
@@ -106,12 +106,12 @@ export function rigaConsiglio(r, pos) {
 export const tabellaConsigli = (righe) => `<div class="tabella-box auto oggi-tab"><table class="griglia"><thead><tr><th class="chk"><span class="sr">Multipla</span></th><th>#</th><th>Ora</th><th>Partita</th><th>Scelta</th><th class="num">Prob.</th><th class="num">Quota</th><th class="num">Valore</th></tr></thead><tbody>${righe.map((r, i) => rigaConsiglio(r, i + 1)).join("")}</tbody></table></div>`;
 
 export const vuoto = (testo) => `<div class="vuoto">${testo}</div>`;
-// Bottone "Coppe" accanto ai giorni: mostra solo le partite di coppa (vedi diCoppa). Nascosto nelle sezioni
+// Bottone "Senza coppe" accanto ai giorni: nasconde le partite di coppa (vedi diCoppa). Nascosto nelle sezioni
 // senza campionato e in quelle senza coppe, a meno che il filtro non sia gia' acceso.
 export const chipCoppe = (sec) => {
   const n = quanteCoppe(sec, state.day);
-  if (n === null || (!n && !state.coppe)) return "";
-  return `<button type="button" class="chip chip-coppe ${state.coppe ? "on" : ""}" aria-pressed="${state.coppe}" data-az="coppe" title="Solo le partite di coppa (competizioni con «cup», «coppa», «copa», «pokal» o «taça» nel nome)">Coppe <small>${n}</small></button>`;
+  if (n === null || (!n && !state.senzaCoppe)) return "";
+  return `<button type="button" class="chip chip-coppe ${state.senzaCoppe ? "on" : ""}" aria-pressed="${state.senzaCoppe}" data-az="coppe" title="Nasconde le ${n} partite di coppa (competizioni con «cup», «coppa», «copa», «pokal» o «taça» nel nome)">Senza coppe <small>−${n}</small></button>`;
 };
 export const scheletro = (n = 6) => `<div class="scheletro" aria-label="Caricamento">${"<i></i>".repeat(n)}</div>`;
 

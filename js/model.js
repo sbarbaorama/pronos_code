@@ -107,13 +107,14 @@ export function buildSections(feed, pron) {
   return out;
 }
 
-export function filterRows(sec, { day = "", q = "", coppe = false } = {}) {
-  const di = dateColumn(sec.colonne), li = coppe ? legaColumn(sec.colonne) : -1;
+// senzaCoppe: toglie le partite di coppa (competizioni con cup, coppa, copa, pokal o taça nel nome).
+export function filterRows(sec, { day = "", q = "", senzaCoppe = false } = {}) {
+  const di = dateColumn(sec.colonne), li = senzaCoppe ? legaColumn(sec.colonne) : -1;
   const needle = q.trim().toLowerCase();
   const out = [];
   sec.righe.forEach((r, i) => {
     if (day && di >= 0 && String(r[di]).slice(0, 10) !== day) return;
-    if (li >= 0 && !diCoppa(r[li])) return;
+    if (li >= 0 && diCoppa(r[li])) return;
     if (needle && !r.join(" ").toLowerCase().includes(needle)) return;
     out.push({ riga: r, i });
   });

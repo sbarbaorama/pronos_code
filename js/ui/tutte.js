@@ -74,7 +74,7 @@ function ordina(rows, { col, dir }) {
 export function renderTutte(sec) {
   const box = $("v-sezione"), sport = sec.sport, cols = COLONNE[sport], giorni = state.feed?.giorni || [];
   const sort = state.sort[sec.id] || { col: "", dir: "asc" };
-  const rows = ordina(filterRows(sec, { day: state.day, q: state.q, coppe: state.coppe }).map(({ i }) => ({ i, r: sec.tutte[i] })), sort);
+  const rows = ordina(filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }).map(({ i }) => ({ i, r: sec.tutte[i] })), sort);
   const head = `<tr>${cols.map(([k, l, t]) => { const on = sort.col === k;
     return `<th class="${t === "pct" || t === "num" || t === "xg" ? "num" : ""}"${on ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="ordina-tutte" data-c="${k}" title="Ordina per ${esc(l)}"><span>${esc(l)}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("")}</tr>`;
   const riga = ({ r }) => `<tr>${cols.map((c) => `<td class="${classeTd(c[2])}">${c[0] === "partita" ? partita(r) : contenuto(sport, r, c)}</td>`).join("")}</tr>`;
@@ -84,7 +84,7 @@ export function renderTutte(sec) {
     ${cols.filter(([, , t]) => t === "pron").map((c) => `<div class="tutte-pron"><span class="et">${esc(c[1])}</span>${contenuto(sport, r, c)}</div>`).join("")}
     <div class="tutte-pron"><span class="et">Classifica</span><div class="tutte-cl">${contenuto(sport, r, ["cl", "", "cl"])}</div></div>
     ${numerici.length ? `<div class="numeri">${numerici.map((c) => `<div class="${classeTd(c[2])}"><span>${esc(c[1])}</span><b>${contenuto(sport, r, c)}</b></div>`).join("")}</div>` : ""}</div></article>`;
-  const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.coppe ? 'Nessuna partita di coppa. <button type="button" class="lk" data-az="coppe">Mostra tutte le partite</button>' : "Nessuna partita in questo giorno.")
+  const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : "Nessuna partita in questo giorno.")
     : telefono() ? `<div class="schede">${rows.map(scheda).join("")}</div>`
     : `<div class="tabella-box"><table class="griglia tutte-tab tutte-${sport}"><thead>${head}</thead><tbody>${rows.map(riga).join("")}</tbody></table></div>`;
   box.dataset.sec = sec.id;

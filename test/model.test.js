@@ -201,17 +201,17 @@ test("nomeLega: bandiera al posto della sigla; sigla dove la bandiera manca o no
 });
 
 import { diCoppa, quanteCoppe } from "../js/model.js";
-test("filtro Coppe: solo le partite con «cup» nel nome della competizione", () => {
+test("filtro Senza coppe: toglie le partite con «cup», «coppa»... nel nome della competizione", () => {
   const sec = { colonne: ["Date", "League", "Home"], righe: [
     ["2026-12-09 20:00", "🏴 FA Cup (ENG)", "Arsenal"], ["2026-12-09 18:00", "Serie A", "Inter"],
     ["2026-12-10 18:00", "🇪🇺 CEV Cup (EU)", "Kaposvar"], ["2026-12-10 20:00", "Coppa Italia", "Roma"]] };
-  assert.deepEqual(filterRows(sec, { coppe: true }).map((x) => x.i), [0, 2, 3]);
-  assert.deepEqual(filterRows(sec, { coppe: true, day: "2026-12-10" }).map((x) => x.i), [2, 3]);
+  assert.deepEqual(filterRows(sec, { senzaCoppe: true }).map((x) => x.i), [1]);
+  assert.deepEqual(filterRows(sec, { senzaCoppe: true, day: "2026-12-10" }).map((x) => x.i), []);
   assert.equal(filterRows(sec).length, 4);
   assert.equal(quanteCoppe(sec), 3);
   assert.equal(quanteCoppe(sec, "2026-12-09"), 1);
   assert.equal(quanteCoppe({ colonne: ["Data", "Partita"], righe: [] }), null);
-  assert.equal(filterRows({ colonne: ["Data", "Partita"], righe: [["d", "A - B"]] }, { coppe: true }).length, 1); // senza campionato non filtra
+  assert.equal(filterRows({ colonne: ["Data", "Partita"], righe: [["d", "A - B"]] }, { senzaCoppe: true }).length, 1); // senza campionato non filtra
   for (const l of ["Challenge Cup Women", "🇮🇹 Coppa Italia (IT)", "Supercoppa Italiana", "🇪🇸 Copa del Rey (ES)", "Copa Libertadores",
     "🇩🇪 DFB-Pokal (DE)", "ÖFB Pokal", "🇵🇹 Taça de Portugal (PT)", "Taca da Liga", "EuroCup"]) assert.ok(diCoppa(l), l);
   for (const l of ["Premier League", "Serie A", "Superliga", "UEFA Champions League", "Primeira Liga"]) assert.ok(!diCoppa(l), l);
