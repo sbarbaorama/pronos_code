@@ -8,6 +8,7 @@ import { toggleLeg, sameLeg } from "../slip.js";
 import { messaggioErrore } from "../repo.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
 import { renderTutte } from "./tutte.js";
+import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra, cambiaExtra, nessunaExtra } from "./colonne.js";
 
 const NASCOSTE = ["scelte", "calcio_dati"];
 export const lista = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"));
@@ -20,11 +21,7 @@ const gambeBolletta = (sec, i) => [sec.gambe[i]].flat().map((g, k) => {
 });
 const tutteDentro = (legs) => legs.every((g) => state.legs.some((l) => sameLeg(l, g)));
 
-function cellaHtml(f) {
-  if (f.cls.startsWith("badge")) return `<span class="${f.cls}">${esc(f.text)}</span>`;
-  if (f.cls === "forma") return `<span class="forma-box">${[...f.text].map((c) => `<span class="f f-${c}">${c}</span>`).join("")}</span>`;
-  return esc(f.text);
-}
+import { cella as cellaHtml } from "./colonne.js";
 
 function dettaglioBolletta(sec, i) {
   const d = sec.dettagli?.[i];
@@ -47,12 +44,12 @@ const DECRESCENTI = ["prob", "quota", "valore", "consenso"];
 state.secStrategia = load("pronos.secstrategia", false);
 state.aperte = new Set();
 
-const valoreDi = (r, k) => (k === "pos" ? r.posC : r[k]);
-function ordina(rows, { col, dir }) {
+const valoreDi = (sec, row, k) => (eExtra(k) ? valoreExtra(sec, row.riga, k) : k === "pos" ? row.r.posC : row.r[k]);
+function ordina(sec, rows, { col, dir }) {
   if (!col) return rows;
   const s = dir === "desc" ? -1 : 1;
   return [...rows].sort((a, b) => {
-    const x = valoreDi(a.r, col), y = valoreDi(b.r, col), vx = x === null || x === undefined || x === "", vy = y === null || y === undefined || y === "";
+    const x = valoreDi(sec, a, col), y = valoreDi(sec, b, col), vx = x === null || x === undefined || x === "", vy = y === null || y === undefined || y === "";
     if (vx || vy) return vx - vy || a.i - b.i;
     const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "it", { sensitivity: "base" });
     return s * c || a.i - b.i;
@@ -66,12 +63,12 @@ function dettaglioRiga(sec, riga) {
 
 function tabella(sec, rows, sort) {
   const pos = rows.some(({ r }) => r.posC !== null && r.posC !== undefined || r.posO !== null && r.posO !== undefined);
-  const cols = [...CHIAVI, ...(pos ? [["pos", "Pos."]] : [])], ncol = cols.length + 2;
+  const extra = extraDi(sec), cols = [...CHIAVI, ...(pos ? [["pos", "Pos."]] : [])], ncol = cols.length + extra.length + 2;
   const head = `<tr><th class="chk"><span class="sr">Multipla</span></th>${cols.map(([k, l]) => {
     const on = sort.col === k;
     return `<th data-col="${k}" class="${DECRESCENTI.includes(k) || k === "pos" ? "num" : ""}" ${on ? `aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}>
       <button type="button" class="th" data-az="ordina" data-c="${k}" title="Ordina per ${esc(l)}"><span>${l}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button>${maniglia(sec.id, k, l)}</th>`;
-  }).join("")}<th><span class="sr">Dettagli</span></th></tr>`;
+  }).join("")}${extra.map((c) => thExtra(sec, c, sort, "ordina")).join("")}<th><span class="sr">Dettagli</span></th></tr>`;
   const posN = (v) => { const x = formatCell("Pos. casa", v === null || v === undefined ? "" : String(v)); return `<span class="pos-n ${x.cls.includes("rk-alta") ? "alta" : x.cls.includes("rk-bassa") ? "bassa" : ""}">${x.text || "–"}</span>`; };
   const body = rows.map(({ riga, i, r }) => {
     const k = `${sec.id}:${i}`, aperta = state.aperte.has(k);
@@ -81,7 +78,7 @@ function tabella(sec, rows, sort) {
       <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td>
       <td class="num quota">${fmtN(r.quota)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
       <td class="num">${r.consenso > 1 ? `<span class="cons" title="${esc(r.fonti.join(", "))}">${r.consenso}</span>` : "–"}</td>
-      ${pos ? `<td class="num">${r.posC === null && r.posO === null ? "–" : `${posN(r.posC)} ${posN(r.posO)}`}</td>` : ""}
+      ${pos ? `<td class="num">${r.posC === null && r.posO === null ? "–" : `${posN(r.posC)} ${posN(r.posO)}`}</td>` : ""}${extra.map((c) => tdExtra(sec, riga, c)).join("")}
       <td class="act"><button type="button" class="piccolo" data-az="dettaglio" data-k="${esc(k)}" aria-expanded="${aperta}" title="Tutti i dati della riga">${aperta ? "Chiudi" : "Dettagli"}</button></td></tr>
       ${aperta ? `<tr class="riga-dett"><td></td><td colspan="${ncol - 1}">${dettaglioRiga(sec, riga)}<div class="azioni"><button type="button" class="piccolo" data-az="analisi" data-sport="${esc(sec.sport)}" data-t="${esc(r.partita)}">Chiedi una nuova analisi alla VM</button></div></td></tr>` : ""}`;
   }).join("");
@@ -100,7 +97,8 @@ export function renderSezione() {
   if (state.day && !giorni.includes(state.day)) state.day = "";
   const sort = state.sort[sec.id] || { col: "", dir: "asc" }, filtra = state.secStrategia && !sec.gambe, s = attiva();
   const base = filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }).map(({ riga, i }) => ({ riga, i, r: sec.gambe ? null : sceltaDaRiga(sec, riga, state.indice) }));
-  const rows = ordina(filtra ? base.filter(({ r }) => passa(r, s)) : base, sort);
+  const rows = ordina(sec, filtra ? base.filter(({ r }) => passa(r, s)) : base, sort);
+  const popAperto = $("colonne")?.open;
   const cur = sort.col ? `${sort.col}:${sort.dir}` : "";
   const ultimo = box.querySelector(".tabella-box"), sx = ultimo?.scrollLeft || 0, sy = box.dataset.sec === sec.id ? ultimo?.scrollTop || 0 : 0;
   box.dataset.sec = sec.id;
@@ -110,11 +108,12 @@ export function renderSezione() {
     <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}
     <span class="grow"></span>
     ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per"><option value="">Ordine della sezione</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
-    ${haLarghezze(sec.id) ? '<button type="button" class="piccolo no-tel" data-az="larghezze">Larghezze originali</button>' : ""}
+    ${sec.gambe ? "" : popColonne(sec)}
     ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
     ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : "Nessuna partita ancora da giocare in questa sezione.")
     : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows) : tabella(sec, rows, sort)}
     <p class="nota">${notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " Per tutti i dati del modello apri «Dettagli» sulla riga."}</p>`;
+  if (popAperto && $("colonne")) $("colonne").open = true;
   applicaLarghezze(box.querySelector("table[data-tab]"));
   const nuovo = box.querySelector(".tabella-box");
   if (nuovo) { nuovo.scrollTop = sy; nuovo.scrollLeft = sx; }
@@ -124,7 +123,7 @@ azioni.giorno = (d) => { state.day = d.g; renderSezione(); };
 azioni.coppe = () => { state.senzaCoppe = !state.senzaCoppe; save("pronos.senzaCoppe", state.senzaCoppe); renderSezione(); };
 // Primo clic: ordine naturale della colonna (numeri dal piu' alto), secondo clic al contrario, terzo: ordine della sezione.
 azioni.ordina = (d) => {
-  const cur = state.sort[state.sec] || { col: "", dir: "asc" }, primo = DECRESCENTI.includes(d.c) ? "desc" : "asc";
+  const cur = state.sort[state.sec] || { col: "", dir: "asc" }, primo = DECRESCENTI.includes(d.c) || eExtra(d.c) ? "desc" : "asc";
   state.sort[state.sec] = cur.col !== d.c ? { col: d.c, dir: primo } : cur.dir === primo ? { col: d.c, dir: primo === "asc" ? "desc" : "asc" } : { col: "", dir: "asc" };
   renderSezione();
 };
@@ -136,6 +135,8 @@ cambi["ordina-tel"] = (d, el) => {
 azioni.dettaglio = (d) => { if (state.aperte.has(d.k)) state.aperte.delete(d.k); else state.aperte.add(d.k); renderSezione(); };
 cambi["sec-strategia"] = (d, el) => { state.secStrategia = el.checked; save("pronos.secstrategia", el.checked); renderSezione(); };
 azioni.larghezze = () => { azzeraLarghezze(state.sec); renderSezione(); };
+cambi["col-extra"] = (d) => { cambiaExtra(sezione(), d.c); renderSezione(); };
+azioni["col-nessuna"] = () => { nessunaExtra(sezione()); renderSezione(); };
 cambi.bolletta = (d) => {
   const legs = gambeBolletta(sezione(), Number(d.i)), tutte = tutteDentro(legs);
   for (const g of legs) if (tutte || !state.legs.some((l) => sameLeg(l, g))) state.legs = toggleLeg(state.legs, g);

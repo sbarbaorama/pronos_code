@@ -1,6 +1,8 @@
 // Vista "Tutte le partite" di uno sport: tabella su PC, schede sul telefono. I valori calcolati dall'app sono in corsivo matita.
 import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, plur, spunta, chipCoppe } from "./base.js";
 import { filterRows, nomeGiorno, nomeLega } from "../model.js";
+import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra } from "./colonne.js";
+import { applicaLarghezze } from "./base.js";
 
 // Colonne per sport: [campo, intestazione, tipo, campo della quota].
 const COLONNE = {
@@ -61,11 +63,11 @@ const partita = (r) => `${r.ref ? linkPartita(r.ref, r.partita, r.partita) : `<b
 const classeTd = (t) => (t === "pct" ? "num pq" : t === "xg" ? "num xg" : t === "num" ? "num" : t === "cl" ? "cl" : t === "pron" ? "pron" : "due");
 
 const valore = (r, k) => ({ partita: r.quando, cl: r.cl.c?.pos ?? r.v.posC, xg: vuota(r.v.xgC) ? null : r.v.xgC + r.v.xgO, pron: r.pron?.prob, vinc: r.vinc?.prob, ou: r.ou?.prob }[k] ?? r.v[k]);
-function ordina(rows, { col, dir }) {
+function ordina(sec, rows, { col, dir }) {
   if (!col) return rows;
-  const s = dir === "desc" ? -1 : 1;
+  const s = dir === "desc" ? -1 : 1, val = (row) => (eExtra(col) ? valoreExtra(sec, sec.righe[row.i], col) : valore(row.r, col));
   return [...rows].sort((a, b) => {
-    const x = valore(a.r, col), y = valore(b.r, col), vx = vuota(x), vy = vuota(y);
+    const x = val(a), y = val(b), vx = vuota(x), vy = vuota(y);
     if (vx || vy) return vx - vy || a.i - b.i;
     return s * (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "it")) || a.i - b.i;
   });
@@ -74,10 +76,11 @@ function ordina(rows, { col, dir }) {
 export function renderTutte(sec) {
   const box = $("v-sezione"), sport = sec.sport, cols = COLONNE[sport], giorni = state.feed?.giorni || [];
   const sort = state.sort[sec.id] || { col: "", dir: "asc" };
-  const rows = ordina(filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }).map(({ i }) => ({ i, r: sec.tutte[i] })), sort);
+  const extra = extraDi(sec), popAperto = $("colonne")?.open;
+  const rows = ordina(sec, filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }).map(({ i }) => ({ i, r: sec.tutte[i] })), sort);
   const head = `<tr>${cols.map(([k, l, t]) => { const on = sort.col === k;
-    return `<th class="${t === "pct" || t === "num" || t === "xg" ? "num" : ""}"${on ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="ordina-tutte" data-c="${k}" title="Ordina per ${esc(l)}"><span>${esc(l)}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("")}</tr>`;
-  const riga = ({ r }) => `<tr>${cols.map((c) => `<td class="${classeTd(c[2])}">${c[0] === "partita" ? partita(r) : contenuto(sport, r, c)}</td>`).join("")}</tr>`;
+    return `<th class="${t === "pct" || t === "num" || t === "xg" ? "num" : ""}"${on ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="ordina-tutte" data-c="${k}" title="Ordina per ${esc(l)}"><span>${esc(l)}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("")}${extra.map((c) => thExtra(sec, c, sort, "ordina-tutte")).join("")}</tr>`;
+  const riga = ({ r, i }) => `<tr>${cols.map((c) => `<td class="${classeTd(c[2])}">${c[0] === "partita" ? partita(r) : contenuto(sport, r, c)}</td>`).join("")}${extra.map((c) => tdExtra(sec, sec.righe[i], c)).join("")}</tr>`;
   const numerici = cols.filter(([, , t]) => ["pct", "xg", "num"].includes(t));
   const scheda = ({ r }) => `<article class="sc tutte-sc"><div class="sc-c"><div class="sc-m"><span>${esc(fmtQuando(r.quando))}</span><span>${esc(nomeLega(r.lega))}</span></div>
     <h4>${r.ref ? linkPartita(r.ref, r.partita, r.partita) : esc(r.partita)}</h4>
@@ -86,7 +89,7 @@ export function renderTutte(sec) {
     ${numerici.length ? `<div class="numeri">${numerici.map((c) => `<div class="${classeTd(c[2])}"><span>${esc(c[1])}</span><b>${contenuto(sport, r, c)}</b></div>`).join("")}</div>` : ""}</div></article>`;
   const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : "Nessuna partita in questo giorno.")
     : telefono() ? `<div class="schede">${rows.map(scheda).join("")}</div>`
-    : `<div class="tabella-box"><table class="griglia tutte-tab tutte-${sport}"><thead>${head}</thead><tbody>${rows.map(riga).join("")}</tbody></table></div>`;
+    : `<div class="tabella-box"><table class="griglia tutte-tab tutte-${sport}" data-tab="${esc(sec.id)}"><thead>${head}</thead><tbody>${rows.map(riga).join("")}</tbody></table></div>`;
   box.dataset.sec = sec.id;
   box.className = `vista ${sport}`;
   const note = {
@@ -96,9 +99,11 @@ export function renderTutte(sec) {
   }[sport];
   box.innerHTML = `<div class="intestazione"><h2>Tutte le partite</h2><span class="conteggio">${plur(rows.length, "partita", "partite")}</span>
     <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}
-    <span class="grow"></span><button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
+    <span class="grow"></span>${popColonne(sec)}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
     ${corpo}
     <p class="nota">${note} <span class="stima">In corsivo, color matita</span>, i valori calcolati dall'app:${sport === "calcio" ? " 1, X, 2 dagli xG quando il modello della VM non li dà, e" : ""} le quote eque (100 / probabilità) dove manca quella del bookmaker${sport === "volley" ? ", e la probabilità ricavata dalla quota dove il modello non la dà" : ""}. ${sport === "calcio" ? "Il pronostico è la scelta più probabile dell'app; se la VM non ne ha date, è in corsivo e indica il segno o l'over più probabile secondo i numeri." : "Una riga per partita, anche quando la stessa partita arriva da più fonti."} La casella accanto al pronostico lo aggiunge alla multipla.</p>`;
+  if (popAperto && $("colonne")) $("colonne").open = true;
+  applicaLarghezze(box.querySelector("table[data-tab]"));
 }
 
 azioni["ordina-tutte"] = (d) => {
