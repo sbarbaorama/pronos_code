@@ -42,9 +42,12 @@ function sostituisciMinimo(h, x) {
   }
 }
 
+const LIBERI = [2, 3, 4, 5, 6, 7, 8];
+
 // La combinazione migliore tra i gruppi dati: la piu' probabile vicina alla quota obiettivo, altrimenti la piu' vicina.
+// gambe: un numero (0 = da 2 a 8) o l'elenco dei numeri di eventi ammessi.
 function migliore(gruppi, T, obiettivo, gambe) {
-  const possibili = (gambe > 0 ? [gambe] : [2, 3, 4, 5, 6, 7, 8]).filter((n) => n <= gruppi.length);
+  const possibili = (Array.isArray(gambe) ? gambe : gambe > 0 ? [gambe] : LIBERI).filter((n) => n <= gruppi.length);
   let best = null;
   for (const n of possibili) {
     let stati = [{ i: -1, q: 0, p: 0, scelte: [] }];
@@ -78,14 +81,18 @@ function migliore(gruppi, T, obiettivo, gambe) {
 // {obiettivo, gambe (0 = da 2 a 8), probMin, valoreMin, quotaMin, evitaContrasti} -> al massimo `quante` proposte
 // {scelte, quota, prob, valore, vicina}. Ogni pronostico compare in una sola proposta: dopo ogni proposta i suoi pronostici
 // escono dalla ricerca (la stessa partita puo' tornare con un pronostico diverso). Ricerca "a fascio".
+// Con gambe 0 (liberi) ogni proposta prova un numero di eventi non ancora proposto: due eventi sono quasi sempre piu'
+// probabili di tre, e senza questa regola le proposte sarebbero tutte da due anche quando una da tre e' vicina all'obiettivo.
 export function proponi(pool, { obiettivo, gambe = 0, quante = 3, ...criteri } = {}) {
   const T = Math.log(obiettivo);
   if (!(T > 0)) return [];
-  const tutti = candidate(pool, criteri), usati = new Set(), out = [];
+  const tutti = candidate(pool, criteri), usati = new Set(), contati = new Set(), out = [];
   while (out.length < quante) {
     const gruppi = tutti.map((l) => l.filter((x) => !usati.has(x.r)).slice(0, 3)).filter((l) => l.length).slice(0, 40); // poche alternative per partita
-    const b = migliore(gruppi, T, obiettivo, gambe);
+    const altri = gambe > 0 ? [] : LIBERI.filter((n) => !contati.has(n)), nuova = altri.length ? migliore(gruppi, T, obiettivo, altri) : null;
+    const b = nuova?.vicina ? nuova : migliore(gruppi, T, obiettivo, gambe);
     if (!b) break;
+    contati.add(b.scelte.length);
     b.scelte.forEach((r) => usati.add(r));
     out.push(b);
   }

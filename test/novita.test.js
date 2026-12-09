@@ -48,6 +48,18 @@ test("proponi: quota vicina all'obiettivo, numero di gambe giusto, una scelta pe
   assert.equal(new Set(tuttiIPronostici).size, tuttiIPronostici.length); // nessun pronostico in due proposte
 });
 
+test("proponi con eventi liberi: proposte con numeri di eventi diversi, se vicine all'obiettivo", () => {
+  // due scelte da 1,34 o tre da 1,22 portano a quota 1,8: con due eventi la probabilita' e' piu' alta, ma anche il 3 va proposto
+  const p = (ref, quota, prob) => ({ ref, partita: ref, quota, prob, valore: null, contrasti: [] });
+  const pool = [p("a", 1.34, 80), p("b", 1.34, 80), p("c", 1.22, 85), p("d", 1.22, 85), p("e", 1.22, 85), p("f", 1.34, 79), p("g", 1.34, 79)];
+  const out = proponi(pool, { obiettivo: 1.8, gambe: 0, probMin: 50 });
+  const n = out.map((b) => b.scelte.length);
+  assert.ok(n.includes(2) && n.includes(3), String(n));
+  assert.ok(out.every((b) => b.vicina));
+  const usate = out.flatMap((b) => b.scelte); assert.equal(new Set(usate).size, usate.length); // nessun pronostico ripetuto
+  assert.ok(proponi(pool, { obiettivo: 1.8, gambe: 2, probMin: 50 }).every((b) => b.scelte.length === 2));
+});
+
 test("proponi: rispetta probabilita' minima, quote mancanti, scelte in contrasto e casi impossibili", () => {
   assert.ok(proponi(POOL, { obiettivo: 2, gambe: 2, probMin: 70 }).every((b) => b.scelte.every((r) => r.prob >= 70)));
   assert.deepEqual(proponi(POOL.map((r) => ({ ...r, quota: null })), { obiettivo: 2, gambe: 2 }), []);
