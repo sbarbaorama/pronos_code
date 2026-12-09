@@ -4,8 +4,9 @@ const HEAD = ["Data", "Partita", "Lega", "Pronostico", "Quota", "Prob. %"];
 
 export const dateColumn = (colonne) => colonne.findIndex((c) => ["Date", "Data", "date"].includes(c));
 export const legaColumn = (colonne) => (colonne || []).findIndex((c) => ["League", "Lega", "league"].includes(c));
-// Partita di coppa: il nome della competizione contiene la parola "cup" (FA Cup, CEV Cup, Challenge Cup...).
-export const diCoppa = (lega) => /cup/i.test(String(lega ?? ""));
+// Partita di coppa: il nome della competizione contiene "cup", "coppa", "copa", "pokal" o "taça"
+// (FA Cup, CEV Cup, Coppa Italia, Supercoppa, Copa del Rey, DFB-Pokal, Taça de Portugal...).
+export const diCoppa = (lega) => /cup|coppa|copa|pokal|\bta[cç]a\b/i.test(String(lega ?? ""));
 // Quante righe della sezione sono di coppa (null se la sezione non ha la colonna del campionato).
 export function quanteCoppe(sec, day = "") {
   const li = legaColumn(sec.colonne), di = dateColumn(sec.colonne);

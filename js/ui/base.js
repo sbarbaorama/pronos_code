@@ -106,12 +106,12 @@ export function rigaConsiglio(r, pos) {
 export const tabellaConsigli = (righe) => `<div class="tabella-box auto oggi-tab"><table class="griglia"><thead><tr><th class="chk"><span class="sr">Multipla</span></th><th>#</th><th>Ora</th><th>Partita</th><th>Scelta</th><th class="num">Prob.</th><th class="num">Quota</th><th class="num">Valore</th></tr></thead><tbody>${righe.map((r, i) => rigaConsiglio(r, i + 1)).join("")}</tbody></table></div>`;
 
 export const vuoto = (testo) => `<div class="vuoto">${testo}</div>`;
-// Bottone "Coppe" accanto ai giorni: mostra solo le partite di coppa (campionato con "cup" nel nome). Nascosto nelle sezioni
+// Bottone "Coppe" accanto ai giorni: mostra solo le partite di coppa (vedi diCoppa). Nascosto nelle sezioni
 // senza campionato e in quelle senza coppe, a meno che il filtro non sia gia' acceso.
 export const chipCoppe = (sec) => {
   const n = quanteCoppe(sec, state.day);
   if (n === null || (!n && !state.coppe)) return "";
-  return `<button type="button" class="chip chip-coppe ${state.coppe ? "on" : ""}" aria-pressed="${state.coppe}" data-az="coppe" title="Solo le partite di coppa (competizioni con «cup» nel nome)">Coppe <small>${n}</small></button>`;
+  return `<button type="button" class="chip chip-coppe ${state.coppe ? "on" : ""}" aria-pressed="${state.coppe}" data-az="coppe" title="Solo le partite di coppa (competizioni con «cup», «coppa», «copa», «pokal» o «taça» nel nome)">Coppe <small>${n}</small></button>`;
 };
 export const scheletro = (n = 6) => `<div class="scheletro" aria-label="Caricamento">${"<i></i>".repeat(n)}</div>`;
 
