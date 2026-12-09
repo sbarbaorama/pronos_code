@@ -291,8 +291,17 @@ tr.riga-dett td{background:var(--alt)}
 @media (max-width:1099px){.oggi-tab{display:none}.oggi-schede{display:flex}}
 tr.riga-dett .numeri{margin-bottom:6px}
 @media (max-width:1100px){.oggi-griglia{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:700px){.strat-barra{padding:8px 10px;flex-wrap:nowrap;overflow-x:auto}.strat-nome select{max-width:190px}.strat-criteri{flex-wrap:nowrap}.crit{white-space:nowrap}.metr{gap:9px}
-  .consigli>.aiuto{display:none}.filtri-bollini{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.filtri-bollini .chip{white-space:nowrap}}
+@media (max-width:700px){
+  /* barra della strategia su due righe: nome e Modifica sopra, criteri sotto (vanno a capo) */
+  .strat-barra{padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}
+  .strat-nome{min-width:0}.strat-nome select{min-width:0;width:100%;max-width:none}
+  .strat-barra>.grow{display:none}.strat-barra>[data-az=strat-apri]{grid-column:2;grid-row:1}
+  .strat-criteri{grid-column:1/-1;grid-row:2;gap:4px}.crit{font-size:11.5px;padding:1px 6px}
+  .strat-barra>:not(.strat-nome):not(.strat-criteri):not(.grow):not([data-az=strat-apri]){grid-column:1/-1}
+  .metr{gap:14px}
+  .consigli>.aiuto{display:none}
+  /* bollini di Oggi: a capo invece di scorrere */
+  .filtri-bollini{gap:5px}.filtri-bollini .chip{padding:4px 10px;font-size:12.5px;min-height:34px}}
 .sommario{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin:-4px 0 0;color:var(--muted);font:500 15px var(--stretto)}
 .sommario b{color:var(--ink);font:700 24px var(--stretto);margin-right:4px}
 .sommario>span:nth-child(3) b{color:var(--rosso)}
@@ -426,7 +435,7 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
   .cerca-box{position:static;flex:1;width:auto;min-width:0}.cerca-box input{padding:6px 10px}
   .risultati{left:8px;right:8px;top:54px;width:auto}
   .progresso{top:50px}
-  .intestazione h2{font-size:28px}
+  .intestazione h2{font-size:24px}
   .avviso{margin:8px 10px 0}
   .app,.senza-pannello .app{display:block}
   .centro{padding:10px 10px calc(84px + env(safe-area-inset-bottom))}
@@ -492,3 +501,22 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 @media (max-width:700px){.cla-tab td.sq{white-space:normal;min-width:120px;line-height:1.2}}
 .pron-t>span{min-width:0}.tutte-tab .pron-t small{overflow-wrap:anywhere}
 .chip-coppe{align-self:center;white-space:nowrap}.chip-coppe small{opacity:.75;margin-left:2px}
+/* scheda partita: riquadri delle squadre, una riga per dato */
+.squadra-box{align-items:stretch}.squadra-box h4{margin:0;overflow-wrap:anywhere;line-height:1.2}
+.sq-pos{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.sq-pos>span{min-width:0;overflow-wrap:anywhere}
+.sq-forma{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:2px}
+.forma-box{flex-wrap:wrap}.f{min-width:20px;min-height:20px;width:auto;height:auto;padding:0 2px;line-height:20px}
+@media (max-width:700px){
+  /* schede dei consigli: la scelta su tutta la riga, probabilita'/quota/valore sotto */
+  .sc-s{flex-direction:column;align-items:stretch;gap:4px}.sc-s>span:first-child{overflow-wrap:anywhere}
+  .sc-s .metr{justify-content:flex-start}.sc-s .metr .m{align-items:flex-start}
+  .sc-s .sc-n{justify-content:flex-start;flex-wrap:wrap}
+  /* titoli piu' piccoli */
+  #par-titolo{font-size:20px;overflow-wrap:anywhere}#cla-titolo{font-size:19px}
+  .par-corpo{padding:16px 14px 18px}
+}
+/* classifiche sul telefono: tabella corta, campionato e forma sotto il nome */
+.classifica td.cl-sq small{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+.cl-ftel{display:block;margin-top:3px}.cl-ftel .f{min-width:16px;min-height:16px;line-height:16px;font-size:10px}
+@media (max-width:700px){.classifica{font-size:13px}.classifica td,.classifica th{padding:5px 5px}.classifica td.cl-sq{white-space:normal;overflow-wrap:anywhere}}
+@media (max-width:700px){.rendimento{font-size:12.5px}.rendimento td,.rendimento th{padding:6px 5px}.rendimento td.forte{overflow-wrap:anywhere;min-width:70px}}

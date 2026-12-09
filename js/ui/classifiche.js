@@ -1,5 +1,5 @@
 // Classifiche di calcio, NBA e pallavolo, e abbinamento a mano delle squadre non trovate.
-import { $, esc, state, save, repo, azioni, cambi, warn, toast, disegna, plur, vuoto, scheletro } from "./base.js";
+import { $, esc, state, save, repo, azioni, cambi, warn, toast, disegna, plur, vuoto, scheletro, telefono } from "./base.js";
 import { tabella, squadreSenzaPosizione, ordinaLeghe } from "../classifiche.js";
 import { salvaAlias, chiaveAlias, norm, pulisciLega } from "../alias.js";
 import { messaggioErrore } from "../repo.js";
@@ -10,7 +10,13 @@ const saveCl = () => save("pronos.classifica", state.cl);
 const sgn = (v) => (v > 0 ? `+${v}` : String(v));
 // Prime 4 in verde, ultime 3 in rosso (zona retrocessione), solo se la classifica e' abbastanza lunga.
 const zona = (pos, n) => (pos <= 4 ? " alta" : n >= 10 && pos > n - 3 ? " bassa" : "");
-const forma = (v) => `<td class="cl-f"><span class="forma-box">${[...String(v).toUpperCase().replace(/[^WDL]/g, "")].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span></td>`;
+const formaBox = (v) => `<span class="forma-box">${[...String(v).toUpperCase().replace(/[^WDL]/g, "")].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span>`;
+const forma = (v) => `<td class="cl-f">${formaBox(v)}</td>`;
+// Sul telefono una tabella corta che sta nello schermo: Pos, Squadra (con campionato e forma sotto) e poche cifre.
+const squadraTel = (nome, lega, f) => `<td class="cl-sq">${esc(nome)}${lega ? `<small>${esc(lega)}</small>` : ""}${f ? `<span class="cl-ftel">${formaBox(f)}</span>` : ""}</td>`;
+function compatta(intest, righe) {
+  return { html: `<thead><tr>${intest.map(([t, c]) => `<th class="${c}">${esc(t)}</th>`).join("")}</tr></thead><tbody>${righe.join("")}</tbody>` };
+}
 const opzioni = (leghe, scelta) => {
   const per = new Map();
   for (const l of ordinaLeghe(leghe)) per.set(l.paese, [...(per.get(l.paese) || []), l]);
@@ -25,6 +31,12 @@ function calcio(leghe, q) {
   const { vista } = state.cl, base = vista === "tutto" ? "totale" : vista;
   const scelte = q ? leghe : leghe.filter((l) => l.id === state.cl.lega);
   const righe = scelte.flatMap((l) => tabella(l, base).filter((r) => !q || r.squadra.toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ ...r, lega: l.lega, n: l.righe.length, n_: r.n })));
+  const notaBase = (base !== "totale" ? `Solo i risultati ${base === "casa" ? "in casa" : "in trasferta"}: 3 punti per vittoria, 1 per pareggio. ` : "") + "Verde: prime quattro. Rosso: ultime tre. Forma: ultima partita a destra." + aggiornata(scelte);
+  if (telefono()) {
+    const t = compatta([["Pos", "cl-n"], ["Squadra", "cl-sq"], ["Pt", "cl-n"], ["G", "cl-n"], ["V-N-P", "cl-n"], ["DR", "cl-n"]],
+      righe.map((r) => `<tr><td class="cl-n cl-pos${zona(r.pos, r.n)}">${r.pos}</td>${squadraTel(r.squadra, q ? r.lega : "", r.forma)}<td class="cl-n pt">${r.pt}</td><td class="cl-n">${r.g}</td><td class="cl-n">${r.v}-${r.n_}-${r.p}</td><td class="cl-n">${sgn(r.dr)}</td></tr>`));
+    return { n: righe.length, html: t.html, nota: `${notaBase} Gol fatti e subiti, casa e fuori: sul computer o nella scheda di una partita.` };
+  }
   const blocco = (b) => ["g", "v", "n", "p", "gf", "gs"].map((k) => `<td class="cl-n">${b[k]}</td>`).join("");
   const tot = (r) => ({ g: r.g, v: r.v, n: r.n_, p: r.p, gf: r.gf, gs: r.gs });
   const prime = (r) => `<td class="cl-n cl-pos${zona(r.pos, r.n)}">${r.pos}</td><td class="cl-sq">${esc(r.squadra)}</td>${q ? `<td class="cl-l">${esc(r.lega)}</td>` : ""}<td class="cl-n pt">${r.pt}</td>`;
@@ -34,8 +46,7 @@ function calcio(leghe, q) {
     ? `<tr><th rowspan="2" class="cl-n">Pos</th><th rowspan="2" class="cl-sq">Squadra</th>${lega(' rowspan="2"')}<th rowspan="2" class="cl-n">Pt</th><th rowspan="2" class="cl-n">DR</th>${["Totale", "Casa", "Fuori"].map((x) => `<th colspan="6" class="grp-t">${x}</th>`).join("")}<th rowspan="2" class="cl-f">Forma</th></tr><tr class="sub">${sub}${sub}${sub}</tr>`
     : `<tr><th class="cl-n">Pos</th><th class="cl-sq">Squadra</th>${lega("")}<th class="cl-n">Pt</th>${sub}<th class="cl-n">DR</th><th class="cl-f">Forma</th></tr>`;
   const body = righe.map((r) => `<tr>${prime(r)}${vista === "tutto" ? `<td class="cl-n">${sgn(r.dr)}</td>${blocco(tot(r))}${blocco(r.casa)}${blocco(r.fuori)}` : `${blocco(tot(r))}<td class="cl-n">${sgn(r.dr)}</td>`}${forma(r.forma)}</tr>`).join("");
-  const nota = (vista === "casa" || vista === "fuori" ? `Solo i risultati ${vista === "casa" ? "in casa" : "in trasferta"}: 3 punti per vittoria, 1 per pareggio. ` : "") + "Verde: prime quattro. Rosso: ultime tre. Forma: ultima partita a destra." + aggiornata(scelte);
-  return { n: righe.length, html: `<thead>${head}</thead><tbody>${body}</tbody>`, nota };
+  return { n: righe.length, html: `<thead>${head}</thead><tbody>${body}</tbody>`, nota: notaBase };
 }
 
 function generica(leghe, sport, q) {
@@ -45,6 +56,13 @@ function generica(leghe, sport, q) {
   const cella = (c, v, n) => (c === "Forma" ? forma(v) : `<td class="${classe(c)}${c === "Pos" ? ` cl-pos${zona(Number(v), n)}` : ""}">${esc(v)}</td>`);
   const head = `<tr>${colonne.map((c) => `<th class="${classe(c)}">${esc(c)}</th>${q && c === "Squadra" ? '<th class="cl-l">Lega</th>' : ""}`).join("")}</tr>`;
   const body = righe.map(({ lega, r, cols, n }) => `<tr>${cols.map((c, i) => cella(c, r[i], n) + (q && c === "Squadra" ? `<td class="cl-l">${esc(lega)}</td>` : "")).join("")}</tr>`).join("");
+  if (telefono()) {
+    const g = (x, c) => x.r[x.cols.indexOf(c)] ?? "", ha = (c) => colonne.includes(c);
+    const cifre = [...["Pt", "G"].filter(ha).map((c) => [c, (x) => g(x, c)]), ...(ha("V") && ha("P") ? [["V-P", (x) => `${g(x, "V")}-${g(x, "P")}`]] : []), ...(ha("% V") ? [["% V", (x) => g(x, "% V")]] : [])];
+    const t = compatta([["Pos", "cl-n"], ["Squadra", "cl-sq"], ...cifre.map(([c]) => [c, "cl-n"])],
+      righe.map((x) => `<tr><td class="cl-n cl-pos${zona(Number(g(x, "Pos")), x.n)}">${esc(g(x, "Pos"))}</td>${squadraTel(g(x, "Squadra"), q ? x.lega : "", g(x, "Forma"))}${cifre.map(([c, f]) => `<td class="cl-n${c === "Pt" ? " pt" : ""}">${esc(f(x))}</td>`).join("")}</tr>`));
+    return { n: righe.length, html: t.html, nota: `Casa, fuori e le altre colonne: sul computer o nella scheda di una partita.${aggiornata(scelte)}` };
+  }
   const nota = (sport === "basket" ? "Calcolata dai risultati della regular season. Casa e Fuori sono vinte-perse; PF, PS e Diff sono medie a partita. Forma: ultima partita a destra."
     : "Calcolata dai risultati. Punti: 3 per 3-0 e 3-1, 2 per 3-2, 1 per la sconfitta al quinto set. Casa e Fuori sono vinte-perse. Forma: ultima partita a destra.") + aggiornata(scelte);
   return { n: righe.length, html: `<thead>${head}</thead><tbody>${body}</tbody>`, nota };
@@ -58,7 +76,7 @@ export function renderClassifiche() {
   const t = leghe.length ? (sport === "calcio" ? calcio(leghe, q) : generica(leghe, sport, q)) : null;
   $("cl-corpo").innerHTML = `<div class="intestazione"><h2>Classifiche</h2><div class="chips">${SPORT.map(([v, l]) => `<button type="button" class="chip ${sport === v ? "on" : ""}" data-az="cl-sport" data-v="${v}">${l}</button>`).join("")}</div>
     ${leghe.length && !q ? `<select data-cambia="cl-lega" aria-label="Campionato">${opzioni(leghe, state.cl[k])}</select>` : ""}${t ? `<span class="conteggio">${plur(t.n, "squadra", "squadre")}</span>` : ""}<span class="grow"></span>
-    ${sport === "calcio" ? `<div class="chips">${VISTE.map(([v, l]) => `<button type="button" class="chip ${state.cl.vista === v ? "on" : ""}" data-az="cl-vista" data-v="${v}">${l}</button>`).join("")}</div>` : ""}</div>
+    ${sport === "calcio" ? `<div class="chips">${VISTE.filter(([v]) => !telefono() || v !== "tutto").map(([v, l]) => `<button type="button" class="chip ${state.cl.vista === v || (telefono() && v === "totale" && state.cl.vista === "tutto") ? "on" : ""}" data-az="cl-vista" data-v="${v}">${l}</button>`).join("")}</div>` : ""}</div>
     ${!t ? (state.caricamento ? scheletro() : vuoto("Nessuna classifica: la VM la pubblica con i report del mattino.")) : !t.n ? vuoto(`Nessuna squadra con «${esc(state.q)}».`) : `<div class="tabella-box"><table class="classifica">${t.html}</table></div><p class="nota">${t.nota}</p>`}`;
   renderAlias();
 }
