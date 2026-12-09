@@ -1,7 +1,7 @@
 // Abbinamento automatico delle squadre di pallavolo alle classifiche, per i nomi scritti in modo diverso dalle varie fonti
 // ("Suhl W" e "VfB Suhl Lotto Thüringen Women"). Si abbina da solo solo quando il risultato e' unico e sicuro; altrimenti
 // propone o lascia la scelta all'utente. Gli abbinamenti fatti a mano vincono sempre (li applica chi chiama).
-import { pulisciLega, chiaveAlias } from "./alias.js";
+import { pulisciLega, chiaveAlias, competizione, traGironi } from "./alias.js";
 
 const SPECIALI = { ı: "i", ł: "l", ø: "o", ß: "ss", æ: "ae", đ: "d", Ł: "l" };
 // Parole di un nome: minuscole, senza accenti e punteggiatura, "w" = "women".
@@ -16,7 +16,8 @@ function campionati(leghe, lega) {
   let paese = "", nome = pulisciLega(lega);
   const m = /^([^:]+):\s*(.+)$/.exec(nome);
   if (m) { paese = frase(m[1]); nome = m[2]; }
-  const stesso = leghe.filter((l) => frase(l.lega) === frase(nome) && (!paese || frase(l.paese) === paese));
+  leghe = leghe.filter((l) => !traGironi(l.lega));   // i gironi di una competizione valgono come la competizione
+  const stesso = leghe.filter((l) => frase(competizione(l.lega)) === frase(nome) && (!paese || frase(l.paese) === paese));
   return { stesso, delPaese: paese ? leghe.filter((l) => frase(l.paese) === paese) : [] };
 }
 

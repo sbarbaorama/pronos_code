@@ -1,6 +1,6 @@
 // Classifiche dei campionati (sezione "classifiche" del feed) e posizioni da affiancare ai pronostici.
 
-import { trovaAlias, norm as normA, pulisciLega, SPORT } from "./alias.js";
+import { trovaAlias, norm as normA, pulisciLega, SPORT, competizione, traGironi } from "./alias.js";
 
 const n = (v) => { const x = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(x) && String(v ?? "").trim() !== "" ? x : 0; };
 const norm = normA;
@@ -62,7 +62,8 @@ export function posizioniSquadre(sport, mappa, extra, lega, casa, ospite, alias 
   const p = (t) => {
     const a = trovaAlias(alias, s, lega, t);
     if (a === null) return null;
-    if (a) return m.get(s === "calcio" ? chiave(a.lega, a.squadra) : `${norm(a.lega)}|${norm(a.squadra)}`) ?? null;
+    if (a) return (s === "calcio" ? m.get(chiave(a.lega, a.squadra))
+      : m.get(`${norm(a.lega)}|${norm(a.squadra)}`) ?? m.get(`${norm(competizione(a.lega))}|${norm(a.squadra)}`)) ?? null;
     if (s === "calcio") return m.get(chiave(lega, t)) ?? null;
     for (const l of varianti(lega)) { const v = m.get(`${l}|${norm(t)}`); if (v !== undefined) return v; }
     return coppa(lega) ? null : (m.get(norm(t)) ?? null); // il solo nome della squadra porta al suo campionato
@@ -124,6 +125,8 @@ export function squadreSenzaPosizione(sections, mappa, extra = {}, alias = new M
 }
 
 // Riga di classifica di una squadra di NBA o pallavolo per una partita di quel campionato: {lega, riga} o null.
+// Una competizione a gironi ("Champions League · Pool A") vale come la competizione: la squadra si trova nel suo girone,
+// anche con un abbinamento salvato sul nome della competizione o sul girone di un'altra stagione.
 // Prima l'abbinamento (a mano o automatico) per quel campionato, poi la classifica con lo stesso nome del campionato
 // della partita, e solo se manca la prima classifica che contiene la squadra (una squadra puo' stare anche in coppa).
 // Per le partite di coppa niente ripiego: o la classifica della coppa, o nessuna.
@@ -131,9 +134,13 @@ export function rigaSquadraGen(leghe, sport, lega, squadra, alias = new Map()) {
   const trova = (l, nome) => { const i = l.colonne.indexOf("Squadra"), r = l.righe.find((x) => norm(x[i]) === norm(nome)); return r ? { lega: l, riga: r } : null; };
   const a = trovaAlias(alias, sport, lega, squadra);
   if (a === null) return null;
-  if (a) { for (const l of leghe) if (norm(l.lega) === norm(a.lega)) { const x = trova(l, a.squadra); if (x) return x; } }
+  const gironi = leghe.filter((l) => !traGironi(l.lega));
+  if (a) {
+    for (const l of gironi) if (norm(l.lega) === norm(a.lega)) { const x = trova(l, a.squadra); if (x) return x; }
+    for (const l of gironi) if (norm(competizione(l.lega)) === norm(competizione(a.lega))) { const x = trova(l, a.squadra); if (x) return x; }
+  }
   const nomi = varianti(lega);
-  for (const l of leghe) if (nomi.includes(norm(l.lega))) { const x = trova(l, squadra); if (x) return x; }
+  for (const l of gironi) if (nomi.includes(norm(competizione(l.lega)))) { const x = trova(l, squadra); if (x) return x; }
   if (coppa(lega)) return null;
   for (const l of leghe) { const x = trova(l, squadra); if (x) return x; }
   return null;
@@ -156,7 +163,10 @@ export function parseClassificheGen(sec) {
     const k = norm(r[l.colonne.indexOf("Squadra")]);
     if (!k) continue;
     const pos = n(r[l.colonne.indexOf("Pos")]);
+    if (traGironi(l.lega)) continue;          // "Migliori terze": la posizione e' quella nel girone
     mappa.set(`${norm(l.lega)}|${k}`, pos);
+    const comp = `${norm(competizione(l.lega))}|${k}`;  // girone: vale anche col solo nome della competizione
+    if (!mappa.has(comp)) mappa.set(comp, pos);
     if (mappa.has(k)) dubbie.add(k); else mappa.set(k, pos);
   }
   for (const k of dubbie) mappa.delete(k);

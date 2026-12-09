@@ -7,6 +7,10 @@ export const norm = (s) => String(s ?? "").trim().toLowerCase();
 export const pulisciLega = (s) => String(s ?? "")
   .replace(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\u{E0020}-\u{E007F}\uFE0F\s]+/u, "")
   .replace(/\s*\((?:[A-Z]{2,3}-)?[A-Z]{2,5}\)\s*$/, "").trim();
+// Competizione di una tabella a gironi: "CEV Champions League · Pool A" -> "CEV Champions League" (le altre restano uguali).
+export const competizione = (lega) => String(lega ?? "").split(" · ")[0].trim();
+// Tabella di confronto tra i gironi ("· Migliori terze"): non e' la classifica di una squadra.
+export const traGironi = (lega) => /·\s*migliori/i.test(String(lega ?? ""));
 export const SPORT = { calcio: "calcio", basket: "basket", volley: "volley", pallavolo: "volley" };
 
 export const chiaveAlias = (sport, lega, squadra) => `${SPORT[norm(sport)] ?? norm(sport)}|${norm(pulisciLega(lega))}|${norm(squadra)}`;

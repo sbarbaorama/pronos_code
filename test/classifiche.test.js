@@ -122,3 +122,28 @@ test("rigaSquadraGen e posizioniSquadre: in coppa la classifica della coppa o ne
   assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "🇪🇺 CEV Cup (EU)", "Fino Kaposvar SE", "Lycurgus Groningen"), [null, null]);
   assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "Liga", "Cucine Lube Civitanova", "Lycurgus Groningen"), [2, 2]);
 });
+
+test("pallavolo a gironi: il girone vale come la competizione, anche per gli abbinamenti salvati", () => {
+  const sec = { colonne: ["Paese", "Lega", "Pos", "Squadra", "V", "P"], righe: [
+    ["Europe", "Champions League Women · Group B", "1", "Igor Gorgonzola Novara Women", "2", "0"],
+    ["Europe", "Champions League Women · Group B", "3", "Rzeszow Women", "1", "1"],
+    ["Europe", "Champions League Women · Migliori terze", "1", "Rzeszow Women (Group B)", "1", "1"],
+    ["Europe", "CEV Champions League · CEV Champions League 26/27, Pool B", "3", "Perugia Volley", "1", "1"],
+    ["Italy", "Serie A1 Women", "1", "Igor Gorgonzola Novara Women", "9", "1"]] };
+  const { leghe, mappa } = parseClassificheGen(sec);
+  const pos = (lega, sq, alias) => { const x = rigaSquadraGen(leghe, "volley", lega, sq, alias); return x && `${x.lega.lega} ${x.riga[0]}`; };
+  // senza abbinamento: la partita di Champions trova la squadra nel suo girone, quella di campionato il campionato
+  assert.equal(pos("Europe: Champions League Women", "Igor Gorgonzola Novara Women"), "Champions League Women · Group B 1");
+  assert.equal(pos("🇮🇹 Serie A1 Women (IT)", "Igor Gorgonzola Novara Women"), "Serie A1 Women 1");
+  // abbinamento salvato sulla vecchia tabella unica "Champions League Women"
+  const vecchio = new Map([["volley|europe: champions league women|novara w", { lega: "Champions League Women", squadra: "Igor Gorgonzola Novara Women" }]]);
+  assert.equal(pos("Europe: Champions League Women", "Novara W", vecchio), "Champions League Women · Group B 1");
+  // abbinamento salvato sul girone di un'altra stagione
+  const altra = new Map([["volley|europe: champions league|perugia", { lega: "CEV Champions League · CEV Champions League 25/26, Pool D", squadra: "Perugia Volley" }]]);
+  assert.equal(pos("Europe: Champions League", "Perugia", altra), "CEV Champions League · CEV Champions League 26/27, Pool B 3");
+  // la tabella delle migliori terze non conta come posizione
+  assert.equal(pos("Europe: Champions League Women", "Rzeszow Women"), "Champions League Women · Group B 3");
+  const extra = { volley: mappa };
+  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "Europe: Champions League Women", "Novara W", "Rzeszow Women", vecchio), [1, 3]);
+  assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "Europe: Champions League", "Perugia", "X", altra), [3, null]);
+});
