@@ -491,3 +491,4 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 .tutte-cl .cl-l .pos-n{font-size:12.5px}
 @media (max-width:700px){.cla-tab td.sq{white-space:normal;min-width:120px;line-height:1.2}}
 .pron-t>span{min-width:0}.tutte-tab .pron-t small{overflow-wrap:anywhere}
+.chip-coppe{align-self:center;white-space:nowrap}.chip-coppe small{opacity:.75;margin-left:2px}

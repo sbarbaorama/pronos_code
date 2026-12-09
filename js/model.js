@@ -3,6 +3,15 @@
 const HEAD = ["Data", "Partita", "Lega", "Pronostico", "Quota", "Prob. %"];
 
 export const dateColumn = (colonne) => colonne.findIndex((c) => ["Date", "Data", "date"].includes(c));
+export const legaColumn = (colonne) => (colonne || []).findIndex((c) => ["League", "Lega", "league"].includes(c));
+// Partita di coppa: il nome della competizione contiene la parola "cup" (FA Cup, CEV Cup, Challenge Cup...).
+export const diCoppa = (lega) => /cup/i.test(String(lega ?? ""));
+// Quante righe della sezione sono di coppa (null se la sezione non ha la colonna del campionato).
+export function quanteCoppe(sec, day = "") {
+  const li = legaColumn(sec.colonne), di = dateColumn(sec.colonne);
+  if (li < 0) return null;
+  return sec.righe.filter((r) => diCoppa(r[li]) && (!day || di < 0 || String(r[di]).slice(0, 10) === day)).length;
+}
 
 function fromItems(id, titolo, sport, items, giorni) {
   const righe = [], gambe = [], dettagli = [];
@@ -97,12 +106,13 @@ export function buildSections(feed, pron) {
   return out;
 }
 
-export function filterRows(sec, { day = "", q = "" } = {}) {
-  const di = dateColumn(sec.colonne);
+export function filterRows(sec, { day = "", q = "", coppe = false } = {}) {
+  const di = dateColumn(sec.colonne), li = coppe ? legaColumn(sec.colonne) : -1;
   const needle = q.trim().toLowerCase();
   const out = [];
   sec.righe.forEach((r, i) => {
     if (day && di >= 0 && String(r[di]).slice(0, 10) !== day) return;
+    if (li >= 0 && !diCoppa(r[li])) return;
     if (needle && !r.join(" ").toLowerCase().includes(needle)) return;
     out.push({ riga: r, i });
   });

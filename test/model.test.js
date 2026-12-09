@@ -199,3 +199,18 @@ test("nomeLega: bandiera al posto della sigla; sigla dove la bandiera manca o no
   assert.equal(nomeLega("🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League (ENG)"), "🇬🇧 Premier League (ENG)");
   assert.equal(nomeLega("Serie A (IT)"), "Serie A (IT)");
 });
+
+import { diCoppa, quanteCoppe } from "../js/model.js";
+test("filtro Coppe: solo le partite con «cup» nel nome della competizione", () => {
+  const sec = { colonne: ["Date", "League", "Home"], righe: [
+    ["2026-12-09 20:00", "🏴 FA Cup (ENG)", "Arsenal"], ["2026-12-09 18:00", "Serie A", "Inter"],
+    ["2026-12-10 18:00", "🇪🇺 CEV Cup (EU)", "Kaposvar"], ["2026-12-10 20:00", "Coppa Italia", "Roma"]] };
+  assert.deepEqual(filterRows(sec, { coppe: true }).map((x) => x.i), [0, 2]);
+  assert.deepEqual(filterRows(sec, { coppe: true, day: "2026-12-10" }).map((x) => x.i), [2]);
+  assert.equal(filterRows(sec).length, 4);
+  assert.equal(quanteCoppe(sec), 2);
+  assert.equal(quanteCoppe(sec, "2026-12-09"), 1);
+  assert.equal(quanteCoppe({ colonne: ["Data", "Partita"], righe: [] }), null);
+  assert.equal(filterRows({ colonne: ["Data", "Partita"], righe: [["d", "A - B"]] }, { coppe: true }).length, 1); // senza campionato non filtra
+  assert.ok(diCoppa("Challenge Cup Women") && !diCoppa("Copa del Rey") && !diCoppa("Premier League"));
+});

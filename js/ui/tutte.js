@@ -1,5 +1,5 @@
 // Vista "Tutte le partite" di uno sport: tabella su PC, schede sul telefono. I valori calcolati dall'app sono in corsivo matita.
-import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, plur, spunta } from "./base.js";
+import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, plur, spunta, chipCoppe } from "./base.js";
 import { filterRows, nomeGiorno, nomeLega } from "../model.js";
 
 // Colonne per sport: [campo, intestazione, tipo, campo della quota].
@@ -74,7 +74,7 @@ function ordina(rows, { col, dir }) {
 export function renderTutte(sec) {
   const box = $("v-sezione"), sport = sec.sport, cols = COLONNE[sport], giorni = state.feed?.giorni || [];
   const sort = state.sort[sec.id] || { col: "", dir: "asc" };
-  const rows = ordina(filterRows(sec, { day: state.day, q: state.q }).map(({ i }) => ({ i, r: sec.tutte[i] })), sort);
+  const rows = ordina(filterRows(sec, { day: state.day, q: state.q, coppe: state.coppe }).map(({ i }) => ({ i, r: sec.tutte[i] })), sort);
   const head = `<tr>${cols.map(([k, l, t]) => { const on = sort.col === k;
     return `<th class="${t === "pct" || t === "num" || t === "xg" ? "num" : ""}"${on ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="ordina-tutte" data-c="${k}" title="Ordina per ${esc(l)}"><span>${esc(l)}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("")}</tr>`;
   const riga = ({ r }) => `<tr>${cols.map((c) => `<td class="${classeTd(c[2])}">${c[0] === "partita" ? partita(r) : contenuto(sport, r, c)}</td>`).join("")}</tr>`;
@@ -84,7 +84,7 @@ export function renderTutte(sec) {
     ${cols.filter(([, , t]) => t === "pron").map((c) => `<div class="tutte-pron"><span class="et">${esc(c[1])}</span>${contenuto(sport, r, c)}</div>`).join("")}
     <div class="tutte-pron"><span class="et">Classifica</span><div class="tutte-cl">${contenuto(sport, r, ["cl", "", "cl"])}</div></div>
     ${numerici.length ? `<div class="numeri">${numerici.map((c) => `<div class="${classeTd(c[2])}"><span>${esc(c[1])}</span><b>${contenuto(sport, r, c)}</b></div>`).join("")}</div>` : ""}</div></article>`;
-  const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : "Nessuna partita in questo giorno.")
+  const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.coppe ? 'Nessuna partita di coppa. <button type="button" class="lk" data-az="coppe">Mostra tutte le partite</button>' : "Nessuna partita in questo giorno.")
     : telefono() ? `<div class="schede">${rows.map(scheda).join("")}</div>`
     : `<div class="tabella-box"><table class="griglia tutte-tab tutte-${sport}"><thead>${head}</thead><tbody>${rows.map(riga).join("")}</tbody></table></div>`;
   box.dataset.sec = sec.id;
@@ -95,7 +95,7 @@ export function renderTutte(sec) {
     volley: "In classifica: posizione, punti e partite giocate.",
   }[sport];
   box.innerHTML = `<div class="intestazione"><h2>Tutte le partite</h2><span class="conteggio">${plur(rows.length, "partita", "partite")}</span>
-    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>
+    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}
     <span class="grow"></span><button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
     ${corpo}
     <p class="nota">${note} <span class="stima">In corsivo, color matita</span>, i valori calcolati dall'app:${sport === "calcio" ? " 1, X, 2 dagli xG quando il modello della VM non li dà, e" : ""} le quote eque (100 / probabilità) dove manca quella del bookmaker${sport === "volley" ? ", e la probabilità ricavata dalla quota dove il modello non la dà" : ""}. ${sport === "calcio" ? "Il pronostico è la scelta più probabile dell'app; se la VM non ne ha date, è in corsivo e indica il segno o l'over più probabile secondo i numeri." : "Una riga per partita, anche quando la stessa partita arriva da più fonti."} La casella accanto al pronostico lo aggiunge alla multipla.</p>`;
