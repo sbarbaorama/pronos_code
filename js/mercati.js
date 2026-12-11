@@ -4,7 +4,8 @@
 //   calcio:    doppia chance, multigol, under, primo tempo, risultato esatto  (dagli xG e dal modello 1X2 della VM)
 //   pallavolo: risultato in set, handicap set, totale set                      (dalla probabilita' di vittoria)
 //   basket:    handicap e punti di squadra                                     (da scarto e punti previsti)
-// Le quote non ci sono: si mostra la quota equa (100 / probabilita'), calcolata.
+// Quote del bookmaker solo per doppia chance e under (le scarica gia' Betwin); per gli altri si mostra la quota equa
+// (100 / probabilita'), calcolata.
 
 const num = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return v === null || v === undefined || v === "" || !Number.isFinite(n) ? null : n; };
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -72,6 +73,8 @@ export function pSet(pMatch) {
 const BASE = ["Date", "League", "Home", "Away"];
 const sezione = (id, titolo, sport, colonne, righe) => ({ id, titolo, sport, colonne, righe, calcolata: true });
 const piu = (a, b) => (b[1] > a[1] ? b : a);
+// quota del bookmaker di Betwin (colonne Q.* di calcio_dati, per doppia chance e under); "" se manca
+const quotaBook = (v) => { const q = num(v); return q > 1 ? q : ""; };
 
 // 1X2 del modello della VM (favorita multi-modello o segno 1), dove c'e'; altrimenti dagli xG.
 function indice1x2(sections) {
@@ -98,7 +101,7 @@ export function sezioniCalcio(sections) {
     const p = m1x2.get(chiave(d.Date, d.Home, d.Away)) || (g && [somma(g, (i, j) => i > j), somma(g, (i, j) => i === j), somma(g, (i, j) => i < j)]);
     if (p) {
       const [p1, px, p2] = p, c = [["1X", p1 + px], ["X2", px + p2], ["12", p1 + p2]], b = c.reduce(piu);
-      dc.push([...base, pc(c[0][1]), pc(c[1][1]), pc(c[2][1]), b[0], pc(b[1]), equa(pc(b[1]))]);
+      dc.push([...base, pc(c[0][1]), pc(c[1][1]), pc(c[2][1]), b[0], pc(b[1]), quotaBook(d[`Q.${b[0]}`]), equa(pc(b[1]))]);
     }
     if (g) {
       // multigol: la fascia di tre risultati di gol consecutivi piu' probabile (0-2, 1-3, 2-4, 3-5)
@@ -123,13 +126,13 @@ export function sezioniCalcio(sections) {
     if (ov.every(([, o]) => o !== null)) {
       const u = ov.map(([l, o]) => [`Under ${l}`, (100 - o) / 100]);
       const b = u.find((x) => x[1] >= 0.65) || u.reduce(piu);
-      un.push([...base, ...u.map((x) => pc(x[1])), b[0], pc(b[1]), equa(pc(b[1]))]);
+      un.push([...base, ...u.map((x) => pc(x[1])), b[0], pc(b[1]), quotaBook(d[`Q.U${b[0].slice(6)}`]), equa(pc(b[1]))]);
     }
   }
   return [
-    sezione("calcio_doppia", "Calcio: doppia chance", "calcio", [...BASE, "Prob. 1X %", "Prob. X2 %", "Prob. 12 %", "Scelta", "Prob %", "Quota equa"], dc),
+    sezione("calcio_doppia", "Calcio: doppia chance", "calcio", [...BASE, "Prob. 1X %", "Prob. X2 %", "Prob. 12 %", "Scelta", "Prob %", "Quota", "Quota equa"], dc),
     sezione("calcio_multigol", "Calcio: multigol", "calcio", [...BASE, "Prob. 0-2 %", "Prob. 1-3 %", "Prob. 2-4 %", "Prob. 3-5 %", "Prob. 1-4 %", "Scelta", "Prob %", "Quota equa"], mg),
-    sezione("calcio_under", "Calcio: under", "calcio", [...BASE, "Prob. U1.5 %", "Prob. U2.5 %", "Prob. U3.5 %", "Scelta", "Prob %", "Quota equa"], un),
+    sezione("calcio_under", "Calcio: under", "calcio", [...BASE, "Prob. U1.5 %", "Prob. U2.5 %", "Prob. U3.5 %", "Scelta", "Prob %", "Quota", "Quota equa"], un),
     sezione("calcio_primo_tempo", "Calcio: primo tempo", "calcio", [...BASE, "Prob. 1 1T %", "Prob. X 1T %", "Prob. 2 1T %", "Prob. O0.5 1T %", "Prob. U1.5 1T %", "Scelta", "Prob %", "Quota equa"], pt),
     sezione("calcio_esatto", "Calcio: risultato esatto", "calcio", [...BASE, "Scelta", "Prob %", "Quota equa", "Secondo", "Terzo"], es),
   ].filter((s) => s.righe.length);

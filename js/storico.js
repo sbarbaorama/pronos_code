@@ -30,7 +30,7 @@ const chiuso = (e) => e === "won" || e === "lost";
 export function perMercato(pron, periodo) {
   const m = pron?.progetti?.mercati?.rendimento?.[periodo]?.mercati || {};
   return Object.entries(m).map(([k, x]) => ({ mercato: x.etichetta || k, chiusi: x.chiusi, centrati: x.centrati,
-    pct: x.chiusi ? uno((x.centrati / x.chiusi) * 100) : null, previsti: x.previsti ?? null })).sort((a, b) => b.chiusi - a.chiusi || a.mercato.localeCompare(b.mercato, "it"));
+    pct: x.chiusi ? uno((x.centrati / x.chiusi) * 100) : null, previsti: x.previsti ?? null, profitto: x.profitto ?? null, roi: x.roi ?? null, conQuota: x.con_quota || 0 })).sort((a, b) => b.chiusi - a.chiusi || a.mercato.localeCompare(b.mercato, "it"));
 }
 
 // Probabilita' prevista contro reale, a fasce di 10 punti, sulle scelte singole chiuse con probabilita'. Solo i modelli

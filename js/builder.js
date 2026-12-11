@@ -149,7 +149,11 @@ const coppia = (a, b) => `${a} - ${b}`;
 const luogo = (g, r) => ({ data: g(r, "Date") || g(r, "date"), lega: g(r, "League") || g(r, "league"), casa: g(r, "Home") || g(r, "home") || g(r, "home_team"),
   osp: g(r, "Away") || g(r, "away") || g(r, "away_team") });
 const equaDi = (p) => { const n = num(p); return n > 0 ? Math.round(10000 / n) / 100 : null; };
-const calcolata = (g, r, mercato) => ({ ...luogo(g, r), mercato, selezione: g(r, "Scelta"), prob: num(g(r, "Prob %")), equa: num(g(r, "Quota equa")) ?? equaDi(g(r, "Prob %")) });
+const calcolata = (g, r, mercato) => {
+  const prob = num(g(r, "Prob %")), quota = num(g(r, "Quota"));
+  return { ...luogo(g, r), mercato, selezione: g(r, "Scelta"), prob, equa: num(g(r, "Quota equa")) ?? equaDi(g(r, "Prob %")),
+    quota: quota > 1 ? quota : null, valore: quota > 1 && prob > 0 ? Math.round((prob * quota - 100) * 10) / 10 : null };
+};
 
 // Un adattatore per sezione: riceve un lettore di colonne g(riga, nome...) e restituisce le scelte della riga.
 const ADATTATORI = {

@@ -75,3 +75,14 @@ test("corner: restano le partite dell'app, con i suoi nomi; abbreviazioni e trad
   assert.equal(pool.length, 6);
   assert.ok(pool.every((x) => x.mercato === "Corner" && x.partita !== "Man City - Chelsea"));
 });
+
+test("doppia chance e under: quota del bookmaker dove c'e' (colonne Q.* di calcio_dati), con il valore", () => {
+  const dati = sec("calcio_dati", [...DATI.colonne, "Q.1X", "Q.U3.5"], [[...DATI.righe[0], "1.25", ""], [...DATI.righe[1], "", "1.3"]]);
+  const s = sezioniCalcio([dati, FAV]);
+  const pool = buildPool(s.filter((x) => ["calcio_doppia", "calcio_under"].includes(x.id)));
+  const q = (m, p) => pool.find((x) => x.mercato === m && x.partita === p);
+  assert.deepEqual([q("Doppia chance", "Inter - Lecce").quota, q("Doppia chance", "Inter - Lecce").valore], [1.25, 12.5]);
+  assert.equal(q("Doppia chance", "Torino - Genoa").quota, null);
+  assert.equal(q("Over/Under", "Torino - Genoa").quota, 1.3);
+  assert.equal(q("Over/Under", "Inter - Lecce").quota, null);
+});

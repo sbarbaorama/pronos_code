@@ -231,10 +231,10 @@ export function sortOptions(colonne, hidden = []) {
 export function notaSezione(id, sport) {
   if (id === "calcio_prime_ultime") return "Il risultato dell'ultima partita giocata è quello più a sinistra.";
   if (["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_primo_tempo", "calcio_esatto"].includes(id))
-    return "Calcolata dall'app dagli xG di «Dati delle partite» (gol con Poisson e correzione Dixon-Coles; il primo tempo vale il 45% degli xG) e dall'1-X-2 dei modelli. La quota è equa (100 / probabilità), non del bookmaker. Gli esiti non sono ancora nello Storico.";
-  if (id === "volley_set") return "Calcolata dall'app dalla probabilità di vittoria di «Tutte le partite»: la probabilità di vincere un set che la rende, poi 3-0, 3-1, 3-2 e i mercati sui set. La quota è equa, non del bookmaker. Gli esiti non sono ancora nello Storico.";
-  if (id === "basket_handicap") return "Calcolata dall'app dallo scarto previsto delle favorite e dal totale delle linee alternative (distribuzione normale). La quota è equa, non del bookmaker. Gli esiti non sono ancora nello Storico.";
-  if (id === "calcio_corner") return "Corner attesi dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle due squadre (25%). Over e Under: la linea più lontana con almeno l'80%. Sulle ultime tre settimane le probabilità sono risultate giuste, ma la linea del bookmaker resta difficile da battere. Solo le partite presenti anche in «Dati delle partite».";
+    return "Calcolata dall'app dagli xG di «Dati delle partite» (gol con Poisson e correzione Dixon-Coles; il primo tempo vale il 45% degli xG) e dall'1-X-2 dei modelli. Doppia chance e under hanno la quota Bet365 dove Betwin l'ha scaricata; negli altri la quota è equa (100 / probabilità), non del bookmaker. Gli esiti sono nello Storico.";
+  if (id === "volley_set") return "Calcolata dall'app dalla probabilità di vittoria di «Tutte le partite»: la probabilità di vincere un set che la rende, poi 3-0, 3-1, 3-2 e i mercati sui set. La quota è equa, non del bookmaker. Gli esiti sono nello Storico.";
+  if (id === "basket_handicap") return "Calcolata dall'app dallo scarto previsto delle favorite e dal totale delle linee alternative (distribuzione normale). La quota è equa, non del bookmaker. Gli esiti sono nello Storico.";
+  if (id === "calcio_corner") return "Corner attesi dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle due squadre (25%). Over e Under: la linea più lontana con almeno l'80%. Sulle ultime tre settimane le probabilità sono risultate giuste, ma la linea del bookmaker resta difficile da battere. Solo le partite presenti anche in «Dati delle partite». TotalCorner dà la linea ma non la quota: la quota è equa. Gli esiti sono nello Storico.";
   if (sport === "volley") return "Nella pallavolo le quote del bookmaker non ci sono sempre: gli eventi senza quota restano fuori dal totale.";
   return "";
 }
