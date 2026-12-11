@@ -89,14 +89,15 @@ export const quotaOEqua = (r) => (r.quota ? fmtN(r.quota) : r.prob > 0 ? quotaCa
 // Numeri di una scelta con l'etichetta: probabilita', quota, valore.
 export const metriche = (r) => `<span class="metr"><span class="m"><small>Prob.</small><b>${fmtPct(r.prob)}</b></span><span class="m"><small>Quota</small><b class="q">${quotaOEqua(r)}</b></span>${r.valore !== null && r.valore !== undefined ? `<span class="m"><small>Valore</small><b class="${clsV(r.valore)}">${fmtV(r.valore)}</b></span>` : ""}</span>`;
 
-// Scheda compatta di una scelta: usata nella pagina Oggi e sul telefono. spiega = bollini e affidabilita'.
+// Riga compatta di una scelta (telefono): ora e campionato, partita, la scelta con probabilita' e quota, la casella della
+// multipla. Tutto il resto (bollini, storico, valore, dati delle sezioni, altri mercati) e' nella scheda della partita,
+// che si apre toccando la riga.
+export const bolliniHtml = (r) => { const b = bollini(r); return b.length ? `<div class="bollini">${b.map(([k, t]) => `<span class="bol ${k}">${esc(t)}</span>`).join("")}</div>` : ""; };
 export function cardScelta(r, extra = "", spiega = false, pos = 0) {
-  const b = spiega ? bollini(r) : [];
-  return `<article class="sc ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label>${pos ? `<span class="sc-pos" title="Posizione ${pos}">${pos}</span>` : ""}<div class="sc-c">
+  return `<article class="sc riga-p ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label>${pos ? `<span class="sc-pos" title="Posizione ${pos}">${pos}</span>` : ""}<div class="sc-c">
     <div class="sc-m"><span>${ICONE[r.sport] || ""} ${esc(fmtQuando(r.quando))}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}</div>
-    <div class="sc-s"><span><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span>${metriche(r)}</div>
-    ${b.length ? `<div class="bollini">${b.map(([k, t]) => `<span class="bol ${k}">${esc(t)}</span>`).join("")}</div>` : ""}${spiega ? fiducia(r) : ""}${extra}</div></article>`;
+    <div class="sc-s"><span class="sc-pk"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><b>${fmtPct(r.prob)}</b><span class="q">${quotaOEqua(r)}</span></span></div>${extra}</div></article>`;
 }
 
 // Riga della classifica dei consigli (Oggi su schermo largo): una riga per scelta, cifre in colonna.

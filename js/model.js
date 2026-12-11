@@ -160,7 +160,7 @@ export function sortRows(rows, col, dir = "asc") {
 
 const QUOTA = /^(q[.\s]|q[1x2]$|quota|odds?$|odd_|fair_)/i;
 const TEAM = /^(home|away|home_team|away_team|casa|ospite)$/i;
-const PICK = /^(segno|selezione|pick|favorite|favorite_team|favourite_team|favorita|team|best)$/i;
+const PICK = /^(segno|selezione|pick|favorite|favorite_team|favourite_team|favorita|team|best|scelta|handicap|totale set|punti squadra)$/i;
 const PERC = /prob.*%|^finale|^[ou]\d[.,]\d%?$|^gg\s*%?$/i;
 const PROB = /(^|_)prob($|_)|^p$|_p$/i;
 const LEVEL = { ALTA: "alta", HIGH: "alta", MEDIA: "media", MEDIUM: "media", BASSA: "bassa", LOW: "bassa" };
@@ -230,6 +230,11 @@ export function sortOptions(colonne, hidden = []) {
 // Nota sotto la tabella di una sezione.
 export function notaSezione(id, sport) {
   if (id === "calcio_prime_ultime") return "Il risultato dell'ultima partita giocata è quello più a sinistra.";
+  if (["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_primo_tempo", "calcio_esatto"].includes(id))
+    return "Calcolata dall'app dagli xG di «Dati delle partite» (gol con Poisson e correzione Dixon-Coles; il primo tempo vale il 45% degli xG) e dall'1-X-2 dei modelli. La quota è equa (100 / probabilità), non del bookmaker. Gli esiti non sono ancora nello Storico.";
+  if (id === "volley_set") return "Calcolata dall'app dalla probabilità di vittoria di «Tutte le partite»: la probabilità di vincere un set che la rende, poi 3-0, 3-1, 3-2 e i mercati sui set. La quota è equa, non del bookmaker. Gli esiti non sono ancora nello Storico.";
+  if (id === "basket_handicap") return "Calcolata dall'app dallo scarto previsto delle favorite e dal totale delle linee alternative (distribuzione normale). La quota è equa, non del bookmaker. Gli esiti non sono ancora nello Storico.";
+  if (id === "calcio_corner") return "Corner attesi dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle due squadre (25%). Over e Under: la linea più lontana con almeno l'80%. Sulle ultime tre settimane le probabilità sono risultate giuste, ma la linea del bookmaker resta difficile da battere. Solo le partite presenti anche in «Dati delle partite».";
   if (sport === "volley") return "Nella pallavolo le quote del bookmaker non ci sono sempre: gli eventi senza quota restano fuori dal totale.";
   return "";
 }

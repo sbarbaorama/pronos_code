@@ -145,6 +145,12 @@ const pct = (v) => { const n = num(v); return n === null ? null : n <= 1 ? Math.
 const due = (v) => { const n = num(v); return n === null ? null : Math.round(n * 100) / 100; };
 const coppia = (a, b) => `${a} - ${b}`;
 
+// Data, campionato e squadre di una riga, con i nomi di colonna della VM o di mercati.js.
+const luogo = (g, r) => ({ data: g(r, "Date") || g(r, "date"), lega: g(r, "League") || g(r, "league"), casa: g(r, "Home") || g(r, "home") || g(r, "home_team"),
+  osp: g(r, "Away") || g(r, "away") || g(r, "away_team") });
+const equaDi = (p) => { const n = num(p); return n > 0 ? Math.round(10000 / n) / 100 : null; };
+const calcolata = (g, r, mercato) => ({ ...luogo(g, r), mercato, selezione: g(r, "Scelta"), prob: num(g(r, "Prob %")), equa: num(g(r, "Quota equa")) ?? equaDi(g(r, "Prob %")) });
+
 // Un adattatore per sezione: riceve un lettore di colonne g(riga, nome...) e restituisce le scelte della riga.
 const ADATTATORI = {
   scelte: null, // gia' nel formato giusto: poolFromSection
@@ -175,11 +181,29 @@ const ADATTATORI = {
     .filter(([k]) => num(g(r, `alt_${k}_line`)) !== null)
     .map(([k, t]) => ({ data: g(r, "date"), lega: g(r, "league"), casa: g(r, "home_team"), osp: g(r, "away_team"), mercato: "Totale punti",
       selezione: `${t} ${g(r, `alt_${k}_line`)}`, prob: pct(g(r, `alt_${k}_p`)) }))],
+  // sezioni calcolate dall'app (mercati.js): una scelta per partita (due per set e basket), quota equa, nessuna quota del bookmaker
+  calcio_doppia: ["Doppia chance", "Calcio", (g, r) => [calcolata(g, r, "Doppia chance")]],
+  calcio_multigol: ["Multigol", "Calcio", (g, r) => [calcolata(g, r, "Multigol")]],
+  calcio_under: ["Under", "Calcio", (g, r) => [calcolata(g, r, "Over/Under")]],
+  calcio_primo_tempo: ["Primo tempo", "Calcio", (g, r) => [calcolata(g, r, "Primo tempo")]],
+  calcio_esatto: ["Risultato esatto", "Calcio", (g, r) => [calcolata(g, r, "Risultato esatto")]],
+  calcio_corner: ["Corner", "Calcio", (g, r) => ["Over", "Under"].filter((k) => g(r, k)).map((k) => ({ ...luogo(g, r), mercato: "Corner", selezione: g(r, k),
+    prob: num(g(r, `Prob. ${k.toLowerCase()} %`)), equa: equaDi(g(r, `Prob. ${k.toLowerCase()} %`)) }))],
+  volley_set: ["Pallavolo: set", "Pallavolo", (g, r) => [
+    { ...luogo(g, r), mercato: "Handicap set", selezione: g(r, "Handicap"), prob: num(g(r, "Prob. handicap %")), equa: equaDi(g(r, "Prob. handicap %")) },
+    { ...luogo(g, r), mercato: "Totale set", selezione: g(r, "Totale set"), prob: num(g(r, "Prob. totale %")), equa: equaDi(g(r, "Prob. totale %")) }]],
+  basket_handicap: ["Basket: handicap e punti", "Basket", (g, r) => [
+    { ...luogo(g, r), mercato: "Handicap", selezione: g(r, "Handicap"), prob: num(g(r, "Prob. handicap %")), equa: equaDi(g(r, "Prob. handicap %")) },
+    ...(g(r, "Punti squadra") ? [{ ...luogo(g, r), mercato: "Punti squadra", selezione: g(r, "Punti squadra"), prob: num(g(r, "Prob. punti %")), equa: equaDi(g(r, "Prob. punti %")) }] : [])]],
   volley_giocate: ["Pallavolo: giocate", "Pallavolo", (g, r) => [{ data: g(r, "date"), lega: g(r, "league"), partita: g(r, "game"), mercato: g(r, "market"),
     selezione: g(r, "pick"), prob: pct(g(r, "p")), equa: num(g(r, "fair_odds")), quota: num(g(r, "odds")) }]],
   volley_quote_basse: ["Pallavolo: quote basse", "Pallavolo", (g, r) => [{ data: g(r, "date"), lega: g(r, "league"), casa: g(r, "home"), osp: g(r, "away"),
     mercato: "Testa a testa", selezione: g(r, "team"), quota: num(g(r, "odd")) }]],
 };
+
+// Fonti dei mercati calcolati dall'app (e dei corner): lo storico degli esiti della VM non li copre.
+export const FONTI_SENZA_STORICO = new Set(["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_primo_tempo", "calcio_esatto", "calcio_corner", "volley_set", "basket_handicap"]
+  .map((id) => ADATTATORI[id][0]));
 
 const chiavePartita = (r) => `${r.sport}|${r.giorno}|${r.partita}`.toLowerCase();
 export const chiaveScelta = (r) => `${chiavePartita(r)}|${r.mercato}|${r.selezione}`.toLowerCase();

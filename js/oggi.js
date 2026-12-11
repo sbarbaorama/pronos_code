@@ -1,4 +1,5 @@
 // Elenchi della pagina Oggi (gli stessi per la pagina e per l'esportazione in CSV).
+import { dellaVm } from "./tutte.js";
 import { consigli, bollini } from "./strategia.js";
 import { inPreferiti } from "./preferiti.js";
 import { isoGiorno } from "./model.js";
@@ -43,7 +44,7 @@ export function esportaOggi(e, nomeStrategia = "") {
     (e[k] || []).forEach((x, i) => {
       if (!x.scelte) righe.push(riga(k, i + 1, x));
       else if (k === "contro") x.scelte.filter((r) => r.contrasti.length).forEach((r) => righe.push(riga(k, i + 1, r)));
-      else righe.push(riga(k, i + 1, x.scelte[0]));
+      else righe.push(riga(k, i + 1, dellaVm(x.scelte) || x.scelte[0]));
     });
   }
   return { colonne, righe };

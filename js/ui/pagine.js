@@ -1,19 +1,21 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE, quotaOEqua } from "./base.js";
+import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE, quotaOEqua, bolliniHtml, fiducia } from "./base.js";
 import { statoDati, formatCell, nomeGiorno } from "../model.js";
-import { csvExcel } from "../builder.js";
+import { csvExcel, FONTI_SENZA_STORICO } from "../builder.js";
+import { posMercato } from "../tipi.js";
 import { elenchi, esportaOggi, conBollino, GIORNI } from "../oggi.js";
 import { BOLLINI, ORDINI, passa } from "../strategia.js";
 import { barra, attiva } from "./strategia.js";
 import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
 import { rigaSquadraGen } from "../classifiche.js";
-import { rigaClassifica as rigaCalcio } from "../tutte.js";
+import { rigaClassifica as rigaCalcio, dellaVm } from "../tutte.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI } from "../storico.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 state.bollino = load("pronos.bollino", "");
 state.giornoOggi = load("pronos.giorno", "oggi");
-import { lista } from "./sezione.js";
+import { lista, righeDellaPartita } from "./sezione.js";
+import { datiTutte } from "./tutte.js";
 import { legaClassifica } from "../bandiere.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
 
@@ -45,7 +47,7 @@ export function renderOggi() {
   const nb = (k) => conBollino(tutti, k).length;
   const filtri = `<div class="chips filtri-bollini" role="group" aria-label="Mostra solo">${[["", "Tutti", tutti.length], ...Object.entries(BOLLINI).map(([k, t]) => [k, t, nb(k)])]
     .map(([k, t, n]) => `<button type="button" class="chip ${state.bollino === k ? "on" : ""}" aria-pressed="${state.bollino === k}" data-az="bollino" data-k="${k}">${esc(t)} <small>${n}</small></button>`).join("")}</div>`;
-  const riga = (p) => `<li><span>${ICONE[p.sport] || ""} <b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(nomeLega(p.lega))}</small></span><span class="pick">${esc(p.scelte[0].selezione)} <small>${fmtPct(p.scelte[0].prob)}</small></span></li>`;
+  const riga = (p) => `<li><span>${ICONE[p.sport] || ""} <b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(nomeLega(p.lega))}</small></span>${(() => { const r = dellaVm(p.scelte) || p.scelte[0]; return `<span class="pick">${esc(r.selezione)} <small>${fmtPct(r.prob)}</small></span>`; })()}</li>`;
   const elenco = (l) => `<ul class="elenco">${l.map(riga).join("")}</ul>`;
   const conta = lista().filter((x) => x.righe.length);
   const oggiNome = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
@@ -57,7 +59,7 @@ export function renderOggi() {
     <p class="sommario ${st.vecchio ? "allerta" : ""}"><span><b>${prossime.length}</b> partite da giocare</span><span><b>${tutti.length}</b> consigli</span><span><b>${contro.length}</b> in contrasto</span>
       <span class="sommario-dati">${st.vecchio ? `${ico("attenzione")} ${esc(st.testo)} · ` : ""}${plur(pool.length, "scelta", "scelte")} da ${plur(conta.length, "sezione", "sezioni")}</span></p>
     ${barra()}
-    <div class="oggi-griglia"><div>${blocco("La classifica dei consigli", `Una scelta per partita, in ordine di ${ORDINI[s.ordine].toLowerCase()}. I bollini dicono perché è lì, la riga «Storico» come è andato il modello in quella fascia. Sono stime dei modelli.`,
+    <div class="oggi-griglia"><div>${blocco("La classifica dei consigli", `Una scelta per partita, in ordine di ${ORDINI[s.ordine].toLowerCase()}. I bollini dicono perché è lì, «Storico» come è andato il modello in quella fascia (sul telefono, toccando la partita). Sono stime dei modelli.`,
       `${filtri}${cons.length ? `${tabellaConsigli(cons)}<div class="schede oggi-schede">${cons.map((r, i) => cardScelta(r, "", true, i + 1)).join("")}</div>` : vuoto(tutti.length ? "Nessun consiglio con questo bollino." : 'Nessuna scelta rispetta la strategia. <button type="button" class="lk" data-az="strat-apri">Cambia i criteri</button>')}`, "consigli", menuN("consigli", scelti.length))}</div>
     <div class="oggi-lato">${blocco("Il tabellino di oggi", "", prossime.length ? elenco(taglia("prossime", prossime)) : vuoto(state.giornoOggi === "domani" ? "Nessuna partita domani nei dati della VM." : "Nessuna partita ancora da giocare."), "", menuN("prossime", prossime.length))}
       ${pref.length ? blocco("I tuoi preferiti", "", elenco(taglia("preferiti", pref)), "", menuN("preferiti", pref.length)) : ""}
@@ -120,12 +122,22 @@ function apriClassifica(i) {
 }
 azioni["partita-classifica"] = (d) => apriClassifica(Number(d.i));
 
+const SPORT_TUTTE = { calcio: "Calcio", basket: "Basket", volley: "Pallavolo" };
+
+// La partita aperta: quella del pool o, se non ha pronostici, la riga di "Tutte le partite".
+function partitaAperta() {
+  const p = state.partite.find((x) => x.ref === aperta);
+  if (p) return p;
+  const t = datiTutte(aperta);
+  return t && { ref: aperta, partita: t.r.partita, lega: t.r.lega, sport: SPORT_TUTTE[t.sport], quando: t.r.quando, giorno: t.r.giorno, scelte: [] };
+}
+
 export function renderPartita() {
   const d = $("dlg-partita");
   if (!aperta) return;
-  const p = state.partite.find((x) => x.ref === aperta);
+  const p = partitaAperta();
   if (!p) { $("par-corpo").innerHTML = vuoto("Questa partita non è più tra i pronostici."); return; }
-  const [casa, osp] = p.partita.split(" - ").map((x) => x.trim()), r0 = p.scelte[0];
+  const [casa, osp] = p.partita.split(" - ").map((x) => x.trim()), r0 = p.scelte[0], tt = datiTutte(p.ref);
   const stella = (tipo, v) => { const on = ha(state.pref, tipo, v); return `<button type="button" class="stella ${on ? "on" : ""}" data-az="preferito" data-t="${tipo}" data-v="${esc(v)}" aria-pressed="${on}" aria-label="${esc(`Preferito: ${v}`)}">${ico("stella")}</button>`; };
   const sq = (t) => {
     const c = rigaClassifica(p, t), f = formatCell("Form", c?.forma || "").text;
@@ -140,18 +152,28 @@ export function renderPartita() {
     if (g) { g.righe.push(c.riga); g.squadre.push(t); } else legheAperte.push({ lega: c.lega, sport: c.sport, righe: [c.riga], squadre: [t] });
   }
   const bottoniCl = legheAperte.length ? `<div class="riga cla-apri">${legheAperte.map((g, i) => `<button type="button" data-az="partita-classifica" data-i="${i}">${ico("classifiche")} Classifica${legheAperte.length > 1 ? ` ${esc(legaClassifica(g.lega))}` : ""}</button>`).join("")}</div>` : "";
-  const met = METRICHE.filter((x) => r0[`m_${x.k}`] !== null && r0[`m_${x.k}`] !== undefined);
+  const met = r0 ? METRICHE.filter((x) => r0[`m_${x.k}`] !== null && r0[`m_${x.k}`] !== undefined) : [];
+  const numeri = tt?.numeri || (met.length ? `<div class="numeri">${met.map((x) => `<div title="${esc(x.titolo)}"><span>${esc(x.etichetta)}</span><b>${fmtN(r0[`m_${x.k}`], x.dec)}</b></div>`).join("")}</div>` : "");
+  // i pronostici raggruppati per mercato; ogni scelta con fonti, bollini e come e' andato il modello in quella fascia
+  const gruppi = new Map();
+  for (const r of p.scelte) gruppi.set(r.mercato || "Altro", [...(gruppi.get(r.mercato || "Altro") || []), r]);
+  const ordinati = [...gruppi.entries()].sort((a, b) => posMercato(a[0]) - posMercato(b[0]));
+  const scelta = (r) => `<article class="sc"><label class="sc-chk">${spunta(r)}</label><div class="sc-c"><div class="sc-s"><span><b class="pick">${esc(r.selezione)}</b>${segni(r)}</span><span class="sc-n"><b>${fmtPct(r.prob)}</b><span class="q">${quotaOEqua(r)}</span>${r.valore !== null && r.valore !== undefined ? `<span class="${clsV(r.valore)}" title="Valore">${fmtV(r.valore)}</span>` : ""}</span></div>
+      <div class="s">${esc(r.fonti.join(" · "))}${r.equa ? ` · quota equa ${fmtN(r.equa)}` : ""}${r.contrasti?.length ? ` · <span class="contr-t">in contrasto con ${esc(r.contrasti.join(", "))}</span>` : ""}</div>${bolliniHtml(r)}${r.fonti.every((f) => FONTI_SENZA_STORICO.has(f)) ? '<div class="fiducia">Nessuno storico: mercato senza esiti registrati</div>' : fiducia(r)}</div></article>`;
+  const mercati = ordinati.map(([m, l]) => `<section class="mercato"><h5>${esc(m)} <small>${l.length}</small></h5><div class="schede">${l.map(scelta).join("")}</div></section>`).join("");
+  const dati = righeDellaPartita(p.ref);
   $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${esc(fmtQuando(p.quando))} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
     <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>${bottoniCl}
-    ${met.length ? `<div class="numeri">${met.map((x) => `<div title="${esc(x.titolo)}"><span>${esc(x.etichetta)}</span><b>${fmtN(r0[`m_${x.k}`], x.dec)}</b></div>`).join("")}</div>` : ""}
-    <h4>Pronostici (${p.scelte.length})</h4><div class="schede">${p.scelte.map((r) => `<article class="sc"><label class="sc-chk">${spunta(r)}</label><div class="sc-c"><div class="sc-s"><span><b class="pick">${esc(r.selezione)}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><span>${fmtPct(r.prob)}</span><b class="q">${quotaOEqua(r)}</b>${r.valore !== null ? `<span class="${clsV(r.valore)}">${fmtV(r.valore)}</span>` : ""}</span></div>
-      <div class="s">${esc(r.fonti.join(" · "))}${r.equa ? ` · quota equa ${fmtN(r.equa)}` : ""}${r.contrasti.length ? ` · <span class="contr-t">in contrasto con ${esc(r.contrasti.join(", "))}</span>` : ""}</div></div></article>`).join("")}</div>
+    ${numeri ? `<h4>I numeri del modello</h4>${numeri}` : ""}
+    ${tt?.pron ? `<h4>Il pronostico di «Tutte le partite»</h4><div class="par-tutte">${tt.pron}</div>` : ""}
+    <h4>Mercati <small>${plur(p.scelte.length, "scelta", "scelte")}</small></h4>${mercati || vuoto("Nessun pronostico delle sezioni su questa partita.")}
+    ${dati.length ? `<h4>I dati delle sezioni</h4>${dati.map((x) => `<details class="altro"><summary>${esc(x.titolo)}</summary>${x.html}</details>`).join("")}` : ""}
     <button type="button" data-az="partita-analisi">Chiedi una nuova analisi alla VM</button>`;
   if (!d.open) { d.showModal(); $("par-corpo").scrollTop = 0; }
 }
 azioni.partita = (d) => { aperta = d.ref; renderPartita(); };
 azioni["partita-analisi"] = () => {
-  const p = state.partite.find((x) => x.ref === aperta);
+  const p = partitaAperta();
   if (p) inviaRichiesta({ Basket: "basket", Pallavolo: "volley" }[p.sport] || "calcio", p.partita.split(" - ")[0]);
 };
 azioni.preferito = (d) => {

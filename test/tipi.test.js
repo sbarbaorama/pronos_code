@@ -14,7 +14,9 @@ test("conTipi: sport assente = tutto, elenco = solo quei mercati, vuoto = esclus
   assert.ok(ok({ Calcio: ["Goal/No Goal"] }, R("Calcio", "Goal/No goal")));
 });
 
-test("mercatiPerSport conta i mercati di ogni sport, dal piu' frequente", () => {
+test("mercatiPerSport conta i mercati di ogni sport, nell'ordine fisso e poi dal piu' frequente", () => {
+  assert.deepEqual(mercatiPerSport([R("Calcio", "Corner"), R("Calcio", "Corner"), R("Calcio", "Doppia chance"), R("Calcio", "Zeta"), R("Calcio", "Alfa"), R("Calcio", "Alfa")]).Calcio,
+    [["Doppia chance", 1], ["Corner", 2], ["Alfa", 2], ["Zeta", 1]]);
   const m = mercatiPerSport(POOL);
   assert.deepEqual(m.Calcio, [["1X2", 2], ["Over/Under", 1]]);
   assert.deepEqual(Object.keys(m).sort(), ["Basket", "Calcio", "Pallavolo"]);

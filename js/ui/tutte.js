@@ -35,6 +35,22 @@ export function sezioneTutte(sport, righe) {
     righe: righe.map((r) => [r.quando, r.lega, r.partita, ...def[1](r)].map(v0)) };
 }
 
+// Chiave della scheda della partita: quella del pool se la partita ha pronostici, altrimenti una propria.
+export const chiaveTutte = (r) => r.ref || `tutte|${r.giorno}|${r.partita}`;
+export const rigaTutte = (ref) => {
+  for (const sec of state.sections) if (sec.tutte) { const r = sec.tutte.find((x) => chiaveTutte(x) === ref); if (r) return { sec, r }; }
+  return null;
+};
+// Per la scheda della partita: i pronostici di "Tutte le partite" (con la casella della multipla) e i numeri del modello.
+export function datiTutte(ref) {
+  const t = rigaTutte(ref);
+  if (!t) return null;
+  const { sec: { sport }, r } = t, cols = COLONNE[sport], numerici = cols.filter((c) => ["pct", "xg", "num"].includes(c[2]) && haNumero(r, c));
+  return { r, sport, pron: cols.filter(([k, , t2]) => t2 === "pron" && r[k]).map((c) => `<div class="tutte-pron"><span class="et">${esc(c[1])}</span>${contenuto(sport, r, c)}</div>`).join(""),
+    numeri: numerici.length ? `<div class="numeri">${numerici.map((c) => `<div class="${classeTd(c[2])}"><span>${etichetta(r, c)}</span><b>${contenuto(sport, r, c)}</b></div>`).join("")}</div>` : "",
+    cl: `<div class="tutte-cl">${contenuto(sport, r, ["cl", "", "cl"], true)}</div>` };
+}
+
 const posN = (n) => `<span class="pos-n ${n !== null && n !== undefined && n <= 4 ? "alta" : n >= 11 ? "bassa" : ""}">${n ?? "–"}</span>`;
 const segna = (on, testo) => (on ? `<span class="stima" title="Calcolato dall'app">${testo}</span>` : testo);
 // quota calcolata (100 / probabilita'): "≈" e la sigla "calc.", perche' non si scambi per una quota del bookmaker
@@ -70,7 +86,7 @@ function contenuto(sport, r, [k, , t, q], conNomi = false) {
   if (t === "pron") return pronHtml(r[k]);
   return "";
 }
-const partita = (r) => `${r.ref ? linkPartita(r.ref, r.partita, r.partita) : `<b>${esc(r.partita)}</b>`}<small>${esc(fmtQuando(r.quando))} · ${esc(nomeLega(r.lega))}</small>`;
+const partita = (r) => `${linkPartita(chiaveTutte(r), r.partita, r.partita)}<small>${esc(fmtQuando(r.quando))} · ${esc(nomeLega(r.lega))}</small>`;
 const classeTd = (t) => (t === "pct" ? "num pq" : t === "xg" ? "num xg" : t === "num" ? "num" : t === "cl" ? "cl" : t === "pron" ? "pron" : "due");
 
 const valore = (r, k) => ({ partita: r.quando, cl: r.cl.c?.pos ?? r.v.posC, xg: vuota(r.v.xgC) ? null : r.v.xgC + r.v.xgO, pron: r.pron?.prob, vinc: r.vinc?.prob, ou: r.ou?.prob }[k] ?? r.v[k]);
@@ -93,11 +109,11 @@ export function renderTutte(sec) {
     return `<th class="${t === "pct" || t === "num" || t === "xg" ? "num" : ""}"${on ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="ordina-tutte" data-c="${k}" title="Ordina per ${esc(l)}"><span>${esc(l)}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("")}${extra.map((c) => thExtra(sec, c, sort, "ordina-tutte")).join("")}</tr>`;
   const riga = ({ r, i }) => `<tr>${cols.map((c) => `<td class="${classeTd(c[2])}">${c[0] === "partita" ? partita(r) : contenuto(sport, r, c)}</td>`).join("")}${extra.map((c) => tdExtra(sec, sec.righe[i], c)).join("")}</tr>`;
   const numerici = cols.filter(([, , t]) => ["pct", "xg", "num"].includes(t));
-  const scheda = ({ r }) => `<article class="sc tutte-sc"><div class="sc-c"><div class="sc-m"><span>${esc(fmtQuando(r.quando))}</span><span>${esc(nomeLega(r.lega))}</span></div>
-    <h4>${r.ref ? linkPartita(r.ref, r.partita, r.partita) : esc(r.partita)}</h4>
-    ${cols.filter(([, , t]) => t === "pron").map((c) => `<div class="tutte-pron"><span class="et">${esc(c[1])}</span>${contenuto(sport, r, c)}</div>`).join("")}
-    <div class="tutte-pron"><span class="et">Classifica</span><div class="tutte-cl">${contenuto(sport, r, ["cl", "", "cl"], true)}</div></div>
-    ${numerici.some((c) => haNumero(r, c)) ? `<div class="numeri">${numerici.filter((c) => haNumero(r, c)).map((c) => `<div class="${classeTd(c[2])}"><span>${etichetta(r, c)}</span><b>${contenuto(sport, r, c)}</b></div>`).join("")}</div>` : ""}</div></article>`;
+  // telefono: riga corta (ora, campionato, partita, il pronostico principale); il resto nella scheda della partita
+  const princ = cols.find(([, , t]) => t === "pron");
+  const scheda = ({ r }) => `<article class="sc tutte-sc riga-p"><div class="sc-c"><div class="sc-m"><span>${esc(fmtQuando(r.quando))}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
+    <div class="sc-p">${linkPartita(chiaveTutte(r), r.partita, r.partita)}</div>
+    ${princ && r[princ[0]] ? `<div class="tutte-pron">${contenuto(sport, r, princ)}</div>` : ""}</div></article>`;
   const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : "Nessuna partita in questo giorno.")
     : telefono() ? `<div class="schede">${rows.map(scheda).join("")}</div>`
     : `<div class="tabella-box"><table class="griglia tutte-tab tutte-${sport}" data-tab="${esc(sec.id)}"><thead>${head}</thead><tbody>${rows.map(riga).join("")}</tbody></table></div>`;

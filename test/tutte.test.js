@@ -141,3 +141,9 @@ test("tuttePartite calcio: anche le partite senza scelta della VM hanno la scelt
   assert.deepEqual([n.pron.sel, n.pron.scelta.selezione, n.pron.scelta.mercato, n.pron.scelta.quota], ["1", "Napoli", "1X2", null]);
   assert.ok(n.pron.scelta.equa > 1);
 });
+
+test("tuttePartite calcio: i mercati calcolati dall'app non fanno da pronostico", () => {
+  const pool = [{ ...POOL[0], scelte: [{ selezione: "1X", mercato: "Doppia chance", prob: 90, fonti: ["Doppia chance"] }, { selezione: "Over 6.5 corner", mercato: "Corner", prob: 85, fonti: ["Corner"] }, ...POOL[0].scelte] }];
+  const [, inter] = tuttePartite("calcio", SEZ, pool);
+  assert.equal(inter.pron.sel, "Inter");
+});

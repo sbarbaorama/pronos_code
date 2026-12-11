@@ -7,6 +7,7 @@ import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaP
 import { abbinaTutte } from "./abbina.js";
 import { decoraLeghe, indicePaesi, legaClassifica } from "./bandiere.js";
 import { tuttePartite } from "./tutte.js";
+import { conMercati } from "./mercati.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
@@ -17,7 +18,7 @@ import { inPreferiti } from "./preferiti.js";
 import { Repo, messaggioErrore } from "./repo.js";
 import { scriviCache, leggiCache, svuotaCache } from "./cache.js";
 import { renderPannello, pannello, pannelloAperto, controllaRichieste, richiesteAperte, richiesteNuove, totaleTesto } from "./ui/multipla.js";
-import { renderSezione, lista, sezione } from "./ui/sezione.js";
+import { renderSezione, lista, sezione, gruppoSezione } from "./ui/sezione.js";
 import { renderCostruttore, renderRisultati } from "./ui/costruttore.js";
 import { renderClassifiche } from "./ui/classifiche.js";
 import { renderOggi, renderStorico, renderPartita } from "./ui/pagine.js";
@@ -36,7 +37,9 @@ if (!VISTE[state.vista]) state.vista = "oggi";
 // Tutto quello che deriva dai dati grezzi: sezioni con le posizioni, scelte, partite, consenso.
 function ricalcola() {
   const adesso = new Date(), extra = { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa };
-  const costruite = buildSections(state.feed, state.pron);
+  const vm = buildSections(state.feed, state.pron);
+  // mercati calcolati dall'app (doppia chance, multigol, under, primo tempo, esatto, set, handicap) dai numeri della VM
+  const costruite = conMercati(vm);
   // calcio: il campionato con bandiera e sigla del paese, come nelle scelte
   const intere = decoraLeghe(costruite, indicePaesi(parseClassifiche(costruite.find((s) => s.id === "classifiche"))));
   state.leghe = leghePartite(intere);
@@ -118,8 +121,10 @@ function renderNav() {
   const pron = `<button type="button" class="solo-tab ${state.vista === "sezione" ? "on" : ""}" data-az="vista" data-v="sezione" ${state.vista === "sezione" ? 'aria-current="page"' : ""}>${ico("pronostici")}Pronostici</button>`;
   $("rubriche").innerHTML = strumenti.replace(/(<\/button>)/, `$1${pron}`);
   $("lato").innerHTML = `<div class="gruppo strumenti">${STRUMENTI.map(([k, i, t]) => `<button type="button" class="voce ${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}><span>${ico(i)} ${t}</span></button>`).join("")}</div>
-    ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ico({ volley: "volley", calcio: "calcio", basket: "basket", misto: "misto" }[k])} ${t}</h4>${ss.map((s) => `<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(titoloBreve(s))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
-  $("sez-tel").innerHTML = SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<optgroup label="${t}">${ss.map((s) => `<option value="${esc(s.id)}"${attiva === s.id ? " selected" : ""}>${esc(k === "misto" ? titoloBreve(s) : `${t} · ${titoloBreve(s)}`)} (${s.righe.length})</option>`).join("")}</optgroup>` : ""; }).join("");
+    ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ico({ volley: "volley", calcio: "calcio", basket: "basket", misto: "misto" }[k])} ${t}</h4>${ss.map((s, i) => `${k !== "misto" && (i === 0 || gruppoSezione(ss[i - 1]) !== gruppoSezione(s)) ? `<h5 class="sotto">${esc(gruppoSezione(s))}</h5>` : ""}<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(titoloBreve(s))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
+  // sul telefono un gruppo del menu per sport e tipo: "Calcio · Gol"
+  $("sez-tel").innerHTML = SPORT.flatMap(([k, t]) => { const ss = lista().filter((s) => s.sport === k), g = [...new Set(ss.map((s) => (k === "misto" ? "" : gruppoSezione(s))))];
+    return g.map((x) => `<optgroup label="${esc(x ? `${t} · ${x}` : t)}">${ss.filter((s) => (k === "misto" ? "" : gruppoSezione(s)) === x).map((s) => `<option value="${esc(s.id)}"${attiva === s.id ? " selected" : ""}>${esc(k === "misto" ? titoloBreve(s) : `${t} · ${titoloBreve(s)}`)} (${s.righe.length})</option>`).join("")}</optgroup>`); }).join("");
   $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
   $("basso").innerHTML = [["vista", "oggi", "oggi", "Oggi"], ["vista", "sezione", "pronostici", "Pronostici"], ["vista", "costruttore", "crea", "Crea"], ["pannello", "", "multipla", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "altro", "Altro"]]

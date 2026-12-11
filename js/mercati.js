@@ -1,0 +1,255 @@
+// Mercati calcolati dall'app con i numeri che la VM pubblica gia' (nessun dato nuovo, nessuna chiamata a pagamento).
+// Ogni funzione restituisce una sezione nel formato del feed ({id, titolo, sport, colonne, righe, calcolata}), cosi'
+// le nuove scelte passano dagli stessi adattatori, filtri, multipla e scheda partita delle sezioni della VM.
+//   calcio:    doppia chance, multigol, under, primo tempo, risultato esatto  (dagli xG e dal modello 1X2 della VM)
+//   pallavolo: risultato in set, handicap set, totale set                      (dalla probabilita' di vittoria)
+//   basket:    handicap e punti di squadra                                     (da scarto e punti previsti)
+// Le quote non ci sono: si mostra la quota equa (100 / probabilita'), calcolata.
+
+const num = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return v === null || v === undefined || v === "" || !Number.isFinite(n) ? null : n; };
+const r1 = (x) => Math.round(x * 10) / 10;
+const pc = (x) => r1(x * 100);
+const equa = (p) => (p > 0 ? Math.round(10000 / p) / 100 : null);
+const norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const chiave = (quando, casa, osp) => `${String(quando ?? "").slice(0, 10)}|${norm(casa)}|${norm(osp)}`;
+
+function righe(sec) {
+  const c = sec?.colonne || [];
+  return (sec?.righe || []).map((r) => Object.fromEntries(c.map((k, i) => [k, r[i]])));
+}
+
+// --- distribuzioni -----------------------------------------------------------------------------
+const poisson = (l, max) => { const p = [Math.exp(-l)]; for (let k = 1; k <= max; k++) p.push(p[k - 1] * l / k); return p; };
+
+// Probabilita' dei risultati (gol casa, gol ospite) con due Poisson sugli xG e la correzione di Dixon e Coles sui
+// punteggi bassi (0-0, 1-0, 0-1, 1-1), che con due Poisson indipendenti escono un po' sbagliati. rho = -0,13 e' il
+// valore tipico dei campionati europei. Restituisce una matrice normalizzata (somma 1).
+export function griglia(xgC, xgO, { rho = -0.13, max = 10 } = {}) {
+  if (!(xgC > 0) || !(xgO > 0)) return null;
+  const a = poisson(xgC, max), b = poisson(xgO, max), g = [];
+  let tot = 0;
+  for (let i = 0; i <= max; i++) {
+    g.push([]);
+    for (let j = 0; j <= max; j++) {
+      let t = 1;
+      if (i === 0 && j === 0) t = 1 - xgC * xgO * rho;
+      else if (i === 0 && j === 1) t = 1 + xgC * rho;
+      else if (i === 1 && j === 0) t = 1 + xgO * rho;
+      else if (i === 1 && j === 1) t = 1 - rho;
+      const p = Math.max(0, a[i] * b[j] * t);
+      g[i].push(p); tot += p;
+    }
+  }
+  return g.map((r) => r.map((p) => p / tot));
+}
+const somma = (g, f) => { let s = 0; g.forEach((r, i) => r.forEach((p, j) => { if (f(i, j)) s += p; })); return s; };
+
+// Funzione di ripartizione della normale standard (Abramowitz-Stegun 7.1.26, errore < 1e-7) e la sua inversa.
+export function phi(z) {
+  const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+  const e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2);
+  return z >= 0 ? (1 + e) / 2 : (1 - e) / 2;
+}
+export function phiInv(p) {
+  let lo = -8, hi = 8;
+  for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; if (phi(m) < p) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+// --- pallavolo: dal match al set ---------------------------------------------------------------
+// Al meglio dei cinque set, con la stessa probabilita' p di vincere ogni set.
+export const setDaP = (p) => { const q = 1 - p; return { "3-0": p ** 3, "3-1": 3 * p ** 3 * q, "3-2": 6 * p ** 3 * q ** 2, "2-3": 6 * q ** 3 * p ** 2, "1-3": 3 * q ** 3 * p, "0-3": q ** 3 }; };
+const vittoria = (p) => { const s = setDaP(p); return s["3-0"] + s["3-1"] + s["3-2"]; };
+// Probabilita' di vincere un set che rende quella di vincere la partita (ricerca per bisezione).
+export function pSet(pMatch) {
+  if (!(pMatch > 0 && pMatch < 1)) return null;
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (vittoria(m) < pMatch) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+// --- sezioni -----------------------------------------------------------------------------------
+const BASE = ["Date", "League", "Home", "Away"];
+const sezione = (id, titolo, sport, colonne, righe) => ({ id, titolo, sport, colonne, righe, calcolata: true });
+const piu = (a, b) => (b[1] > a[1] ? b : a);
+
+// 1X2 del modello della VM (favorita multi-modello o segno 1), dove c'e'; altrimenti dagli xG.
+function indice1x2(sections) {
+  const m = new Map();
+  for (const [id, c] of [["calcio_favorita", ["Ens 1%", "Ens X%", "Ens 2%"]], ["calcio_segno1", ["1 %", "X %", "2 %"]]]) {
+    for (const r of righe(sections.find((s) => s.id === id))) {
+      const p = c.map((k) => num(r[k]));
+      const k = chiave(r.Date, r.Home, r.Away);
+      if (p.every((x) => x !== null) && !m.has(k)) m.set(k, p.map((x) => x / 100));
+    }
+  }
+  return m;
+}
+
+export function sezioniCalcio(sections) {
+  const dati = righe(sections.find((s) => s.id === "calcio_dati"));
+  if (!dati.length) return [];
+  const m1x2 = indice1x2(sections);
+  const dc = [], mg = [], un = [], pt = [], es = [];
+  for (const d of dati) {
+    const xgC = num(d["xG H"]), xgO = num(d["xG A"]), base = [d.Date, d.League, d.Home, d.Away];
+    const g = griglia(xgC, xgO);
+    // doppia chance: dal modello 1X2 della VM se c'e', altrimenti dalla griglia
+    const p = m1x2.get(chiave(d.Date, d.Home, d.Away)) || (g && [somma(g, (i, j) => i > j), somma(g, (i, j) => i === j), somma(g, (i, j) => i < j)]);
+    if (p) {
+      const [p1, px, p2] = p, c = [["1X", p1 + px], ["X2", px + p2], ["12", p1 + p2]], b = c.reduce(piu);
+      dc.push([...base, pc(c[0][1]), pc(c[1][1]), pc(c[2][1]), b[0], pc(b[1]), equa(pc(b[1]))]);
+    }
+    if (g) {
+      // multigol: la fascia di tre risultati di gol consecutivi piu' probabile (0-2, 1-3, 2-4, 3-5)
+      const f = [[0, 2], [1, 3], [2, 4], [3, 5]].map(([a, z]) => [`${a}-${z}`, somma(g, (i, j) => i + j >= a && i + j <= z)]);
+      const b = f.reduce(piu);
+      mg.push([...base, ...f.map((x) => pc(x[1])), pc(somma(g, (i, j) => i + j >= 1 && i + j <= 4)), `Multigol ${b[0]}`, pc(b[1]), equa(pc(b[1]))]);
+      // primo tempo: nel calcio circa il 45% dei gol arriva nel primo tempo
+      const h = griglia(xgC * 0.45, xgO * 0.45);
+      const ht = [["1 1T", somma(h, (i, j) => i > j)], ["X 1T", somma(h, (i, j) => i === j)], ["2 1T", somma(h, (i, j) => i < j)],
+        ["Over 0.5 1T", somma(h, (i, j) => i + j >= 1)], ["Under 1.5 1T", somma(h, (i, j) => i + j <= 1)]];
+      const bh = ht.slice(3).reduce(piu);
+      pt.push([...base, ...ht.map((x) => pc(x[1])), bh[0], pc(bh[1]), equa(pc(bh[1]))]);
+      // risultato esatto: i tre piu' probabili
+      const ris = [];
+      g.forEach((r, i) => r.forEach((q, j) => ris.push([`${i}-${j}`, q])));
+      ris.sort((a, b2) => b2[1] - a[1]);
+      es.push([...base, ris[0][0], pc(ris[0][1]), equa(pc(ris[0][1])), `${ris[1][0]} (${pc(ris[1][1])}%)`, `${ris[2][0]} (${pc(ris[2][1])}%)`]);
+    }
+    // under: dalle probabilita' over del modello della VM (le stesse delle sezioni Over); la linea piu' bassa al 65%,
+    // altrimenti la piu' probabile
+    const ov = [["1.5", num(d["O1.5"])], ["2.5", num(d["O2.5"])], ["3.5", num(d["O3.5"])]];
+    if (ov.every(([, o]) => o !== null)) {
+      const u = ov.map(([l, o]) => [`Under ${l}`, (100 - o) / 100]);
+      const b = u.find((x) => x[1] >= 0.65) || u.reduce(piu);
+      un.push([...base, ...u.map((x) => pc(x[1])), b[0], pc(b[1]), equa(pc(b[1]))]);
+    }
+  }
+  return [
+    sezione("calcio_doppia", "Calcio: doppia chance", "calcio", [...BASE, "Prob. 1X %", "Prob. X2 %", "Prob. 12 %", "Scelta", "Prob %", "Quota equa"], dc),
+    sezione("calcio_multigol", "Calcio: multigol", "calcio", [...BASE, "Prob. 0-2 %", "Prob. 1-3 %", "Prob. 2-4 %", "Prob. 3-5 %", "Prob. 1-4 %", "Scelta", "Prob %", "Quota equa"], mg),
+    sezione("calcio_under", "Calcio: under", "calcio", [...BASE, "Prob. U1.5 %", "Prob. U2.5 %", "Prob. U3.5 %", "Scelta", "Prob %", "Quota equa"], un),
+    sezione("calcio_primo_tempo", "Calcio: primo tempo", "calcio", [...BASE, "Prob. 1 1T %", "Prob. X 1T %", "Prob. 2 1T %", "Prob. O0.5 1T %", "Prob. U1.5 1T %", "Scelta", "Prob %", "Quota equa"], pt),
+    sezione("calcio_esatto", "Calcio: risultato esatto", "calcio", [...BASE, "Scelta", "Prob %", "Quota equa", "Secondo", "Terzo"], es),
+  ].filter((s) => s.righe.length);
+}
+
+export function sezioniVolley(sections) {
+  const out = [];
+  for (const r of righe(sections.find((s) => s.id === "volley_tutte"))) {
+    const pm = num(r.p_home);
+    const p = pm === null ? null : pSet(pm > 1 ? pm / 100 : pm);
+    if (p === null) continue;
+    const s = setDaP(p), fav = p >= 0.5, f = fav ? r.home : r.away, o = fav ? r.away : r.home;
+    const meno = fav ? s["3-0"] + s["3-1"] : s["0-3"] + s["1-3"];             // favorita -1.5 set
+    const hand = meno >= 0.5 ? [`${f} -1.5 set`, meno] : [`${o} +1.5 set`, 1 - meno];
+    const over = s["3-1"] + s["1-3"] + s["3-2"] + s["2-3"];                     // almeno 4 set
+    const tot = over >= 0.5 ? ["Over 3.5 set", over] : ["Under 3.5 set", 1 - over];
+    out.push([r.date, r.league, r.home, r.away, pc(p), ...Object.values(s).map(pc), pc(over), hand[0], pc(hand[1]), tot[0], pc(tot[1])]);
+  }
+  return out.length ? [sezione("volley_set", "Pallavolo: set", "volley",
+    ["date", "league", "home", "away", "Prob. set casa %", "Prob. 3-0 %", "Prob. 3-1 %", "Prob. 3-2 %", "Prob. 2-3 %", "Prob. 1-3 %", "Prob. 0-3 %", "Prob. over 3.5 set %",
+      "Handicap", "Prob. handicap %", "Totale set", "Prob. totale %"], out)] : [];
+}
+
+// Linea a mezzo punto: la piu' lontana con probabilita' almeno pMin (f(l) = probabilita' sulla linea l).
+function linea(f, da, a, pMin) {
+  let best = null;
+  for (let l = da; l <= a; l += 1) if (f(l) >= pMin) best = l;
+  return best;
+}
+
+export function sezioniBasket(sections) {
+  const alt = new Map(righe(sections.find((s) => s.id === "basket_linee_alt")).map((r) => [chiave(r.date, r.home_team, r.away_team), r]));
+  const out = [];
+  for (const r of righe(sections.find((s) => s.id === "basket_favorite"))) {
+    const m = num(r.margin), t = num(r.total), pf = num(r.favorite_prob);
+    if (m === null || t === null) continue;
+    // deviazioni standard ricavate dagli stessi numeri del modello della VM: lo scarto dalla probabilita' della favorita,
+    // il totale dalla linea alternativa (che la VM pubblica con la sua probabilita'); altrimenti valori tipici NBA
+    const pFav = pf === null ? null : pf > 1 ? pf / 100 : pf;
+    const sm = pFav > 0.5 && pFav < 1 && Math.abs(m) > 0.5 ? Math.abs(m) / phiInv(pFav) : 13;
+    const a = alt.get(chiave(r.date, r.home_team, r.away_team)), lo = num(a?.alt_over_line), po = num(a?.alt_over_p);
+    const st = lo !== null && po > 0.5 && po < 1 && t > lo ? (t - lo) / phiInv(po > 1 ? po / 100 : po) : 20;
+    const casa = m >= 0, fav = casa ? r.home_team : r.away_team, dog = casa ? r.away_team : r.home_team, mm = Math.abs(m);
+    // handicap: la favorita con lo svantaggio piu' grande che resta al 65%; se non regge nemmeno -1.5, la sfavorita con +
+    const pMeno = (l) => phi((mm - l) / sm);
+    const lf = linea((k) => pMeno(k + 0.5), 1, 30, 0.65);
+    const hand = lf !== null ? [`${fav} -${lf + 0.5}`, pMeno(lf + 0.5)] : (() => {
+      const ld = [...Array(30).keys()].map((k) => k + 1.5).find((l) => phi((l - mm) / sm) >= 0.65) ?? 1.5;
+      return [`${dog} +${ld}`, phi((ld - mm) / sm)];
+    })();
+    // punti della favorita: over della linea piu' alta al 75%
+    const pts = (t + mm) / 2, sp = st / Math.SQRT2;
+    const lp = linea((k) => phi((pts - (k + 0.5)) / sp), 60, 180, 0.75);
+    const punti = lp !== null ? [`${fav} over ${lp + 0.5} punti`, phi((pts - (lp + 0.5)) / sp)] : null;
+    out.push([r.date, r.league, r.home_team, r.away_team, r1(m), r1(t), r1((t + m) / 2), r1((t - m) / 2), hand[0], pc(hand[1]),
+      punti?.[0] ?? "", punti ? pc(punti[1]) : ""]);
+  }
+  return out.length ? [sezione("basket_handicap", "Basket: handicap e punti squadra", "basket",
+    ["date", "league", "home_team", "away_team", "Scarto previsto", "Punti previsti", "Punti casa", "Punti ospite", "Handicap", "Prob. handicap %", "Punti squadra", "Prob. punti %"], out)] : [];
+}
+
+// --- corner: le partite di TotalCorner abbinate a quelle del calcio dell'app ---------------------------
+// La VM pubblica i corner di tutto il calendario di TotalCorner (centinaia di partite, nomi scritti a modo suo).
+// Restano quelle di calcio_dati (le partite che l'app mostra), con i nomi e il campionato di calcio_dati:
+// stesso giorno, orario entro 20 minuti, e per entrambe le squadre una parola importante in comune (o un nome
+// contenuto nell'altro: "Inter" / "Inter Milano").
+const GENERICHE = new Set(["fc", "cf", "sc", "ac", "as", "afc", "ssc", "club", "cd", "ca", "sv", "fk", "sk", "nk", "us", "ss", "calcio", "de", "the",
+  "real", "sporting", "united", "city", "town", "athletic", "atletico", "deportivo", "union", "olympique", "racing", "1", "2", "ii", "b", "al"]);
+const LETTERE = { "ı": "i", "ß": "ss", "ø": "o", "æ": "ae", "đ": "d", "ł": "l", "œ": "oe" };
+const pulito = (s) => norm(String(s ?? "").toLowerCase().replace(/[ıßøæđłœ]/g, (c) => LETTERE[c]));
+const tokens = (s) => pulito(s).split(" ").filter((t) => t.length >= 3 && !GENERICHE.has(t));
+// Stessa squadra con certezza: nome uguale o contenuto nell'altro, o una parola importante (4+ lettere) in comune.
+function stessaSquadra(a, b) {
+  const na = pulito(a).replace(/ /g, ""), nb = pulito(b).replace(/ /g, "");
+  if (na && nb && (na === nb || (Math.min(na.length, nb.length) >= 5 && (na.includes(nb) || nb.includes(na))))) return true;
+  const tb = new Set(tokens(b));
+  return tokens(a).some((t) => t.length >= 4 && tb.has(t));
+}
+// Somiglianza piu' larga, accettata solo se l'altra squadra della partita coincide con certezza: abbreviazioni
+// ("Man City" / "Manchester City", "Wolves" / "Wolverhampton"), nomi tradotti ("Barcelona" / "Barcellona"),
+// sigle ("PSG" / "Paris Saint Germain").
+function simile(a, b) {
+  const ta = pulito(a).split(" ").filter(Boolean), tb = pulito(b).split(" ").filter(Boolean);
+  const sigla = (t) => t.map((x) => x[0]).join("");
+  if (ta.length === 1 && ta[0].length >= 3 && sigla(tb) === ta[0]) return true;
+  if (tb.length === 1 && tb[0].length >= 3 && sigla(ta) === tb[0]) return true;
+  const pre = (x, y) => { let k = 0; while (k < x.length && k < y.length && x[k] === y[k]) k++; return k; };
+  return ta.some((x) => x.length >= 3 && !GENERICHE.has(x) && tb.some((y) => y.length >= 3 && !GENERICHE.has(y) && pre(x, y) >= Math.min(4, x.length, y.length)));
+}
+const minuti = (q) => { const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(q ?? "")); return m ? [m[1], Number(m[2]) * 60 + Number(m[3])] : null; };
+
+// traccia (facoltativa) riceve le coppie [partita dell'app, partita di TotalCorner]: serve a controllare gli abbinamenti.
+export function sezioneCorner(sections, traccia = null) {
+  const sc = sections.find((s) => s.id === "calcio_corner");
+  const dati = righe(sections.find((s) => s.id === "calcio_dati"));
+  if (!sc || !dati.length) return null;
+  const per = new Map();
+  for (const d of dati) { const t = minuti(d.Date); if (t) per.set(t[0], [...(per.get(t[0]) || []), [t[1], d]]); }
+  const out = [], usate = new Set();
+  for (const r of righe(sc)) {
+    const t = minuti(r.date);
+    if (!t) continue;
+    const vicine = (per.get(t[0]) || []).filter(([m, x]) => Math.abs(m - t[1]) <= 20 && !usate.has(x)).map(([, x]) => x);
+    const d = vicine.find((x) => stessaSquadra(x.Home, r.home) && stessaSquadra(x.Away, r.away))
+      || vicine.find((x) => (stessaSquadra(x.Home, r.home) && simile(x.Away, r.away)) || (stessaSquadra(x.Away, r.away) && simile(x.Home, r.home)));
+    if (!d) continue;
+    usate.add(d);
+    traccia?.push([`${d.Home} - ${d.Away}`, `${r.home} - ${r.away}`]);
+    out.push([d.Date, d.League, d.Home, d.Away, r["Linea book"], r["Corner attesi"], r.Over, r["Prob. over %"], r.Under, r["Prob. under %"],
+      r["Prob. O8.5 %"], r["Prob. O9.5 %"], r["Prob. O10.5 %"]]);
+  }
+  return sezione("calcio_corner", "Calcio: corner", "calcio", [...BASE, "Linea book", "Corner attesi", "Over", "Prob. over %", "Under", "Prob. under %",
+    "Prob. O8.5 %", "Prob. O9.5 %", "Prob. O10.5 %"], out);
+}
+
+// Tutte le sezioni calcolate dall'app.
+export const sezioniMercati = (sections) => [...sezioniCalcio(sections), ...sezioniVolley(sections), ...sezioniBasket(sections)];
+
+// Le sezioni della VM con i mercati dell'app; i corner della VM diventano quelli abbinati alle partite dell'app.
+export function conMercati(vm) {
+  const corner = sezioneCorner(vm);
+  return [...vm.filter((s) => s.id !== "calcio_corner"), ...sezioniMercati(vm), ...(corner?.righe.length ? [corner] : [])];
+}

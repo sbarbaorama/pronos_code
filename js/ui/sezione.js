@@ -11,7 +11,19 @@ import { renderTutte } from "./tutte.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra, cambiaExtra, nessunaExtra } from "./colonne.js";
 
 const NASCOSTE = ["scelte", "calcio_dati", "volley_tutte"];
-export const lista = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"));
+// Ordine e gruppo delle sezioni nel menu, sport per sport. Una sezione nuova della VM va in fondo al suo sport, in "Altre".
+export const GRUPPI_SEZIONI = {
+  tutte_calcio: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
+  calcio_over15: "Gol", calcio_under: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol",
+  calcio_corner: "Corner", calcio_candidate: "Bollette",
+  tutte_basket: "Partite", basket_favorite: "Esito", basket_handicap: "Punti", basket_linee_alt: "Punti", basket_candidate: "Bollette",
+  tutte_volley: "Partite", volley_giocate: "Esito", volley_quote_basse: "Esito", volley_set: "Set", volley_candidate: "Bollette",
+};
+const ORDINE_SEZIONI = Object.keys(GRUPPI_SEZIONI);
+const posSezione = (id) => { const i = ORDINE_SEZIONI.indexOf(id); return i < 0 ? 999 : i; };
+export const gruppoSezione = (s) => GRUPPI_SEZIONI[s.id] || "Altre";
+export const lista = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"))
+  .map((s, i) => [s, i]).sort(([a, i], [b, j]) => posSezione(a.id) - posSezione(b.id) || i - j).map(([s]) => s);
 export const sezione = () => lista().find((s) => s.id === state.sec) || lista().find((s) => s.righe.length) || lista()[0] || null;
 
 // Gambe di una bolletta della VM, con orario e, se la stessa scelta e' nel pool, probabilita', sport e lega.
@@ -85,8 +97,18 @@ function tabella(sec, rows, sort) {
   return `<div class="tabella-box"><table class="griglia" data-tab="${esc(sec.id)}"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 
-// Sul telefono: la scelta in evidenza, gli altri dati a richiesta.
-const schede = (sec, rows) => `<div class="schede">${rows.map(({ riga, r }) => cardScelta(r, `<details class="altro"><summary>Dettagli</summary>${dettaglioRiga(sec, riga)}</details>`)).join("")}</div>`;
+// Sul telefono: una riga corta per scelta; i dati della riga sono nella scheda della partita.
+const schede = (sec, rows) => `<div class="schede">${rows.map(({ r }) => cardScelta(r)).join("")}</div>`;
+
+// Per la scheda della partita: le righe delle sezioni su quella partita, ognuna con tutti i suoi dati.
+export function righeDellaPartita(ref) {
+  const out = [];
+  for (const sec of lista()) {
+    if (sec.tutte || sec.gambe) continue;
+    for (const riga of sec.righe) if (sceltaDaRiga(sec, riga, state.indice).ref === ref) out.push({ titolo: sec.titolo, html: dettaglioRiga(sec, riga) });
+  }
+  return out;
+}
 
 export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");

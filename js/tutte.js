@@ -3,6 +3,10 @@
 import { norm as normA, pulisciLega, trovaAlias } from "./alias.js";
 import { rigaSquadraGen, coppa } from "./classifiche.js";
 import { parole } from "./abbina.js";
+import { FONTI_SENZA_STORICO } from "./builder.js";
+
+// La scelta della VM piu' probabile: i mercati calcolati dall'app (doppia chance, corner...) non fanno da pronostico.
+export const dellaVm = (scelte) => scelte.find((r) => !(r.fonti?.length && r.fonti.every((f) => FONTI_SENZA_STORICO.has(f)))) || null;
 
 const num = (v) => { const s = String(v ?? "").trim().replace(",", "."); const n = Number(s); return s !== "" && Number.isFinite(n) ? n : null; };
 const norm = (s) => String(s ?? "").trim().toLowerCase();
@@ -120,7 +124,7 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
         if (book[q]) v[q] = book[q];
         else if (v[pk] !== null && v[pk] !== undefined) { v[q] = equa(v[pk]); stima.add(q); }
       }
-      let pron = p ? daScelta(p.scelte[0]) : null;
+      let pron = p ? daScelta(dellaVm(p.scelte)) : null;
       if (!pron) {
         const cand = [["1", "1X2", v.p1, v.q1, "q1"], ["X", "1X2", v.px, v.qx, "qx"], ["2", "1X2", v.p2, v.q2, "q2"], ["Over 1.5", "Over/Under", v.o15, v.qo15, "qo15"]].filter((c) => c[2] !== null && c[2] !== undefined);
         if (cand.length) {
@@ -182,7 +186,7 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
     const pos0 = p.scelte.find((s) => s.posC !== null && s.posC !== undefined) || {};
     const lega = p.lega;
     return { quando: p.quando, giorno: p.giorno, lega, partita: p.partita, ref: p.ref, v, stima, vinc, ou,
-      pron: sport === "volley" ? vinc : daScelta(p.scelte[0]),
+      pron: sport === "volley" ? vinc : daScelta(dellaVm(p.scelte)),
       cl: { c: rigaClassifica(cl, sport, lega, c, pos0.posC ?? null), o: rigaClassifica(cl, sport, lega, o, pos0.posO ?? null) } };
   }).sort((a, b) => String(a.quando).localeCompare(String(b.quando)) || a.partita.localeCompare(b.partita));
 }

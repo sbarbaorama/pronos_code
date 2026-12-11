@@ -554,3 +554,29 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 .schede>.sc:nth-child(even){background:var(--fascia)}
 .schede>.sc.sel{background:var(--sel)}
 .schede>.tutte-sc{padding-inline:10px}
+/* righe corte delle partite: tutta la riga apre la scheda della partita, la casella resta la multipla */
+.riga-p{position:relative}
+.riga-p .sc-c{padding-block:7px;gap:1px}
+.riga-p .sc-p{font-size:15px;line-height:1.25}
+.riga-p .sc-p .lk::after{content:"";position:absolute;inset:0}
+.riga-p .sc-p .lk:active{transform:none}/* spostato, il pulsante restringerebbe l'area toccabile alla sola scritta */
+.riga-p .sc-p .lk:focus-visible{outline:0}.riga-p .sc-p .lk:focus-visible::after{outline:2px solid var(--accento);outline-offset:-2px}
+.riga-p .sc-chk,.riga-p .pron-chk{position:relative;z-index:1}
+.riga-p .sc-s,.riga-p .sc-s .sc-n{flex-direction:row;align-items:baseline;flex-wrap:nowrap}
+.riga-p .sc-pk{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.riga-p .sc-n{gap:10px;font-family:var(--stretto);font-size:15px}.riga-p .sc-n .q{font-weight:600}
+.riga-p .tutte-pron{margin-top:2px}
+.riga-p:hover{background-color:var(--hover)}
+/* scheda della partita: mercati raggruppati */
+#par-corpo>h4{margin:6px 0 -4px;padding-top:8px;border-top:2px solid var(--filo);font:700 12px var(--stretto);text-transform:uppercase;letter-spacing:.06em}
+#par-corpo>h4 small{font-weight:600;letter-spacing:.02em;text-transform:none;margin-left:4px}
+.mercato h5{margin:10px 0 0;font:600 11px var(--stretto);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.mercato h5 small{font-size:11px;margin-left:3px}
+.mercato .schede{border-top:1px solid var(--line)}
+.mercato .sc-n{font-family:var(--stretto);font-size:15px;align-items:baseline}
+.par-tutte .tutte-pron:first-child{margin-top:0}
+#par-corpo details.altro{border-bottom:1px solid var(--line2)}#par-corpo details.altro summary{padding:9px 0;font-size:13px;color:var(--ink);font-weight:600}
+#par-corpo details.altro .numeri{margin-bottom:10px}
+/* menu delle sezioni: sottotitoli per tipo (Esito, Gol, Corner...) */
+.gruppo h5.sotto{margin:8px 0 2px;padding:0 10px;font:600 10px var(--stretto);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.gruppo h4+h5.sotto{margin-top:2px}
