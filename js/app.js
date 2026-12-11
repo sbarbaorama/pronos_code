@@ -1,11 +1,11 @@
 // Avvio dell'app: lettura dei dati, navigazione, ricerca, impostazioni e smistamento degli eventi.
 import { $, esc, ico, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, fmtQuando, plur } from "./ui/base.js";
-import { buildSections, nascondiIniziate, statoDati, leghePartite } from "./model.js";
+import { buildSections, nascondiIniziate, statoDati, leghePartite, nomeLega } from "./model.js";
 import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
 import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaPosizione } from "./classifiche.js";
 import { abbinaTutte } from "./abbina.js";
-import { decoraLeghe, indicePaesi } from "./bandiere.js";
+import { decoraLeghe, indicePaesi, legaClassifica } from "./bandiere.js";
 import { tuttePartite } from "./tutte.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { caricaSalvate } from "./salvate.js";
@@ -171,8 +171,8 @@ function renderRicerca() {
   const squadre = [...state.class.leghe.flatMap((l) => l.righe.map((r) => ({ t: r.squadra, l, pos: r.pos, sport: "calcio" }))),
     ...["basket", "volley"].flatMap((s) => state.class2[s].leghe.flatMap((l) => l.righe.map((r) => ({ t: r[l.colonne.indexOf("Squadra")], l, pos: r[l.colonne.indexOf("Pos")], sport: s }))))]
     .filter((x) => String(x.t).toLowerCase().includes(q)).slice(0, 5);
-  box.innerHTML = (p.length ? `<h4>Partite</h4>${p.map((x) => `<button type="button" role="option" data-az="cerca-partita" data-ref="${esc(x.ref)}"><span>${ICONE[x.sport] || ""} <b>${esc(x.partita)}</b></span><small>${esc(fmtQuando(x.quando))} · ${esc(x.lega)} · ${plur(x.scelte.length, "pronostico", "pronostici")}</small></button>`).join("")}` : "")
-    + (squadre.length ? `<h4>Classifiche</h4>${squadre.map((x) => `<button type="button" role="option" data-az="cerca-squadra" data-s="${x.sport}" data-id="${esc(x.l.id)}"><span>${ICONE[x.sport]} <b>${esc(x.t)}</b></span><small>${esc(x.pos)}ª in ${esc(x.l.lega)}</small></button>`).join("")}` : "")
+  box.innerHTML = (p.length ? `<h4>Partite</h4>${p.map((x) => `<button type="button" role="option" data-az="cerca-partita" data-ref="${esc(x.ref)}"><span>${ICONE[x.sport] || ""} <b>${esc(x.partita)}</b></span><small>${esc(fmtQuando(x.quando))} · ${esc(nomeLega(x.lega))} · ${plur(x.scelte.length, "pronostico", "pronostici")}</small></button>`).join("")}` : "")
+    + (squadre.length ? `<h4>Classifiche</h4>${squadre.map((x) => `<button type="button" role="option" data-az="cerca-squadra" data-s="${x.sport}" data-id="${esc(x.l.id)}"><span>${ICONE[x.sport]} <b>${esc(x.t)}</b></span><small>${esc(x.pos)}ª in ${esc(legaClassifica(x.l))}</small></button>`).join("")}` : "")
     || '<div class="vuoto">Nessun risultato.</div>';
   box.hidden = false;
 }

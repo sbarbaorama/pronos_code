@@ -197,7 +197,18 @@ test("nomeLega: bandiera al posto della sigla; sigla dove la bandiera manca o no
   assert.equal(nomeLega("🇵🇱 TAURON Liga Women (PL)"), "🇵🇱 TAURON Liga Women");
   assert.equal(nomeLega("🇧🇷 Serie A (BR)"), "🇧🇷 Serie A");
   assert.equal(nomeLega("🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League (ENG)"), "🇬🇧 Premier League (ENG)");
-  assert.equal(nomeLega("Serie A (IT)"), "Serie A (IT)");
+  // senza bandiera ma con la sigla (la pallavolo arriva cosi'): la bandiera si aggiunge dalla sigla
+  assert.equal(nomeLega("Serie A (IT)"), "🇮🇹 Serie A");
+  assert.equal(nomeLega("Divizia A1 Women (RO)"), "🇷🇴 Divizia A1 Women");
+  assert.equal(nomeLega("Championship (SCO)"), "🇬🇧 Championship (SCO)");
+  assert.equal(nomeLega("Serie A"), "Serie A");                 // nessuna sigla: resta com'e'
+});
+
+test("legaClassifica: bandiera dal paese delle classifiche", async () => {
+  const { legaClassifica } = await import("../js/bandiere.js");
+  assert.equal(legaClassifica({ paese: "Italy", lega: "Serie A" }), "🇮🇹 Serie A");
+  assert.equal(legaClassifica({ paese: "Europe", lega: "CEV Champions League" }), "🇪🇺 CEV Champions League");
+  assert.equal(legaClassifica({ paese: "", lega: "Lega X" }), "Lega X");
 });
 
 import { diCoppa, quanteCoppe } from "../js/model.js";

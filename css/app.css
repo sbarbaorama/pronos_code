@@ -5,14 +5,14 @@
 @font-face{font-family:"Archivo Narrow";font-style:normal;font-weight:400 700;font-display:swap;src:url("../fonts/archivo-narrow-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Bandiere";font-display:swap;src:url("../fonts/twemoji-flags.woff2") format("woff2");unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E007F}
 :root{color-scheme:light;--testo:"Bandiere","Archivo",system-ui,sans-serif;--stretto:"Bandiere","Archivo Narrow","Archivo",system-ui,sans-serif;
-  --bg:#f6dcd2;--card:#fbeee9;--alt:#f8e3da;--ink:#16120f;--muted:#6b5a52;--line:#d6a594;--line2:#ebc6b8;--filo:#16120f;--schermo:#16120f80;--bianco:#ffffff;
+  --bg:#f6dcd2;--card:#fbeee9;--alt:#f8e3da;--ink:#16120f;--muted:#6b5a52;--line:#d6a594;--line2:#ebc6b8;--filo:#16120f;--schermo:#16120f80;--bianco:#ffffff;--fascia:#f5dace;
   --top:#16120f;--top-ink:#fbeee9;--top-muted:#d8b9ad;--accento:#16120f;--velo:#f1d0c3;--sel:#fffaf7;--hover:#f9e5dd;--rosso:#c4122f;--vinto:#14713f;--perso:#a3122b;--pari:#e0a400;--pari-ink:#3d2c00;--pronta:#1a9a5b;--attesa:#d99a1c;--su-rosso:#fff;--top-avviso:#ffd27a;
   --calcio:#14713f;--basket:#a3470a;--volley:#1f47b8;--misto:#6d32c9;--acc:var(--accento);
   --pos:#14713f;--neg:#a3122b;--ok-bg:#d6e9d3;--ok:#14532d;--med-bg:#f6e0a6;--med:#614100;--no-bg:#f2c3c0;--no:#86121f;--gia-bg:#fae7b5;--gia:#5a4100;--gia-l:#dcbd66;--barra:rgba(22,18,15,.11);--labbro:#b58370;--ombra:0 12px 32px rgba(22,18,15,.2);--primario-h:#3a2f2a}
-@media (prefers-color-scheme:dark){:root:not([data-tema=chiaro]){color-scheme:dark;--schermo:#00000080;--bg:#151110;--card:#1e1816;--alt:#241d1a;--ink:#f6dcd2;--muted:#bea398;--line:#4d3b35;--line2:#342925;--filo:#f6dcd2;
+@media (prefers-color-scheme:dark){:root:not([data-tema=chiaro]){color-scheme:dark;--schermo:#00000080;--fascia:#2c2320;--bg:#151110;--card:#1e1816;--alt:#241d1a;--ink:#f6dcd2;--muted:#bea398;--line:#4d3b35;--line2:#342925;--filo:#f6dcd2;
   --top:#0b0908;--top-ink:#fbeee9;--top-muted:#bea398;--accento:#f6dcd2;--velo:#3b2c27;--sel:#2d2320;--hover:#2a211e;--rosso:#ff6b7f;--vinto:#2f9e62;--perso:#e0485f;--pari:#e8b52a;--pari-ink:#2a1e00;--pronta:#3fbf7f;--attesa:#e8a93a;--su-rosso:#151110;--top-avviso:#ffd27a;
   --calcio:#62cf90;--basket:#f0a35e;--volley:#93b4ff;--misto:#c4a4ff;--pos:#70d69d;--neg:#ff8c98;--ok-bg:#183b29;--ok:#93e2b8;--med-bg:#44360f;--med:#f2cf7a;--no-bg:#4b1f23;--no:#ffb3b5;--gia-bg:#3a300f;--gia:#f2d98a;--gia-l:#5c4c18;--barra:rgba(246,220,210,.13);--labbro:#0b0908;--ombra:0 12px 32px rgba(0,0,0,.55);--primario-h:#ffffff}}
-:root[data-tema=scuro]{color-scheme:dark;--schermo:#00000080;--bg:#151110;--card:#1e1816;--alt:#241d1a;--ink:#f6dcd2;--muted:#bea398;--line:#4d3b35;--line2:#342925;--filo:#f6dcd2;
+:root[data-tema=scuro]{color-scheme:dark;--schermo:#00000080;--fascia:#2c2320;--bg:#151110;--card:#1e1816;--alt:#241d1a;--ink:#f6dcd2;--muted:#bea398;--line:#4d3b35;--line2:#342925;--filo:#f6dcd2;
   --top:#0b0908;--top-ink:#fbeee9;--top-muted:#bea398;--accento:#f6dcd2;--velo:#3b2c27;--sel:#2d2320;--hover:#2a211e;--rosso:#ff6b7f;--vinto:#2f9e62;--perso:#e0485f;--pari:#e8b52a;--pari-ink:#2a1e00;--pronta:#3fbf7f;--attesa:#e8a93a;--su-rosso:#151110;--top-avviso:#ffd27a;
   --calcio:#62cf90;--basket:#f0a35e;--volley:#93b4ff;--misto:#c4a4ff;--pos:#70d69d;--neg:#ff8c98;--ok-bg:#183b29;--ok:#93e2b8;--med-bg:#44360f;--med:#f2cf7a;--no-bg:#4b1f23;--no:#ffb3b5;--gia-bg:#3a300f;--gia:#f2d98a;--gia-l:#5c4c18;--barra:rgba(246,220,210,.13);--labbro:#0b0908;--ombra:0 12px 32px rgba(0,0,0,.55);--primario-h:#ffffff}
 *{box-sizing:border-box}
@@ -548,3 +548,9 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
   .boll header label{display:inline-flex;align-items:center;gap:8px;min-height:44px}
   .tutte-sc .pron-chk{padding:11px;margin:-11px -2px -11px -11px}
 }
+/* schede delle partite (telefono): una fascia di rosa chiaro e una di rosa piu' carico, alternate, per separare
+   bene una partita dall'altra; la scheda nella multipla resta del colore «scelta» */
+.schede>.sc:nth-child(odd){background:var(--card)}
+.schede>.sc:nth-child(even){background:var(--fascia)}
+.schede>.sc.sel{background:var(--sel)}
+.schede>.tutte-sc{padding-inline:10px}

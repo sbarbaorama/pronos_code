@@ -13,7 +13,7 @@ const SIGLE = {
   qatar: "QA", "united arab emirates": "AE", japan: "JP", "south korea": "KR", "korea republic": "KR", china: "CN", australia: "AU",
   usa: "US", "united states": "US", canada: "CA", mexico: "MX", brazil: "BR", argentina: "AR", chile: "CL", colombia: "CO",
   uruguay: "UY", paraguay: "PY", peru: "PE", ecuador: "EC", egypt: "EG", morocco: "MA", "south africa": "ZA", india: "IN",
-  estonia: "EE", latvia: "LV", lithuania: "LT", luxembourg: "LU", malta: "MT", albania: "AL", georgia: "GE", kazakhstan: "KZ",
+  europe: "EU", estonia: "EE", latvia: "LV", lithuania: "LT", luxembourg: "LU", malta: "MT", albania: "AL", georgia: "GE", kazakhstan: "KZ",
 };
 const SOTTO = { ENG: "eng", SCO: "sct", WAL: "wls" };
 
@@ -25,6 +25,12 @@ export function bandiera(sigla) {
 }
 
 export const siglaPaese = (paese) => SIGLE[norm(paese)] || "";
+
+// Campionato delle classifiche ({lega, paese}) con la bandiera davanti, se il paese e' noto: "🇮🇹 Serie A".
+export const legaClassifica = (l) => {
+  const b = bandiera(siglaPaese(l?.paese));
+  return b ? `${b} ${l.lega}` : String(l?.lega ?? "");
+};
 
 // Indice dalle classifiche di calcio ({leghe: [{paese, lega, righe: [{squadra}]}]}).
 export function indicePaesi(classifiche) {

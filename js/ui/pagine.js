@@ -14,6 +14,7 @@ import { commuta, ha, inPreferiti } from "../preferiti.js";
 state.bollino = load("pronos.bollino", "");
 state.giornoOggi = load("pronos.giorno", "oggi");
 import { lista } from "./sezione.js";
+import { legaClassifica } from "../bandiere.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
 
 // --- Oggi --------------------------------------------------------------------------------------
@@ -111,7 +112,7 @@ function apriClassifica(i) {
   const g = legheAperte[i];
   if (!g) return;
   const dl = $("dlg-classifica");
-  $("cla-corpo").innerHTML = `<div class="s">Classifica</div><h3 id="cla-titolo">${esc(g.lega.lega)}${g.lega.paese ? ` <small>${esc(g.lega.paese)}</small>` : ""}</h3>
+  $("cla-corpo").innerHTML = `<div class="s">Classifica</div><h3 id="cla-titolo">${esc(legaClassifica(g.lega))}${g.lega.paese ? ` <small>${esc(g.lega.paese)}</small>` : ""}</h3>
     <p class="aiuto">In evidenza ${esc(g.squadre.join(" e "))}. Chiudi per tornare alla partita.</p>${tabellaLega(g, g.righe)}`;
   if (!dl.open) dl.showModal();
   $("cla-corpo").scrollTop = 0;
@@ -138,7 +139,7 @@ export function renderPartita() {
     const g = legheAperte.find((x) => x.lega === c.lega);
     if (g) { g.righe.push(c.riga); g.squadre.push(t); } else legheAperte.push({ lega: c.lega, sport: c.sport, righe: [c.riga], squadre: [t] });
   }
-  const bottoniCl = legheAperte.length ? `<div class="riga cla-apri">${legheAperte.map((g, i) => `<button type="button" data-az="partita-classifica" data-i="${i}">${ico("classifiche")} Classifica${legheAperte.length > 1 ? ` ${esc(g.lega.lega)}` : ""}</button>`).join("")}</div>` : "";
+  const bottoniCl = legheAperte.length ? `<div class="riga cla-apri">${legheAperte.map((g, i) => `<button type="button" data-az="partita-classifica" data-i="${i}">${ico("classifiche")} Classifica${legheAperte.length > 1 ? ` ${esc(legaClassifica(g.lega))}` : ""}</button>`).join("")}</div>` : "";
   const met = METRICHE.filter((x) => r0[`m_${x.k}`] !== null && r0[`m_${x.k}`] !== undefined);
   $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${esc(fmtQuando(p.quando))} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
     <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>${bottoniCl}

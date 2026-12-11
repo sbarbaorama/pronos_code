@@ -1,8 +1,9 @@
 // Classifiche di calcio, NBA e pallavolo, e abbinamento a mano delle squadre non trovate.
-import { $, esc, state, save, repo, azioni, cambi, warn, toast, disegna, plur, vuoto, scheletro, telefono } from "./base.js";
+import { $, esc, state, save, repo, azioni, cambi, warn, toast, disegna, plur, vuoto, scheletro, telefono, nomeLega } from "./base.js";
 import { tabella, squadreSenzaPosizione, ordinaLeghe } from "../classifiche.js";
 import { salvaAlias, chiaveAlias, norm, pulisciLega } from "../alias.js";
 import { messaggioErrore } from "../repo.js";
+import { legaClassifica } from "../bandiere.js";
 
 const VISTE = [["tutto", "Tutto"], ["totale", "Totale"], ["casa", "Casa"], ["fuori", "Trasferta"]];
 const SPORT = [["calcio", "Calcio"], ["basket", "NBA"], ["volley", "Pallavolo"]];
@@ -17,10 +18,12 @@ const squadraTel = (nome, lega, f) => `<td class="cl-sq">${esc(nome)}${lega ? `<
 function compatta(intest, righe) {
   return { html: `<thead><tr>${intest.map(([t, c]) => `<th class="${c}">${esc(t)}</th>`).join("")}</tr></thead><tbody>${righe.join("")}</tbody>` };
 }
+// I menu a tendina usano il font del sistema: su Windows le bandiere diventerebbero due lettere, li' restano senza.
+const bandiereNeiMenu = !/Windows/i.test(globalThis.navigator?.userAgent || "");
 const opzioni = (leghe, scelta) => {
   const per = new Map();
   for (const l of ordinaLeghe(leghe)) per.set(l.paese, [...(per.get(l.paese) || []), l]);
-  return [...per.entries()].map(([p, ls]) => `<optgroup label="${esc(p || "Altri")}">${ls.map((l) => `<option value="${esc(l.id)}"${l.id === scelta ? " selected" : ""}>${esc(l.lega)}</option>`).join("")}</optgroup>`).join("");
+  return [...per.entries()].map(([p, ls]) => `<optgroup label="${esc(p || "Altri")}">${ls.map((l) => `<option value="${esc(l.id)}"${l.id === scelta ? " selected" : ""}>${esc(bandiereNeiMenu ? legaClassifica(l) : l.lega)}</option>`).join("")}</optgroup>`).join("");
 };
 const aggiornata = (leghe) => {
   const a = leghe.map((l) => l.aggiornata).filter(Boolean).sort()[0];
@@ -30,7 +33,7 @@ const aggiornata = (leghe) => {
 function calcio(leghe, q) {
   const { vista } = state.cl, base = vista === "tutto" ? "totale" : vista;
   const scelte = q ? leghe : leghe.filter((l) => l.id === state.cl.lega);
-  const righe = scelte.flatMap((l) => tabella(l, base).filter((r) => !q || r.squadra.toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ ...r, lega: l.lega, n: l.righe.length, n_: r.n })));
+  const righe = scelte.flatMap((l) => tabella(l, base).filter((r) => !q || r.squadra.toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ ...r, lega: legaClassifica(l), n: l.righe.length, n_: r.n })));
   const notaBase = (base !== "totale" ? `Solo i risultati ${base === "casa" ? "in casa" : "in trasferta"}: 3 punti per vittoria, 1 per pareggio. ` : "") + "Verde: prime quattro. Rosso: ultime tre. Forma: ultima partita a destra." + aggiornata(scelte);
   if (telefono()) {
     const t = compatta([["Pos", "cl-n"], ["Squadra", "cl-sq"], ["Pt", "cl-n"], ["G", "cl-n"], ["V-N-P", "cl-n"], ["DR", "cl-n"]],
@@ -52,7 +55,7 @@ function calcio(leghe, q) {
 function generica(leghe, sport, q) {
   const scelte = q ? leghe : leghe.filter((l) => l.id === state.cl[`cl_${sport}`]), colonne = leghe[0].colonne;
   const classe = (c) => (c === "Squadra" ? "cl-sq" : c === "Forma" ? "cl-f" : "cl-n");
-  const righe = scelte.flatMap((l) => { const si = l.colonne.indexOf("Squadra"); return l.righe.filter((r) => !q || String(r[si]).toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ lega: l.lega, r, cols: l.colonne, n: l.righe.length })); });
+  const righe = scelte.flatMap((l) => { const si = l.colonne.indexOf("Squadra"); return l.righe.filter((r) => !q || String(r[si]).toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ lega: legaClassifica(l), r, cols: l.colonne, n: l.righe.length })); });
   const cella = (c, v, n) => (c === "Forma" ? forma(v) : `<td class="${classe(c)}${c === "Pos" ? ` cl-pos${zona(Number(v), n)}` : ""}">${esc(v)}</td>`);
   const head = `<tr>${colonne.map((c) => `<th class="${classe(c)}">${esc(c)}</th>${q && c === "Squadra" ? '<th class="cl-l">Lega</th>' : ""}`).join("")}</tr>`;
   const body = righe.map(({ lega, r, cols, n }) => `<tr>${cols.map((c, i) => cella(c, r[i], n) + (q && c === "Squadra" ? `<td class="cl-l">${esc(lega)}</td>` : "")).join("")}</tr>`).join("");
@@ -115,7 +118,7 @@ function renderAlias() {
   box.innerHTML = (mancanti.length ? `<div class="card alias"><h3>Squadre da abbinare a mano (${mancanti.length})</h3><p class="aiuto">Scegli la squadra giusta: l'abbinamento viene ricordato e vale su ogni dispositivo.</p><ul>${righe}</ul></div>` : "")
     + (proposte ? `<div class="card alias"><h3>Da confermare (${auto.proposte.length})</h3><p class="aiuto">Nome trovato in un altro campionato dello stesso paese: probabilmente giusto, ma controlla.</p><ul>${proposte}</ul></div>` : "")
     + (automatici ? gruppo("auto", `Abbinati in automatico (${auto.sicuri.size - [...auto.sicuri.keys()].filter((k) => state.alias.has(k)).length})`, `<p class="aiuto">Stesso campionato e una sola squadra con quel nome. Se uno è sbagliato premi «Non è giusto» e lo abbini a mano.</p><ul>${automatici}</ul>`) : "")
-    + (senza.length ? gruppo("senza", `Campionati senza classifica (${perLega.length})`, `<p class="aiuto">La VM non pubblica una classifica per questi campionati: le loro squadre restano senza posizione.</p><ul>${perLega.map((l) => `<li><span>${esc(l)} <small>${plur(senza.filter((x) => x.lega === l).length, "squadra", "squadre")}</small></span></li>`).join("")}</ul>`) : "")
+    + (senza.length ? gruppo("senza", `Campionati senza classifica (${perLega.length})`, `<p class="aiuto">La VM non pubblica una classifica per questi campionati: le loro squadre restano senza posizione.</p><ul>${perLega.map((l) => `<li><span>${esc(nomeLega(l))} <small>${plur(senza.filter((x) => x.lega === l).length, "squadra", "squadre")}</small></span></li>`).join("")}</ul>`) : "")
     + (salvati.length ? gruppo("salvati", `Abbinamenti fatti a mano (${salvati.length})`, `<ul>${fatti}</ul>`) : "");
 }
 

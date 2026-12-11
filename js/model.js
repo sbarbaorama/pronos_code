@@ -1,4 +1,5 @@
 // Dati dell'app: sezioni dal feed della VM (sezioni.json) + TotalCorner live e bollette (pronostici.json).
+import { bandiera } from "./bandiere.js";
 
 const HEAD = ["Data", "Partita", "Lega", "Pronostico", "Quota", "Prob. %"];
 
@@ -39,7 +40,11 @@ function fromItems(id, titolo, sport, items, giorni) {
 const BANDIERA = /^(\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007F}]+|\p{Extended_Pictographic}\uFE0F?)\s*/u;
 export const nomeLega = (s) => {
   const t = String(s ?? "").trim(), m = BANDIERA.exec(t);
-  if (!m) return t;
+  if (!m) {
+    // senza bandiera ma con la sigla del paese ("Divizia A1 (RO)", come arriva la pallavolo): la bandiera si aggiunge qui
+    const sg = /\(([A-Z]{2,3})\)\s*$/.exec(t), b = sg ? bandiera(sg[1]) : "";
+    return b ? nomeLega(`${b} ${t}`) : t;
+  }
   // Inghilterra, Scozia e Galles: il font non ha le loro bandiere, si usa quella del Regno Unito e resta la sigla
   // (serve a distinguere, per esempio, la Championship inglese da quella scozzese)
   if (m[1].startsWith("\u{1F3F4}")) return `\u{1F1EC}\u{1F1E7} ${t.slice(m[0].length).trim()}`;
