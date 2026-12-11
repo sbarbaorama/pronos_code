@@ -163,6 +163,16 @@ function linea(f, da, a, pMin) {
   return best;
 }
 
+// Quota del bookmaker per l'handicap scelto, solo se la linea e' proprio quella dello spread che BasketBet ha gia'
+// letto (mkt_spread_home: linea della squadra di casa, es. -4.5); altrimenti "".
+function quotaSpread(r, hand) {
+  const s = num(r.mkt_spread_home), m = String(hand).match(/^(.*) ([+-]\d+(?:\.\d+)?)$/);
+  if (s === null || !m) return "";
+  const casa = m[1] === r.home_team, linea = Number(m[2]);
+  const q = num(casa ? r.mkt_spread_home_odds : r.mkt_spread_away_odds);
+  return (casa ? linea === s : linea === -s) && q > 1 ? q : "";
+}
+
 export function sezioniBasket(sections) {
   const alt = new Map(righe(sections.find((s) => s.id === "basket_linee_alt")).map((r) => [chiave(r.date, r.home_team, r.away_team), r]));
   const out = [];
@@ -188,10 +198,10 @@ export function sezioniBasket(sections) {
     const lp = linea((k) => phi((pts - (k + 0.5)) / sp), 60, 180, 0.75);
     const punti = lp !== null ? [`${fav} over ${lp + 0.5} punti`, phi((pts - (lp + 0.5)) / sp)] : null;
     out.push([r.date, r.league, r.home_team, r.away_team, r1(m), r1(t), r1((t + m) / 2), r1((t - m) / 2), hand[0], pc(hand[1]),
-      punti?.[0] ?? "", punti ? pc(punti[1]) : ""]);
+      quotaSpread(r, hand[0]), punti?.[0] ?? "", punti ? pc(punti[1]) : ""]);
   }
   return out.length ? [sezione("basket_handicap", "Basket: handicap e punti squadra", "basket",
-    ["date", "league", "home_team", "away_team", "Scarto previsto", "Punti previsti", "Punti casa", "Punti ospite", "Handicap", "Prob. handicap %", "Punti squadra", "Prob. punti %"], out)] : [];
+    ["date", "league", "home_team", "away_team", "Scarto previsto", "Punti previsti", "Punti casa", "Punti ospite", "Handicap", "Prob. handicap %", "Quota handicap", "Punti squadra", "Prob. punti %"], out)] : [];
 }
 
 // --- corner: le partite di TotalCorner abbinate a quelle del calcio dell'app ---------------------------

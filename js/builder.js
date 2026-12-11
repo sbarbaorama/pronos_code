@@ -10,7 +10,7 @@ const num = (v) => {
 import { posizioniSquadre } from "./classifiche.js";
 import { sameLeg, legFromRow } from "./slip.js";
 import { dateColumn } from "./model.js";
-import { METRICHE, chiaveDati } from "./dati.js";
+import { METRICHE, chiaveDati, quotaDati } from "./dati.js";
 
 // Scelte come oggetti, dalle colonne della sezione (lette per nome).
 export function poolFromSection(sec) {
@@ -180,7 +180,8 @@ const ADATTATORI = {
     return [];
   }],
   basket_favorite: ["Basket: favorite", "Basket", (g, r) => [{ data: g(r, "date"), lega: g(r, "league"), casa: g(r, "home_team"), osp: g(r, "away_team"), mercato: "Testa a testa",
-    selezione: g(r, "favorite_team"), prob: pct(g(r, "favorite_prob")), equa: due(g(r, g(r, "favorite") === "1" ? "fair_home" : "fair_away")) }]],
+    selezione: g(r, "favorite_team"), prob: pct(g(r, "favorite_prob")), equa: due(g(r, g(r, "favorite") === "1" ? "fair_home" : "fair_away")),
+    quota: num(g(r, g(r, "favorite") === "1" ? "mkt_ml_home" : "mkt_ml_away")) }]],
   basket_linee_alt: ["Basket: linee alternative", "Basket", (g, r) => [["over", "Over"], ["under", "Under"]]
     .filter(([k]) => num(g(r, `alt_${k}_line`)) !== null)
     .map(([k, t]) => ({ data: g(r, "date"), lega: g(r, "league"), casa: g(r, "home_team"), osp: g(r, "away_team"), mercato: "Totale punti",
@@ -197,7 +198,8 @@ const ADATTATORI = {
     { ...luogo(g, r), mercato: "Handicap set", selezione: g(r, "Handicap"), prob: num(g(r, "Prob. handicap %")), equa: equaDi(g(r, "Prob. handicap %")) },
     { ...luogo(g, r), mercato: "Totale set", selezione: g(r, "Totale set"), prob: num(g(r, "Prob. totale %")), equa: equaDi(g(r, "Prob. totale %")) }]],
   basket_handicap: ["Basket: handicap e punti", "Basket", (g, r) => [
-    { ...luogo(g, r), mercato: "Handicap", selezione: g(r, "Handicap"), prob: num(g(r, "Prob. handicap %")), equa: equaDi(g(r, "Prob. handicap %")) },
+    { ...luogo(g, r), mercato: "Handicap", selezione: g(r, "Handicap"), prob: num(g(r, "Prob. handicap %")), equa: equaDi(g(r, "Prob. handicap %")),
+      quota: num(g(r, "Quota handicap")) },
     ...(g(r, "Punti squadra") ? [{ ...luogo(g, r), mercato: "Punti squadra", selezione: g(r, "Punti squadra"), prob: num(g(r, "Prob. punti %")), equa: equaDi(g(r, "Prob. punti %")) }] : [])]],
   volley_giocate: ["Pallavolo: giocate", "Pallavolo", (g, r) => [{ data: g(r, "date"), lega: g(r, "league"), partita: g(r, "game"), mercato: g(r, "market"),
     selezione: g(r, "pick"), prob: pct(g(r, "p")), equa: num(g(r, "fair_odds")), quota: num(g(r, "odds")) }]],
@@ -278,8 +280,14 @@ export function buildPool(sections, mappa = new Map(), extra = {}, alias = new M
   for (const r of out) {
     r.ref = chiavePartita(r);
     r.fonte = r.fonti[0] || "";
-    if (r.valore === null && r.quota > 1 && r.prob > 0) r.valore = Math.round((r.prob * r.quota - 100) * 10) / 10;
     const d = dati.get(chiaveDati(r.giorno, r.partita));
+    // senza quota propria: quella Bet365 della stessa partita e selezione, se Betwin l'ha scaricata
+    if (!(r.quota > 1) && d) {
+      const [c, o] = String(r.partita).split(" - ").map((t) => t.trim());
+      const q = quotaDati(d, r.mercato, r.selezione, c, o);
+      if (q) { r.quota = q; r.valore = null; }
+    }
+    if (r.valore === null && r.quota > 1 && r.prob > 0) r.valore = Math.round((r.prob * r.quota - 100) * 10) / 10;
     for (const x of METRICHE) r[`m_${x.k}`] = d?.[x.k] ?? null;
     if (r.posC === null || r.posO === null) {
       const [c, o] = String(r.partita).split(" - ").map((t) => t.trim());

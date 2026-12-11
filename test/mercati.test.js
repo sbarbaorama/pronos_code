@@ -86,3 +86,29 @@ test("doppia chance e under: quota del bookmaker dove c'e' (colonne Q.* di calci
   assert.equal(q("Over/Under", "Torino - Genoa").quota, 1.3);
   assert.equal(q("Over/Under", "Inter - Lecce").quota, null);
 });
+
+test("quote Bet365 di calcio_dati alle scelte che non hanno la loro: Over 2.5, 1X2 delle prime contro ultime", async () => {
+  const { parseDati } = await import("../js/dati.js");
+  const dati = sec("calcio_dati", ["Date", "League", "Home", "Away", "Q.1", "Q.2", "Q.O1.5", "Q.O2.5"], [["2026-12-12 15:00", "Serie A", "Inter", "Lecce", "1.3", "9", "1.1", "1.6"]]);
+  const ov = sec("calcio_over15", ["Date", "League", "Home", "Away", "O1.5", "O2.5", "Q.O1.5"], [["2026-12-12 15:00", "Serie A", "Inter", "Lecce", "88", "65", "1.12"]]);
+  const pu = sec("calcio_prime_ultime", ["Date", "League", "Home", "H Rk", "Away", "A Rk"], [["2026-12-12 15:00", "Serie A", "Inter", "1", "Lecce", "18"]]);
+  const pool = buildPool([ov, pu], new Map(), {}, new Map(), parseDati(dati));
+  const q = (sel) => pool.find((x) => x.selezione === sel);
+  assert.equal(q("Over 1.5").quota, 1.12);              // la sua quota resta
+  assert.deepEqual([q("Over 2.5").quota, q("Over 2.5").valore], [1.6, 4]);
+  assert.equal(q("Inter").quota, 1.3);
+});
+
+test("basket: quota dello spread solo se l'handicap scelto e' proprio la linea del bookmaker; favorita con la quota testa a testa", () => {
+  const col = ["date", "league", "home_team", "away_team", "favorite", "favorite_team", "favorite_prob", "margin", "total", "mkt_ml_home", "mkt_ml_away", "mkt_spread_home", "mkt_spread_home_odds", "mkt_spread_away_odds"];
+  const riga = ["2026-12-12 02:00", "NBA", "Boston Celtics", "San Antonio Spurs", "1", "Boston Celtics", "0.768", "9.979", "236.5", "1.35", "3.2"];
+  const hand = (sp, qh) => { const [s] = sezioniBasket([sec("basket_favorite", col, [[...riga, sp, qh, "1.8"]])]); return Object.fromEntries(s.colonne.map((c, k) => [c, s.righe[0][k]])); };
+  const h = hand("-2.5", "1.9");
+  assert.equal(h["Quota handicap"], "");
+  const linea = h.Handicap.split(" ").pop();
+  assert.equal(hand(linea, "2.05")["Quota handicap"], 2.05);
+  const [s] = sezioniBasket([sec("basket_favorite", col, [[...riga, linea, "2.05", "1.8"]])]);
+  const pool = buildPool([s, sec("basket_favorite", col, [[...riga, linea, "2.05", "1.8"]])]);
+  assert.equal(pool.find((x) => x.mercato === "Handicap").quota, 2.05);
+  assert.equal(pool.find((x) => x.mercato === "Testa a testa").quota, 1.35);
+});
