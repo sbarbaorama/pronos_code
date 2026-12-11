@@ -74,19 +74,21 @@ export function unisci(partite) {
 }
 
 // Pallavolo: la sezione "volley_tutte" della VM ha tutte le partite previste (probabilita' 0-1 e quote 1-2 dove ci sono).
-// Ogni partita va sulla riga gia' presente (stessa chiave larga) o diventa una riga nuova senza scelte del pool.
+// Ogni partita va sulla riga gia' presente (stessa chiave larga e stesso orario) o diventa una riga nuova senza scelte
+// del pool. Due partite diverse della VM non si fondono mai ("CSM Bucuresti - X" e "CSM Targoviste - Y" alla stessa ora).
 export function conTutteVolley(lista, sec) {
   if (!sec?.righe?.length) return lista;
-  const per = new Map(lista.map((p) => [chiaveLarga(p), p])), c = sec.colonne;
+  const conOra = (p) => `${chiaveLarga(p)}|${String(p.quando ?? "").slice(0, 16)}`;
+  const per = new Map(lista.map((p) => [conOra(p), p])), c = sec.colonne;
   const pct = (x) => { const n = num(x); return n === null ? null : Math.round(n * 1000) / 10; };
   for (const r of sec.righe) {
     const o = Object.fromEntries(c.map((k, i) => [k, r[i]]));
     if (!o.home || !o.away || !o.date) continue;
     const m = { p1: pct(o.p_home), p2: pct(o.p_away), q1: num(o.q_home), q2: num(o.q_away), book: o.q_book_home || o.q_book_away || "" };
     const x = { quando: o.date, giorno: String(o.date).slice(0, 10), lega: o.league, partita: `${o.home} - ${o.away}`, ref: null, scelte: [], refs: [] };
-    const k = chiaveLarga(x), g = per.get(k);
-    if (g) g.modello = m;
-    else { x.modello = m; lista.push(x); per.set(k, x); }
+    const g = per.get(conOra(x));
+    if (g && !g.modello) g.modello = m;
+    else { x.modello = m; lista.push(x); }
   }
   return lista;
 }
@@ -152,7 +154,12 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
       const lato = (sel) => (parole(sel)[0] === parole(c)[0] ? "1" : parole(sel)[0] === parole(o)[0] ? "2" : null);
       if (!vinc && v.p1 !== null && v.p2 !== null) {
         const k = v.p1 >= v.p2 ? "1" : "2";
-        vinc = { sel: k === "1" ? c : o, mercato: "Vincente", prob: v[`p${k}`], quota: v[`q${k}`], stimaQ: stima.has(`q${k}`), scelta: null };
+        const sel = k === "1" ? c : o, real = stima.has(`q${k}`) ? null : v[`q${k}`];
+        // scelta per la multipla (non entra nel pool: niente doppioni tra le sezioni d'accordo). Senza quota del
+        // bookmaker la gamba resta "da inserire", come gli altri eventi senza quota.
+        const scelta = { sport: "Pallavolo", giorno: p.giorno, quando: p.quando, partita: p.partita, lega: p.lega, mercato: "Testa a testa",
+          selezione: sel, prob: v[`p${k}`], quota: real, equa: v[`q${k}`], fonti: ["Pallavolo: tutte le partite"] };
+        vinc = { sel, mercato: "Vincente", prob: v[`p${k}`], quota: v[`q${k}`], stimaQ: stima.has(`q${k}`), scelta };
       } else if (vinc) {
         const k = lato(vinc.sel);
         if (k && vinc.stimaQ && m[`q${k}`]) Object.assign(vinc, { quota: m[`q${k}`], stimaQ: false });

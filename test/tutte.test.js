@@ -106,3 +106,27 @@ test("tuttePartite volley: tutte le partite della VM, quota del bookmaker dove c
   assert.ok(!pg.stima.has("q1") && !pg.stima.has("q2"));
   assert.deepEqual([pg.vinc.sel, pg.vinc.prob, pg.vinc.quota, pg.vinc.stimaQ], ["Modena", 80, 1.22, false]);
 });
+
+test("tuttePartite volley: anche le partite senza giocata hanno la scelta per la multipla, con la quota vera o senza", () => {
+  const tv = sec("volley_tutte", ["giornata", "date", "league", "home", "away", "p_home", "p_away", "q_home", "q_away"], [
+    ["2026-12-08", "2026-12-08 20:30", "SuperLega (IT)", "Perugia", "Modena", "0.2", "0.8", "4.1", "1.22"],
+    ["2026-12-08", "2026-12-08 18:00", "PlusLiga (PL)", "Jastrzebski", "Zawiercie", "0.6", "0.4", "", ""],
+  ]);
+  const [a, b] = tuttePartite("volley", [tv], []).sort((x, y) => x.partita.localeCompare(y.partita));
+  assert.deepEqual([a.vinc.scelta.selezione, a.vinc.scelta.mercato, a.vinc.scelta.prob, a.vinc.scelta.quota], ["Jastrzebski", "Testa a testa", 60, null]);
+  assert.equal(a.vinc.scelta.equa, 1.67);                     // la quota calcolata non diventa la quota della gamba
+  assert.deepEqual([b.vinc.scelta.selezione, b.vinc.scelta.quota, b.vinc.scelta.sport, b.vinc.scelta.giorno], ["Modena", 1.22, "Pallavolo", "2026-12-08"]);
+});
+
+test("conTutteVolley: partite diverse con le stesse prime parole restano separate; serve anche lo stesso orario", () => {
+  const tv = sec("volley_tutte", ["date", "league", "home", "away", "p_home", "p_away"], [
+    ["2026-12-08 18:00", "Divizia A1 (RO)", "CSM Bucuresti", "Dinamo Bucuresti", "0.7", "0.3"],
+    ["2026-12-08 18:00", "Divizia A1 (RO)", "CSM Targoviste", "Dinamo Ploiesti", "0.4", "0.6"],
+    ["2026-12-08 20:00", "Sultanlar Ligi (TR)", "Fenerbahce Women", "Eczacibasi Women", "0.6", "0.4"],
+  ]);
+  const pool = [{ ref: "a", partita: "Fenerbahce W - Eczacibasi W", quando: "2026-12-08 18:00", giorno: "2026-12-08", sport: "Pallavolo", lega: "Sultanlar Ligi",
+    scelte: [{ selezione: "Fenerbahce W", mercato: "Testa a testa", prob: 61, quota: 1.5 }] }];
+  const righe = tuttePartite("volley", [tv], pool);
+  assert.equal(righe.length, 4);                                // Fenerbahce alle 18 e alle 20 sono partite diverse
+  assert.deepEqual(righe.filter((r) => r.partita.startsWith("CSM")).map((r) => r.v.p1), [70, 40]);
+});
