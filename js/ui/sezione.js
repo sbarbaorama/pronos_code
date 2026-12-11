@@ -102,12 +102,12 @@ export function renderSezione() {
   const cur = sort.col ? `${sort.col}:${sort.dir}` : "";
   const ultimo = box.querySelector(".tabella-box"), sx = ultimo?.scrollLeft || 0, sy = box.dataset.sec === sec.id ? ultimo?.scrollTop || 0 : 0;
   box.dataset.sec = sec.id;
-  box.className = `vista ${sec.sport}`;
+  box.className = `vista ${sec.sport}${filtra ? "" : " strat-corta"}`;
   const interruttore = `<label class="spunta"><input type="checkbox" data-cambia="sec-strategia" ${state.secStrategia ? "checked" : ""}> Filtra questa sezione</label>`;
   box.innerHTML = `${sec.gambe ? "" : barra(interruttore)}<div class="intestazione"><h2>${esc(sec.titolo)}</h2><span class="conteggio">${filtra ? `${rows.length} di ${plur(base.length, "pronostico", "pronostici")}` : plur(rows.length, "pronostico", "pronostici")}</span>
     <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}
     <span class="grow"></span>
-    ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per"><option value="">Ordine della sezione</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
+    ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per" title="Ordina per"><option value="">Ordina…</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
     ${sec.gambe ? "" : popColonne(sec)}
     ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
     ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : "Nessuna partita ancora da giocare in questa sezione.")

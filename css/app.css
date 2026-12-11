@@ -538,3 +538,13 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 .numeri span .et-sq{display:block;font:500 11px var(--testo);font-style:normal;text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tutte-pron>.tutte-cl{flex:1 1 auto;min-width:0}
 @media (max-width:700px){.tutte-sc .pron-chk{padding:9px;margin:-9px -2px -9px -9px}}
+/* telefono, sezioni: i criteri della strategia solo quando filtrano la sezione (si vedono anche aprendo «Modifica») */
+@media (max-width:700px){#v-sezione.strat-corta .strat-criteri{display:none}}
+/* sotto il filetto pieno dell'intestazione non serve un secondo filetto */
+.intestazione+.schede{border-top:0}
+/* telefono: caselle con almeno 44px di area da toccare (etichetta compresa) */
+@media (max-width:700px){
+  .spunta{min-height:44px;padding:0}
+  .boll header label{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+  .tutte-sc .pron-chk{padding:11px;margin:-11px -2px -11px -11px}
+}
