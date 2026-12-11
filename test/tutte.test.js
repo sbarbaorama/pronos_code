@@ -85,3 +85,24 @@ test("rigaClassifica calcio: campionato a nome esatto, in coppa nessuna classifi
   const alias = new Map([["calcio|fa cup|arsenal fc", { lega: "Premier League", squadra: "Arsenal" }]]);
   assert.equal(rigaClassifica({ ...cl, alias }, "calcio", "FA Cup", "Arsenal FC").pos, 1); // abbinamento a mano: vince sempre
 });
+
+test("tuttePartite volley: tutte le partite della VM, quota del bookmaker dove c'è, altrimenti calcolata e segnata", () => {
+  const tv = sec("volley_tutte", ["giornata", "date", "league", "home", "away", "p_home", "p_away", "favorite", "favorite_prob", "q_home", "q_away", "q_book_home", "q_book_away", "match_id"], [
+    ["2026-12-08", "2026-12-08 18:00", "Sultanlar Ligi (TR)", "Fenerbahce Women", "Eczacibasi Women", "0.62", "0.38", "Fenerbahce Women", "0.62", "", "", "", "", "1"],
+    ["2026-12-08", "2026-12-08 20:30", "SuperLega (IT)", "Perugia", "Modena", "0.2", "0.8", "Modena", "0.8", "4.1", "1.22", "bet365.it", "bet365.it", "2"],
+  ]);
+  const pool = [{ ref: "a", partita: "Fenerbahce W - Eczacibasi W", quando: "2026-12-08 18:00", giorno: "2026-12-08", sport: "Pallavolo", lega: "Sultanlar Ligi",
+    scelte: [{ selezione: "Fenerbahce W", mercato: "Testa a testa", prob: null, quota: null }] }];
+  const righe = tuttePartite("volley", [tv], pool);
+  assert.equal(righe.length, 2);
+  const [fb, pg] = righe;
+  assert.equal(fb.ref, "a");                                   // la riga del pool resta una sola
+  assert.deepEqual([fb.v.p1, fb.v.p2, fb.v.q1], [62, 38, 1.61]);
+  assert.ok(fb.stima.has("q1") && fb.stima.has("q2"));          // nessuna quota del bookmaker: calcolate
+  assert.equal(fb.vinc.prob, 62);                               // probabilita' del modello, non dalla quota
+  assert.equal(fb.vinc.stimaQ, true);
+  assert.equal(pg.ref, null);                                   // partita senza giocate: riga nuova
+  assert.deepEqual([pg.v.q1, pg.v.q2], [4.1, 1.22]);
+  assert.ok(!pg.stima.has("q1") && !pg.stima.has("q2"));
+  assert.deepEqual([pg.vinc.sel, pg.vinc.prob, pg.vinc.quota, pg.vinc.stimaQ], ["Modena", 80, 1.22, false]);
+});

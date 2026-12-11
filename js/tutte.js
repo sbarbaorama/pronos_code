@@ -8,6 +8,7 @@ const num = (v) => { const s = String(v ?? "").trim().replace(",", "."); const n
 const norm = (s) => String(s ?? "").trim().toLowerCase();
 const chiave = (quando, casa, osp) => `${String(quando ?? "").slice(0, 10)}|${norm(casa)}|${norm(osp)}`;
 const squadre = (p) => String(p ?? "").split(" - ").map((x) => x.trim());
+const vuoto = (x) => x === null || x === undefined;
 const equa = (p) => (p > 0 ? Math.round(10000 / p) / 100 : null);
 
 // Probabilita' (in %) di 1, X, 2 e over 1.5 con due Poisson indipendenti sugli xG.
@@ -72,6 +73,24 @@ export function unisci(partite) {
   return [...per.values()];
 }
 
+// Pallavolo: la sezione "volley_tutte" della VM ha tutte le partite previste (probabilita' 0-1 e quote 1-2 dove ci sono).
+// Ogni partita va sulla riga gia' presente (stessa chiave larga) o diventa una riga nuova senza scelte del pool.
+export function conTutteVolley(lista, sec) {
+  if (!sec?.righe?.length) return lista;
+  const per = new Map(lista.map((p) => [chiaveLarga(p), p])), c = sec.colonne;
+  const pct = (x) => { const n = num(x); return n === null ? null : Math.round(n * 1000) / 10; };
+  for (const r of sec.righe) {
+    const o = Object.fromEntries(c.map((k, i) => [k, r[i]]));
+    if (!o.home || !o.away || !o.date) continue;
+    const m = { p1: pct(o.p_home), p2: pct(o.p_away), q1: num(o.q_home), q2: num(o.q_away), book: o.q_book_home || o.q_book_away || "" };
+    const x = { quando: o.date, giorno: String(o.date).slice(0, 10), lega: o.league, partita: `${o.home} - ${o.away}`, ref: null, scelte: [], refs: [] };
+    const k = chiaveLarga(x), g = per.get(k);
+    if (g) g.modello = m;
+    else { x.modello = m; lista.push(x); per.set(k, x); }
+  }
+  return lista;
+}
+
 // sections = sezioni gia' con bandiere e posizioni; partite = partite(pool) dell'app; cl = classifiche (vedi rigaClassifica).
 // Torna [{quando, giorno, lega, partita, ref, cl: {c, o}, v: {campo: valore}, stima: Set(campi calcolati), pron, vinc, ou}].
 export function tuttePartite(sport, sections, partite, cl = {}) {
@@ -111,14 +130,35 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
   }
   const nome = { basket: "Basket", volley: "Pallavolo" }[sport];
   const bf = sport === "basket" ? indice(per("basket_favorite"), "home_team", "away_team", "date") : new Map();
-  return unisci(partite.filter((p) => p.sport === nome)).map((p) => {
-    const [c, o] = squadre(p.partita), v = {}, stima = new Set();
+  const lista = unisci(partite.filter((p) => p.sport === nome));
+  if (sport === "volley") conTutteVolley(lista, per("volley_tutte"));
+  return lista.map((p) => {
+    const [c, o] = squadre(p.partita), v = {}, stima = new Set(), m = p.modello;
     const vincenti = p.scelte.filter((s) => /testa a testa|vincente/i.test(s.mercato || ""));
     // la vincente: la scelta piu' probabile; la quota del bookmaker anche da un'altra fonte sulla stessa squadra
-    const best = piuProbabile(vincenti), vinc = daScelta(best);
+    const best = piuProbabile(vincenti);
+    let vinc = daScelta(best);
     if (vinc && vinc.stimaQ) {
       const conQuota = vincenti.find((s) => s.quota && parole(s.selezione)[0] === parole(best.selezione)[0]);
       if (conQuota) Object.assign(vinc, { quota: conQuota.quota, stimaQ: false });
+    }
+    // pallavolo: probabilita' 1 e 2 del modello per ogni partita, quota del bookmaker o equa (calcolata, segnata)
+    if (m) {
+      v.p1 = m.p1; v.p2 = m.p2;
+      for (const [q, pk] of [["q1", "p1"], ["q2", "p2"]]) {
+        if (m[q]) v[q] = m[q];
+        else if (v[pk] !== null) { v[q] = equa(v[pk]); stima.add(q); }
+      }
+      const lato = (sel) => (parole(sel)[0] === parole(c)[0] ? "1" : parole(sel)[0] === parole(o)[0] ? "2" : null);
+      if (!vinc && v.p1 !== null && v.p2 !== null) {
+        const k = v.p1 >= v.p2 ? "1" : "2";
+        vinc = { sel: k === "1" ? c : o, mercato: "Vincente", prob: v[`p${k}`], quota: v[`q${k}`], stimaQ: stima.has(`q${k}`), scelta: null };
+      } else if (vinc) {
+        const k = lato(vinc.sel);
+        if (k && vinc.stimaQ && m[`q${k}`]) Object.assign(vinc, { quota: m[`q${k}`], stimaQ: false });
+        if (k && (vinc.prob === null || vinc.prob === undefined) && v[`p${k}`] !== null) vinc.prob = v[`p${k}`];
+        if (k && (vinc.quota === null || vinc.quota === undefined) && !vuoto(v[`q${k}`])) Object.assign(vinc, { quota: v[`q${k}`], stimaQ: stima.has(`q${k}`) });
+      }
     }
     if (vinc && (vinc.prob === null || vinc.prob === undefined) && vinc.quota) { vinc.prob = Math.round(10000 / vinc.quota) / 100; vinc.stimaP = true; }
     const ou = sport === "basket" ? daScelta(piuProbabile(p.scelte.filter((s) => /totale|over|under/i.test(s.mercato || "")))) : null;

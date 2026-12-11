@@ -10,7 +10,7 @@ import { badgeEsito, inviaRichiesta } from "./multipla.js";
 import { renderTutte } from "./tutte.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra, cambiaExtra, nessunaExtra } from "./colonne.js";
 
-const NASCOSTE = ["scelte", "calcio_dati"];
+const NASCOSTE = ["scelte", "calcio_dati", "volley_tutte"];
 export const lista = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"));
 export const sezione = () => lista().find((s) => s.id === state.sec) || lista().find((s) => s.righe.length) || lista()[0] || null;
 

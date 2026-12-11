@@ -1,5 +1,5 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE } from "./base.js";
+import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, ICONE, quotaOEqua } from "./base.js";
 import { statoDati, formatCell, nomeGiorno } from "../model.js";
 import { csvExcel } from "../builder.js";
 import { elenchi, esportaOggi, conBollino, GIORNI } from "../oggi.js";
@@ -143,7 +143,7 @@ export function renderPartita() {
   $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${esc(fmtQuando(p.quando))} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
     <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>${bottoniCl}
     ${met.length ? `<div class="numeri">${met.map((x) => `<div title="${esc(x.titolo)}"><span>${esc(x.etichetta)}</span><b>${fmtN(r0[`m_${x.k}`], x.dec)}</b></div>`).join("")}</div>` : ""}
-    <h4>Pronostici (${p.scelte.length})</h4><div class="schede">${p.scelte.map((r) => `<article class="sc"><label class="sc-chk">${spunta(r)}</label><div class="sc-c"><div class="sc-s"><span><b class="pick">${esc(r.selezione)}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><span>${fmtPct(r.prob)}</span><b class="q">${r.quota ? fmtN(r.quota) : "n.d."}</b>${r.valore !== null ? `<span class="${clsV(r.valore)}">${fmtV(r.valore)}</span>` : ""}</span></div>
+    <h4>Pronostici (${p.scelte.length})</h4><div class="schede">${p.scelte.map((r) => `<article class="sc"><label class="sc-chk">${spunta(r)}</label><div class="sc-c"><div class="sc-s"><span><b class="pick">${esc(r.selezione)}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><span>${fmtPct(r.prob)}</span><b class="q">${quotaOEqua(r)}</b>${r.valore !== null ? `<span class="${clsV(r.valore)}">${fmtV(r.valore)}</span>` : ""}</span></div>
       <div class="s">${esc(r.fonti.join(" · "))}${r.equa ? ` · quota equa ${fmtN(r.equa)}` : ""}${r.contrasti.length ? ` · <span class="contr-t">in contrasto con ${esc(r.contrasti.join(", "))}</span>` : ""}</div></div></article>`).join("")}</div>
     <button type="button" data-az="partita-analisi">Chiedi una nuova analisi alla VM</button>`;
   if (!d.open) { d.showModal(); $("par-corpo").scrollTop = 0; }

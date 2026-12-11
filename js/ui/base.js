@@ -82,8 +82,12 @@ export function fiducia(r) {
   return `<div class="fiducia ${basso ? "neg" : ""}" title="Pronostici singoli chiusi negli ultimi 30 giorni con probabilità tra ${f.da}% e ${f.a}%: previsto ${fmtN(f.previsto, 1)}%, centrati ${fmtN(f.reale, 1)}%">Storico ${f.da}–${f.a}%: centrati ${fmtPct(f.reale)} su ${f.n}${f.n < 20 ? " · pochi dati" : basso ? " · sotto il previsto" : ""}</div>`;
 }
 
+// Quota del bookmaker; se manca, la quota calcolata (100 / probabilita') con "≈" e "calc.": non va scambiata per una vera.
+export const quotaCalc = (testo) => `<span class="stima q-calc" title="Quota calcolata dall'app (100 / probabilità): non è del bookmaker">≈${testo}<abbr class="calc" title="calcolata">calc.</abbr></span>`;
+export const quotaOEqua = (r) => (r.quota ? fmtN(r.quota) : r.prob > 0 ? quotaCalc(fmtN(100 / r.prob)) : "n.d.");
+
 // Numeri di una scelta con l'etichetta: probabilita', quota, valore.
-export const metriche = (r) => `<span class="metr"><span class="m"><small>Prob.</small><b>${fmtPct(r.prob)}</b></span><span class="m"><small>Quota</small><b class="q">${r.quota ? fmtN(r.quota) : "n.d."}</b></span>${r.valore !== null && r.valore !== undefined ? `<span class="m"><small>Valore</small><b class="${clsV(r.valore)}">${fmtV(r.valore)}</b></span>` : ""}</span>`;
+export const metriche = (r) => `<span class="metr"><span class="m"><small>Prob.</small><b>${fmtPct(r.prob)}</b></span><span class="m"><small>Quota</small><b class="q">${quotaOEqua(r)}</b></span>${r.valore !== null && r.valore !== undefined ? `<span class="m"><small>Valore</small><b class="${clsV(r.valore)}">${fmtV(r.valore)}</b></span>` : ""}</span>`;
 
 // Scheda compatta di una scelta: usata nella pagina Oggi e sul telefono. spiega = bollini e affidabilita'.
 export function cardScelta(r, extra = "", spiega = false, pos = 0) {
@@ -101,7 +105,7 @@ export function rigaConsiglio(r, pos) {
   return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="pos-c"><span class="sc-pos">${pos}</span></td><td class="date">${esc(fmtQuando(r.quando))}</td>
     <td class="due">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}${b.map(([k, t]) => ` <span class="bol ${k}">${esc(t)}</span>`).join("")}${fiducia(r)}</small></td>
     <td class="due"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b>${segni(r)}<small>${esc(r.mercato)}</small></td>
-    <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td><td class="num quota">${r.quota ? fmtN(r.quota) : "n.d."}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td></tr>`;
+    <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td><td class="num quota">${quotaOEqua(r)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td></tr>`;
 }
 export const tabellaConsigli = (righe) => `<div class="tabella-box auto oggi-tab"><table class="griglia"><thead><tr><th class="chk"><span class="sr">Multipla</span></th><th>#</th><th>Ora</th><th>Partita</th><th>Scelta</th><th class="num">Prob.</th><th class="num">Quota</th><th class="num">Valore</th></tr></thead><tbody>${righe.map((r, i) => rigaConsiglio(r, i + 1)).join("")}</tbody></table></div>`;
 

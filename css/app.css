@@ -532,3 +532,9 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 .cl-ftel{display:block;margin-top:3px}.cl-ftel .f{min-width:16px;min-height:16px;line-height:16px;font-size:10px}
 @media (max-width:700px){.classifica{font-size:13px}.classifica td,.classifica th{padding:5px 5px}.classifica td.cl-sq{white-space:normal;overflow-wrap:anywhere}}
 @media (max-width:700px){.rendimento{font-size:12.5px}.rendimento td,.rendimento th{padding:6px 5px}.rendimento td.forte{overflow-wrap:anywhere;min-width:70px}}
+.q-calc .calc{font:700 11px var(--stretto);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;margin-left:3px;padding:0 3px;border:1px solid var(--line);border-radius:3px;vertical-align:1px;color:var(--muted)}
+/* scheda "Tutte le partite" sul telefono: il nome della squadra accanto a classifica e cifre 1 / 2 */
+.cl-nome{flex:0 0 46%;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:600;font-size:12.5px}
+.numeri span .et-sq{display:block;font:500 11px var(--testo);font-style:normal;text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tutte-pron>.tutte-cl{flex:1 1 auto;min-width:0}
+@media (max-width:700px){.tutte-sc .pron-chk{padding:9px;margin:-9px -2px -9px -9px}}

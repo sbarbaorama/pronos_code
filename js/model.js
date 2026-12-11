@@ -225,7 +225,7 @@ export function sortOptions(colonne, hidden = []) {
 // Nota sotto la tabella di una sezione.
 export function notaSezione(id, sport) {
   if (id === "calcio_prime_ultime") return "Il risultato dell'ultima partita giocata è quello più a sinistra.";
-  if (sport === "volley") return "Il volley non ha ancora le quote: gli eventi senza quota restano fuori dal totale.";
+  if (sport === "volley") return "Nella pallavolo le quote del bookmaker non ci sono sempre: gli eventi senza quota restano fuori dal totale.";
   return "";
 }
 

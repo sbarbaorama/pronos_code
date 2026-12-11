@@ -24,6 +24,8 @@ import { renderOggi, renderStorico, renderPartita } from "./ui/pagine.js";
 
 const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, classifiche: renderClassifiche, storico: renderStorico };
 const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"]];
+// Titolo di una sezione senza lo sport davanti ("Pallavolo: giocate piu' probabili" -> "Giocate più probabili").
+const titoloBreve = (s) => s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/\bpiu'/g, "più").replace(/^./, (c) => c.toUpperCase());
 const SPORT = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
 // scorciatoie dell'app installata: ?vista=costruttore
 const chiesta = new URLSearchParams(location.search).get("vista");
@@ -116,8 +118,8 @@ function renderNav() {
   const pron = `<button type="button" class="solo-tab ${state.vista === "sezione" ? "on" : ""}" data-az="vista" data-v="sezione" ${state.vista === "sezione" ? 'aria-current="page"' : ""}>${ico("pronostici")}Pronostici</button>`;
   $("rubriche").innerHTML = strumenti.replace(/(<\/button>)/, `$1${pron}`);
   $("lato").innerHTML = `<div class="gruppo strumenti">${STRUMENTI.map(([k, i, t]) => `<button type="button" class="voce ${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}><span>${ico(i)} ${t}</span></button>`).join("")}</div>
-    ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ico({ volley: "volley", calcio: "calcio", basket: "basket", misto: "misto" }[k])} ${t}</h4>${ss.map((s) => `<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/^./, (c) => c.toUpperCase()))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
-  $("sez-tel").innerHTML = SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<optgroup label="${t}">${ss.map((s) => `<option value="${esc(s.id)}"${attiva === s.id ? " selected" : ""}>${esc(s.titolo)} (${s.righe.length})</option>`).join("")}</optgroup>` : ""; }).join("");
+    ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ico({ volley: "volley", calcio: "calcio", basket: "basket", misto: "misto" }[k])} ${t}</h4>${ss.map((s) => `<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(titoloBreve(s))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
+  $("sez-tel").innerHTML = SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<optgroup label="${t}">${ss.map((s) => `<option value="${esc(s.id)}"${attiva === s.id ? " selected" : ""}>${esc(k === "misto" ? titoloBreve(s) : `${t} · ${titoloBreve(s)}`)} (${s.righe.length})</option>`).join("")}</optgroup>` : ""; }).join("");
   $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
   $("basso").innerHTML = [["vista", "oggi", "oggi", "Oggi"], ["vista", "sezione", "pronostici", "Pronostici"], ["vista", "costruttore", "crea", "Crea"], ["pannello", "", "multipla", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "altro", "Altro"]]
