@@ -1,7 +1,7 @@
 // Rendimento dei pronostici gia' chiusi (pronostici.json) ed esiti delle bollette salvate.
 import { norm } from "./alias.js";
 
-export const NOMI = { betwin: "Calcio (Betwin)", basketbet: "Basket (BasketBet)", volleybet: "Pallavolo (VolleyBet)", mista: "Bollette miste", totalcorner: "TotalCorner live" };
+export const NOMI = { betwin: "Calcio (Betwin)", basketbet: "Basket (BasketBet)", volleybet: "Pallavolo (VolleyBet)", mista: "Bollette miste", totalcorner: "TotalCorner live", mercati: "Mercati calcolati dall'app" };
 export const PERIODI = [["7", "7 giorni"], ["30", "30 giorni"], ["90", "90 giorni"], ["tutto", "Tutto"]];
 const uno = (n) => Math.round(n * 10) / 10;
 
@@ -25,10 +25,20 @@ export function rendimento(pron, periodo) {
 const tutti = (pron) => Object.values(pron?.progetti || {}).flatMap((p) => p?.pronostici || []);
 const chiuso = (e) => e === "won" || e === "lost";
 
-// Probabilita' prevista contro reale, a fasce di 10 punti, sulle scelte singole chiuse con probabilita'.
+// Mercati calcolati dall'app (progetto "mercati" della VM): centrati contro previsti, mercato per mercato.
+// [{mercato, chiusi, centrati, pct, previsti}], dal mercato con piu' pronostici chiusi.
+export function perMercato(pron, periodo) {
+  const m = pron?.progetti?.mercati?.rendimento?.[periodo]?.mercati || {};
+  return Object.entries(m).map(([k, x]) => ({ mercato: x.etichetta || k, chiusi: x.chiusi, centrati: x.centrati,
+    pct: x.chiusi ? uno((x.centrati / x.chiusi) * 100) : null, previsti: x.previsti ?? null })).sort((a, b) => b.chiusi - a.chiusi || a.mercato.localeCompare(b.mercato, "it"));
+}
+
+// Probabilita' prevista contro reale, a fasce di 10 punti, sulle scelte singole chiuse con probabilita'. Solo i modelli
+// della VM: i mercati calcolati dall'app hanno il loro riepilogo (perMercato).
 export function fasce(pron) {
   const per = new Map();
   for (const it of tutti(pron)) {
+    if (it.progetto === "mercati") continue;
     if (it.tipo === "bolletta") continue;
     for (const s of it.scelte || []) {
       if (!chiuso(s.esito) || !(s.prob > 0)) continue;

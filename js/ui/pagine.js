@@ -10,7 +10,7 @@ import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
 import { rigaSquadraGen } from "../classifiche.js";
 import { rigaClassifica as rigaCalcio, dellaVm } from "../tutte.js";
-import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI } from "../storico.js";
+import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI, perMercato } from "../storico.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 state.bollino = load("pronos.bollino", "");
 state.giornoOggi = load("pronos.giorno", "oggi");
@@ -122,6 +122,14 @@ function apriClassifica(i) {
 }
 azioni["partita-classifica"] = (d) => apriClassifica(Number(d.i));
 
+// Come e' andato negli ultimi 30 giorni il mercato di una scelta calcolata dall'app (progetto "mercati" della VM).
+function storicoMercato(r) {
+  const x = perMercato(state.pron, "30").find((m) => m.mercato.toLowerCase() === String(r.mercato).toLowerCase());
+  if (!x?.chiusi) return '<div class="fiducia">Storico: esiti in arrivo dopo le prime partite</div>';
+  const basso = x.chiusi >= 20 && x.pct < x.previsti - 5;
+  return `<div class="fiducia ${basso ? "neg" : ""}" title="Scelte di questo mercato chiuse negli ultimi 30 giorni: previsto ${fmtN(x.previsti, 1)}%, centrati ${fmtN(x.pct, 1)}%">Storico ${esc(x.mercato)}: centrati ${fmtPct(x.pct)} su ${x.chiusi} (previsti ${fmtPct(x.previsti)})${x.chiusi < 20 ? " · pochi dati" : basso ? " · sotto il previsto" : ""}</div>`;
+}
+
 const SPORT_TUTTE = { calcio: "Calcio", basket: "Basket", volley: "Pallavolo" };
 
 // La partita aperta: quella del pool o, se non ha pronostici, la riga di "Tutte le partite".
@@ -159,7 +167,7 @@ export function renderPartita() {
   for (const r of p.scelte) gruppi.set(r.mercato || "Altro", [...(gruppi.get(r.mercato || "Altro") || []), r]);
   const ordinati = [...gruppi.entries()].sort((a, b) => posMercato(a[0]) - posMercato(b[0]));
   const scelta = (r) => `<article class="sc"><label class="sc-chk">${spunta(r)}</label><div class="sc-c"><div class="sc-s"><span><b class="pick">${esc(r.selezione)}</b>${segni(r)}</span><span class="sc-n"><b>${fmtPct(r.prob)}</b><span class="q">${quotaOEqua(r)}</span>${r.valore !== null && r.valore !== undefined ? `<span class="${clsV(r.valore)}" title="Valore">${fmtV(r.valore)}</span>` : ""}</span></div>
-      <div class="s">${esc(r.fonti.join(" · "))}${r.equa ? ` · quota equa ${fmtN(r.equa)}` : ""}${r.contrasti?.length ? ` · <span class="contr-t">in contrasto con ${esc(r.contrasti.join(", "))}</span>` : ""}</div>${bolliniHtml(r)}${r.fonti.every((f) => FONTI_SENZA_STORICO.has(f)) ? '<div class="fiducia">Nessuno storico: mercato senza esiti registrati</div>' : fiducia(r)}</div></article>`;
+      <div class="s">${esc(r.fonti.join(" · "))}${r.equa ? ` · quota equa ${fmtN(r.equa)}` : ""}${r.contrasti?.length ? ` · <span class="contr-t">in contrasto con ${esc(r.contrasti.join(", "))}</span>` : ""}</div>${bolliniHtml(r)}${r.fonti.every((f) => FONTI_SENZA_STORICO.has(f)) ? storicoMercato(r) : fiducia(r)}</div></article>`;
   const mercati = ordinati.map(([m, l]) => `<section class="mercato"><h5>${esc(m)} <small>${l.length}</small></h5><div class="schede">${l.map(scelta).join("")}</div></section>`).join("");
   const dati = righeDellaPartita(p.ref);
   $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${esc(fmtQuando(p.quando))} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
@@ -197,8 +205,11 @@ export function renderStorico() {
       <button type="button" class="lk" data-az="vista" data-v="oggi">Cambia strategia in Oggi</button></section>`; })()}
     <section class="blocco"><h3>Rendimento dei pronostici</h3><p class="aiuto">Calcolato dalla VM puntando 1 unità su ogni pronostico con quota. I risultati passati non garantiscono quelli futuri.</p>
     ${righe.length ? `<div class="tabella-box auto"><table class="griglia rendimento"><thead><tr><th>Progetto</th><th class="num">Chiusi</th><th class="num">Centrati</th><th class="num">Previsti</th><th class="num" title="In unità: 1 unità puntata su ogni pronostico">Utile</th><th class="num">ROI</th></tr></thead><tbody>${righe.map((r) => `<tr><td class="forte">${esc(r.nome)}${poco(r.chiusi)}</td><td class="num">${r.chiusi}</td><td class="num${r.pct !== null ? " barra" : ""}" style="--b:${r.pct ?? 0}%">${fmtPct(r.pct, 1)}</td><td class="num">${fmtPct(r.previsti, 1)}</td><td class="num ${clsV(r.profitto)}">${r.profitto === null ? "–" : `${r.profitto >= 0 ? "+" : ""}${fmtN(r.profitto)}`}</td><td class="num ${clsV(r.roi)}">${fmtV(r.roi)}</td></tr>`).join("")}</tbody></table></div>` : vuoto("Nessun rendimento per questo periodo.")}</section>
-    <section class="blocco"><h3>Probabilità prevista e reale</h3><p class="aiuto">Pronostici singoli chiusi negli ultimi 30 giorni. Se «reale» è molto sotto «prevista», il modello è troppo ottimista in quella fascia.</p>
+    <section class="blocco"><h3>Probabilità prevista e reale</h3><p class="aiuto">Pronostici singoli dei modelli della VM chiusi negli ultimi 30 giorni. Se «reale» è molto sotto «prevista», il modello è troppo ottimista in quella fascia.</p>
     ${f.length ? `<div class="tabella-box auto"><table class="griglia"><thead><tr><th>Fascia</th><th class="num">Pronostici</th><th class="num">Prevista</th><th class="num">Reale</th><th class="num">Differenza</th></tr></thead><tbody>${f.map((x) => { const diff = Math.round((x.reale - x.previsto) * 10) / 10; return `<tr><td class="forte">${x.da}–${x.a}%${poco(x.n)}</td><td class="num">${x.n}</td><td class="num">${fmtPct(x.previsto, 1)}</td><td class="num barra" style="--b:${x.reale}%">${fmtPct(x.reale, 1)}</td><td class="num ${clsV(diff)}">${diff >= 0 ? "+" : ""}${fmtN(diff, 1)} punti</td></tr>`; }).join("")}</tbody></table></div>` : vuoto("Nessun pronostico chiuso con probabilità.")}</section>
+    ${(() => { const pm = perMercato(state.pron, state.periodo); return `<section class="blocco"><h3>Mercati calcolati dall'app</h3><p class="aiuto">Doppia chance, multigol, under, primo tempo, risultato esatto, corner, set e handicap: la VM registra le scelte prima delle partite e le chiude con i risultati. Senza quote del bookmaker conta solo quanto spesso escono, contro la probabilità prevista.</p>
+    ${pm.length ? `<div class="tabella-box auto"><table class="griglia"><thead><tr><th>Mercato</th><th class="num">Chiusi</th><th class="num">Centrati</th><th class="num">Previsti</th><th class="num">Differenza</th></tr></thead><tbody>${pm.map((x) => { const diff = x.pct === null || x.previsti === null ? null : Math.round((x.pct - x.previsti) * 10) / 10;
+      return `<tr><td class="forte">${esc(x.mercato)}${poco(x.chiusi)}</td><td class="num">${x.chiusi}</td><td class="num${x.pct !== null ? " barra" : ""}" style="--b:${x.pct ?? 0}%">${fmtPct(x.pct, 1)}</td><td class="num">${fmtPct(x.previsti, 1)}</td><td class="num ${clsV(diff)}">${diff === null ? "–" : `${diff > 0 ? "+" : ""}${fmtN(diff, 1)} punti`}</td></tr>`; }).join("")}</tbody></table></div>` : vuoto("Ancora nessun esito in questo periodo: arrivano dopo le partite, con i risultati della notte.")}</section>`; })()}
     <section class="blocco"><h3>Le mie bollette</h3><p class="aiuto">Conta tutte le bollette salvate, inviate o no a BankBet. L'esito è automatico quando la VM chiude lo stesso pronostico; altrimenti lo segni in <button type="button" class="lk" data-az="apri-pannello" data-v="salvate">Salvate</button>. Utile e ROI contano solo le bollette con puntata.</p>
     <div class="riquadri"><div class="riquadro"><span>Salvate</span><b>${m.salvate}</b><small>${plur(m.aperte, "aperta", "aperte")} · ${plur(m.inviate, "inviata", "inviate")} a BankBet</small></div><div class="riquadro"><span>Vinte</span><b>${m.vinte}</b><small>su ${m.chiuse} chiuse · ${plur(m.perse, "persa", "perse")}</small></div><div class="riquadro"><span>Utile</span><b class="${m.giocato ? clsV(m.utile) : ""}">${m.giocato ? fmtEuro(m.utile) : "–"}</b><small>giocati ${fmtEuro(m.giocato)}</small></div><div class="riquadro"><span>ROI</span><b class="${clsV(m.roi)}">${fmtV(m.roi)}</b></div></div></section>
     <section class="blocco"><h3>Ultimi pronostici chiusi</h3>${u.length ? `<ul class="elenco">${u.map((x) => `<li><span><b>${esc(x.evento)}</b><small>${esc(fmtQuando(x.quando || x.giorno))} · ${esc(x.progettoNome)}${x.risultato ? ` · ${esc(x.risultato)}` : ""}</small></span><span>${esc(x.scelte[0].selezione || "")} ${x.scelte[0].quota ? fmtN(x.scelte[0].quota) : ""} ${badgeEsito(x.scelte[0].esito)}</span></li>`).join("")}</ul>` : vuoto("Nessun pronostico chiuso.")}</section>`;
