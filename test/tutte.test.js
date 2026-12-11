@@ -130,3 +130,14 @@ test("conTutteVolley: partite diverse con le stesse prime parole restano separat
   assert.equal(righe.length, 4);                                // Fenerbahce alle 18 e alle 20 sono partite diverse
   assert.deepEqual(righe.filter((r) => r.partita.startsWith("CSM")).map((r) => r.v.p1), [70, 40]);
 });
+
+test("tuttePartite calcio: anche le partite senza scelta della VM hanno la scelta per la multipla", () => {
+  const [roma] = tuttePartite("calcio", SEZ, POOL);
+  assert.deepEqual([roma.pron.scelta.mercato, roma.pron.scelta.selezione, roma.pron.scelta.quota, roma.pron.scelta.sport, roma.pron.scelta.partita],
+    ["Over/Under", "Over 1.5", 1.3, "Calcio", "Roma - Como"]);
+  // segno dagli xG, senza quota del bookmaker: nome della squadra come le scelte della VM, quota da inserire
+  const solo = [sec("calcio_dati", ["Date", "League", "Home", "Away", "xG H", "xG A"], [["2026-12-08 15:00", "Serie A", "Napoli", "Pisa", "2.6", "0.4"]])];
+  const [n] = tuttePartite("calcio", solo, []);
+  assert.deepEqual([n.pron.sel, n.pron.scelta.selezione, n.pron.scelta.mercato, n.pron.scelta.quota], ["1", "Napoli", "1X2", null]);
+  assert.ok(n.pron.scelta.equa > 1);
+});

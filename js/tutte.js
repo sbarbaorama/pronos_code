@@ -123,7 +123,15 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
       let pron = p ? daScelta(p.scelte[0]) : null;
       if (!pron) {
         const cand = [["1", "1X2", v.p1, v.q1, "q1"], ["X", "1X2", v.px, v.qx, "qx"], ["2", "1X2", v.p2, v.q2, "q2"], ["Over 1.5", "Over/Under", v.o15, v.qo15, "qo15"]].filter((c) => c[2] !== null && c[2] !== undefined);
-        if (cand.length) { const m = cand.reduce((a, b) => (b[2] > a[2] ? b : a)); pron = { sel: m[0], mercato: m[1], prob: m[2], quota: m[3], stimaQ: stima.has(m[4]), stima: true }; }
+        if (cand.length) {
+          const m = cand.reduce((a, b) => (b[2] > a[2] ? b : a));
+          // scelta per la multipla, come quelle della VM (1X2 con il nome della squadra, X per il pareggio). Non entra
+          // nel pool. La quota calcolata non diventa quota della gamba: senza bookmaker resta da inserire.
+          const selezione = m[0] === "1" ? d.Home : m[0] === "2" ? d.Away : m[0];
+          const scelta = { sport: "Calcio", giorno: String(d.Date).slice(0, 10), quando: d.Date, partita: `${d.Home} - ${d.Away}`, lega: d.League,
+            mercato: m[1], selezione, prob: m[2], quota: stima.has(m[4]) ? null : m[3], equa: m[3], fonti: ["Calcio: tutte le partite"] };
+          pron = { sel: m[0], mercato: m[1], prob: m[2], quota: m[3], stimaQ: stima.has(m[4]), stima: true, scelta };
+        }
       }
       const lega = d.League;
       return { quando: d.Date, giorno: String(d.Date).slice(0, 10), lega, partita: `${d.Home} - ${d.Away}`, ref: p?.ref || null, v, stima, pron,
