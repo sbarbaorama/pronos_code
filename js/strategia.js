@@ -1,9 +1,9 @@
 // Strategia: i criteri con cui l'app sceglie i pronostici, gli stessi in Oggi, nelle sezioni, in Crea bolletta e nella
 // Bolletta automatica. Si salvano con un nome; una e' attiva.
-import { ok as tipoOk, descrivi as descriviTipi } from "./tipi.js";
+import { ok as tipoOk, descrivi as descriviTipi, esitoOk, descriviEsiti } from "./tipi.js";
 
 export const SENZA_MAX = 10; // quota massima "nessun limite"
-export const BASE = { nome: "La mia strategia", tipi: {}, probMin: 65, probMax: 100, quotaMin: 1.05, quotaMax: SENZA_MAX, valoreMin: 0,
+export const BASE = { nome: "La mia strategia", tipi: {}, esiti: {}, probMin: 65, probMax: 100, quotaMin: 1.05, quotaMax: SENZA_MAX, valoreMin: 0,
   consensoMin: 1, evitaContrasti: true, soloConQuota: true, ordine: "resa" };
 export const PREDEFINITE = [
   { ...BASE, nome: "Prudente", probMin: 80, valoreMin: null, ordine: "prob" },
@@ -25,13 +25,14 @@ export function normalizza(s = {}) {
   x.consensoMin = Math.max(1, Math.round(n(x.consensoMin, 1)));
   x.ordine = ORDINI[x.ordine] ? x.ordine : "resa";
   x.tipi = x.tipi && typeof x.tipi === "object" ? x.tipi : {};
+  x.esiti = x.esiti && typeof x.esiti === "object" ? Object.fromEntries(Object.entries(x.esiti).filter(([, l]) => Array.isArray(l) && l.length)) : {};
   x.nome = String(x.nome || BASE.nome).trim() || BASE.nome;
   return x;
 }
 
 // La scelta rispetta la strategia?
 export function passa(r, s) {
-  if (!tipoOk(s.tipi, r)) return false;
+  if (!tipoOk(s.tipi, r) || !esitoOk(s.esiti, r)) return false;
   const q = r.quota > 1 ? r.quota : null;
   if (s.soloConQuota && q === null) return false;
   if (q !== null && (q < s.quotaMin || (s.quotaMax < SENZA_MAX && q > s.quotaMax))) return false;
@@ -69,6 +70,8 @@ export function descrivi(s) {
   if (!s.soloConQuota) d.push("anche senza quota");
   const t = descriviTipi(s.tipi);
   if (t) d.push(t);
+  const e = descriviEsiti(s.esiti);
+  if (e) d.push(e);
   return d;
 }
 

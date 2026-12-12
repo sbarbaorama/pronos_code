@@ -1,7 +1,7 @@
 // Barra della strategia attiva e pannello per cambiarne i criteri: la stessa in Oggi, nelle sezioni e in Crea bolletta.
 import { $, esc, state, save, azioni, cambi, scritture, disegna, toast, chiedi, plur, ICONE } from "./base.js";
 import { normalizza, iniziali, descrivi, applica, consigli, ORDINI, SENZA_MAX } from "../strategia.js";
-import { mercatiPerSport, cambia, descrivi as descriviTipi } from "../tipi.js";
+import { mercatiPerSport, cambia, descrivi as descriviTipi, esitiDi, esitiScelti, cambiaEsito } from "../tipi.js";
 import { load } from "./base.js";
 
 // Strategie salvate: {attiva, elenco}. Alla prima apertura nascono dai criteri di prima (Bolletta automatica e tipi).
@@ -53,12 +53,22 @@ function editor(s) {
         <label class="riga-campo">Ordina i consigli per<select data-cambia="strat-campo" data-k="ordine">${Object.entries(ORDINI).map(([v, x]) => `<option value="${v}"${s.ordine === v ? " selected" : ""}>${x}</option>`).join("")}</select></label></div>
     </div>
     <h4>Tipi di scommessa <small>${esc(descriviTipi(t) || "tutti i mercati")}</small></h4>
+    <p class="aiuto">Scegli uno o più mercati: sotto compaiono i loro esiti (Over 2.5, No Goal, corner Over, 1-X-2…) per tenerne solo alcuni.</p>
     <div class="tipi-righe">${sport.map((x) => { const l = t[x], tutti = !Array.isArray(l), nessuno = Array.isArray(l) && !l.length;
-      return `<div class="tipi-riga"><span class="tipi-sport">${ICONE[x] || ""} ${esc(x)}</span><div class="chips">${chip(x, "tutti", "Tutti", tutti)}${mercati(x).map(([m, n]) => chip(x, m, m, !tutti && l.some((y) => y.toLowerCase() === m.toLowerCase()), n)).join("")}${chip(x, "nessuno", "Escludi", nessuno)}</div></div>`; }).join("") || '<p class="aiuto">I mercati compaiono quando arrivano i pronostici.</p>'}</div>
+      return `<div class="tipi-riga"><span class="tipi-sport">${ICONE[x] || ""} ${esc(x)}</span><div class="chips">${chip(x, "tutti", "Tutti", tutti)}${mercati(x).map(([m, n]) => chip(x, m, m, !tutti && l.some((y) => y.toLowerCase() === m.toLowerCase()), n)).join("")}${chip(x, "nessuno", "Escludi", nessuno)}</div>${!tutti ? l.map((m) => esitiRiga(s, x, m)).join("") : ""}</div>`; }).join("") || '<p class="aiuto">I mercati compaiono quando arrivano i pronostici.</p>'}</div>
     <div class="strat-piede"><span class="conteggio" id="strat-conta">Con questi criteri oggi: ${conta(s)}</span><span class="grow"></span>
       <button type="button" class="piccolo" data-az="strat-nuova">Salva come nuova…</button><button type="button" class="piccolo" data-az="strat-rinomina">Rinomina</button>
       ${state.strat.elenco.length > 1 ? '<button type="button" class="piccolo" data-az="strat-elimina">Elimina</button>' : ""}</div>
     <p class="aiuto">Le modifiche valgono subito per Oggi, Crea bolletta, la Bolletta automatica e le sezioni che usano la strategia. Le probabilità sono stime dei modelli.</p></div>`;
+}
+
+// Esiti di un mercato scelto: "Tutti" o solo alcuni, con quante scelte ha ciascuno adesso.
+function esitiRiga(s, sport, mercato) {
+  const scelti = esitiScelti(s.esiti, sport, mercato) || [], tutti = !scelti.length;
+  const voci = [...esitiDi(state.pool, sport, mercato), ...scelti.filter((e) => !esitiDi(state.pool, sport, mercato).some(([x]) => x.toLowerCase() === e.toLowerCase())).map((e) => [e, 0])];
+  if (!voci.length) return "";
+  const chip = (v, testo, on, n = "") => `<button type="button" class="chip ${on ? "on" : ""}" aria-pressed="${on}" data-az="strat-esito" data-s="${esc(sport)}" data-m="${esc(mercato)}" data-v="${esc(v)}">${esc(testo)}${n !== "" ? ` <small>${n}</small>` : ""}</button>`;
+  return `<div class="esiti-riga"><span class="esiti-nome">${esc(mercato)}</span><div class="chips">${chip("tutti", "Tutti", tutti)}${voci.map(([e, n]) => chip(e, e, scelti.some((x) => x.toLowerCase() === e.toLowerCase()), n)).join("")}</div></div>`;
 }
 
 // Cambia la strategia attiva e ridisegna la vista.
@@ -85,6 +95,7 @@ cambi["strat-campo"] = (d, el) => aggiorna({ [d.k]: valore(d.k, el.type === "che
 cambi["strat-scegli"] = (d, el) => { state.strat.attiva = el.value; state.proposte = null; salva(); disegna.vista(); toast(`Strategia «${el.value}»`); };
 azioni["strat-apri"] = () => { state.stratAperta = !state.stratAperta; disegna.vista(); };
 azioni["strat-tipo"] = (d) => aggiorna({ tipi: cambia(attiva().tipi, d.s, d.v) });
+azioni["strat-esito"] = (d) => aggiorna({ esiti: cambiaEsito(attiva().esiti, d.s, d.m, d.v) });
 azioni["strat-nuova"] = async () => {
   const nome = await chiedi({ titolo: "Nuova strategia", testo: "Parte dai criteri di adesso: poi la cambi come vuoi.", campo: `${attiva().nome} (copia)`, ok: "Salva" });
   if (!nome) return;

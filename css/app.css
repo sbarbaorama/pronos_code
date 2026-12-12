@@ -240,7 +240,10 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .tipi-righe{display:flex;flex-direction:column;gap:8px;margin:8px 0}
 .tipi-riga{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start}
 .tipi-sport{font-weight:700;padding-top:4px}
-@media (max-width:700px){.tipi-riga{grid-template-columns:1fr;gap:4px}}
+.esiti-riga{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 0 0 10px;border-left:2px solid var(--line)}
+.esiti-nome{font:700 12px var(--stretto);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);min-width:90px}
+.esiti-riga .chip{font-size:12px;padding:3px 10px}
+@media (max-width:700px){.tipi-riga{grid-template-columns:1fr;gap:4px}.esiti-riga{grid-column:1}}
 .blocco-testa{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--filo);padding:5px 0}
 .blocco-testa h3,.blocco>h3{font:700 15px var(--stretto);text-transform:uppercase;letter-spacing:.06em}
 .menu-n select{padding:3px 6px;font-size:12px}

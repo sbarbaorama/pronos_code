@@ -53,3 +53,34 @@ test("«Vincente» della pallavolo e' lo stesso mercato di «Testa a testa»", (
   assert.equal(pool[0].mercato, "Testa a testa");
   assert.deepEqual(conTipi(pool, { Pallavolo: ["Testa a testa"] }).length, 1);
 });
+
+test("esiti: la selezione resa confrontabile tra partite, il filtro e il clic", async () => {
+  const { esitoDi, esitoOk, esitiDi, cambiaEsito, descriviEsiti } = await import("../js/tipi.js");
+  const R = (sport, mercato, selezione, partita = "Inter - Lecce") => ({ sport, mercato, selezione, partita });
+  assert.equal(esitoDi(R("Calcio", "1X2", "Lecce")), "2 (ospite)");
+  assert.equal(esitoDi(R("Calcio", "1X2", "Inter")), "1 (casa)");
+  assert.equal(esitoDi(R("Calcio", "Over/Under", "Over 2.5")), "Over 2.5");
+  assert.equal(esitoDi(R("Calcio", "Corner", "Under 13.5 corner")), "Under");
+  assert.equal(esitoDi(R("Basket", "Handicap", "Boston Celtics -6.5")), "Favorita (−)");
+  assert.equal(esitoDi(R("Pallavolo", "Handicap set", "Modena +1.5 set")), "Sfavorita +1.5");
+  assert.equal(esitoDi(R("Calcio", "Goal/No Goal", "No Goal")), "No Goal");
+  let e = cambiaEsito({}, "Calcio", "Over/Under", "Over 2.5");
+  e = cambiaEsito(e, "Calcio", "over/under", "Under 3.5");
+  assert.deepEqual(e, { "Calcio|Over/Under": ["Over 2.5", "Under 3.5"] });
+  assert.ok(esitoOk(e, R("Calcio", "Over/Under", "Over 2.5")) && !esitoOk(e, R("Calcio", "Over/Under", "Over 1.5")));
+  assert.ok(esitoOk(e, R("Calcio", "Corner", "Over 6.5 corner")));   // altri mercati: tutti
+  assert.equal(descriviEsiti(e), "Over/Under: Over 2.5, Under 3.5");
+  assert.deepEqual(cambiaEsito(e, "Calcio", "Over/Under", "tutti"), {});
+  assert.deepEqual(cambiaEsito(cambiaEsito(e, "Calcio", "Over/Under", "Over 2.5"), "Calcio", "Over/Under", "Under 3.5"), {});
+  const pool = [R("Calcio", "Corner", "Over 6.5 corner"), R("Calcio", "Corner", "Over 7.5 corner"), R("Calcio", "Corner", "Under 13.5 corner")];
+  assert.deepEqual(esitiDi(pool, "Calcio", "Corner"), [["Over", 2], ["Under", 1]]);
+});
+
+test("strategia: gli esiti scelti restringono il mercato", async () => {
+  const { passa, normalizza, descrivi } = await import("../js/strategia.js");
+  const s = normalizza({ probMin: 0, valoreMin: null, soloConQuota: false, evitaContrasti: false, tipi: { Calcio: ["Goal/No Goal"] }, esiti: { "Calcio|Goal/No Goal": ["No Goal"], "Calcio|1X2": [] } });
+  assert.deepEqual(s.esiti, { "Calcio|Goal/No Goal": ["No Goal"] });
+  assert.ok(passa({ sport: "Calcio", mercato: "Goal/No Goal", selezione: "No Goal", partita: "A - B", prob: 60 }, s));
+  assert.ok(!passa({ sport: "Calcio", mercato: "Goal/No Goal", selezione: "Goal", partita: "A - B", prob: 60 }, s));
+  assert.ok(descrivi(s).includes("Goal/No Goal: No Goal"));
+});
