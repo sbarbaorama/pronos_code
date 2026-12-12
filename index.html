@@ -47,6 +47,8 @@
 <link rel="modulepreload" href="js/bankbet.js">
 <link rel="modulepreload" href="js/auto.js">
 <link rel="modulepreload" href="js/oggi.js">
+<link rel="modulepreload" href="js/leghe.js">
+<link rel="modulepreload" href="js/ui/leghe.js">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -66,6 +68,7 @@
     <symbol id="i-volley" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="3"/><path d="M3.5 21V10.5M20.5 21V10.5"/><path d="M3.5 11.5h17v5h-17Z"/><path d="M7.75 11.5v5M12 11.5v5M16.25 11.5v5"/></symbol>
     <symbol id="i-misto" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5Z"/><path d="M9 12h6"/></symbol>
     <symbol id="i-stella" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8Z"/></symbol>
+    <symbol id="i-campionati" viewBox="0 0 24 24"><path d="M5.5 21V3.5"/><path d="M5.5 4.5h12l-2.6 4 2.6 4h-12"/></symbol>
     <symbol id="i-attenzione" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.2"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></symbol>
   </defs>
 </svg>
@@ -74,6 +77,7 @@
   <span id="stato" class="stato"></span>
   <span class="grow"></span>
   <div class="cerca-box"><input id="cerca" type="search" placeholder="Cerca squadra o campionato" aria-label="Cerca squadra o campionato" autocomplete="off"><div id="risultati" class="risultati" role="listbox" hidden></div></div>
+  <button type="button" id="b-leghe" data-az="leghe" class="leghe-btn no-tel" aria-haspopup="dialog" title="Mostra solo alcuni campionati"><svg class="ico" aria-hidden="true"><use href="#i-campionati"/></svg><span>Campionati</span><span id="n-leghe" class="pill" hidden></span></button>
   <button type="button" data-az="pannello" class="no-tel" aria-controls="pannello">Multipla <span id="n-top" class="pill">0</span> <b id="q-top"></b></button>
   <button type="button" data-az="aggiorna" class="icona" aria-label="Aggiorna i dati" title="Aggiorna i dati"><svg class="ico" aria-hidden="true"><use href="#i-aggiorna"/></svg></button>
   <button type="button" data-az="impostazioni" class="icona" aria-label="Impostazioni" title="Impostazioni"><svg class="ico" aria-hidden="true"><use href="#i-impostazioni"/></svg></button>
@@ -85,6 +89,7 @@
 <div class="app">
   <nav id="lato" class="lato" aria-label="Sezioni"></nav>
   <main class="centro">
+    <div id="striscia-leghe" class="striscia-leghe" hidden></div>
     <div id="sez-tel-box" class="solo-tel" hidden><select id="sez-tel" data-cambia="sez-tel" aria-label="Sezione"></select></div>
     <div id="v-oggi" class="vista"></div>
     <div id="v-sezione" class="vista" hidden></div>
@@ -123,6 +128,14 @@
     <h3 id="ch-titolo"></h3><p id="ch-testo"></p><input id="ch-campo" aria-labelledby="ch-titolo" maxlength="80">
     <div class="riga fine"><button type="submit" value="annulla" formnovalidate>Annulla</button><button id="ch-ok" type="submit" value="ok" class="primario"></button></div>
   </form>
+</dialog>
+
+<dialog id="dlg-leghe" class="foglio" aria-labelledby="lg-titolo">
+  <div class="lg-testa"><h2 id="lg-titolo">Campionati</h2><form method="dialog"><button class="icona" aria-label="Chiudi"><svg class="ico" aria-hidden="true"><use href="#i-chiudi"/></svg></button></form></div>
+  <p class="aiuto">Scegli i campionati da vedere in Oggi, nei Pronostici e in Crea bolletta. Lo Storico e le classifiche restano complete.</p>
+  <input id="lg-cerca" type="search" data-scrivi="leghe-cerca" placeholder="Cerca un campionato (es. Serie A, Turchia)" aria-label="Cerca un campionato" autocomplete="off">
+  <div id="lg-corpo" class="lg-corpo"></div>
+  <div class="riga fine lg-piede"><span id="lg-conto" class="aiuto"></span><span class="grow"></span><button type="button" data-az="leghe-tutti">Mostra tutti</button><form method="dialog"><button class="primario">Fatto</button></form></div>
 </dialog>
 
 <dialog id="dlg-partita" class="largo" aria-labelledby="par-titolo">

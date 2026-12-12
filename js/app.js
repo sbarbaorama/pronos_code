@@ -12,6 +12,8 @@ import { sezioneTutte } from "./ui/tutte.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
 import { parseDati } from "./dati.js";
+import { elencoLeghe, filtraSezione, filtraPerLega } from "./leghe.js";
+import { renderLeghe, renderStriscia } from "./ui/leghe.js";
 import { indiceEsiti, fasce } from "./storico.js";
 import "./ui/strategia.js";
 import { inPreferiti } from "./preferiti.js";
@@ -53,10 +55,16 @@ function ricalcola() {
   state.aliasEff = new Map([...state.abbAuto.sicuri, ...state.alias]);
   state.sections = state.grezze.map((s) => (s.id.startsWith("classifiche") ? s : aggiungiPosizioni(s, state.class.mappa, extra, state.aliasEff)));
   state.dati = parseDati(state.grezze.find((s) => s.id === "calcio_dati"));
-  state.pool = annota(buildPool(state.sections, state.class.mappa, extra, state.aliasEff, state.dati));
-  for (const r of state.pool) r.pref = inPreferiti(state.pref, r);
-  state.indice = new Map(state.pool.map((r) => [chiaveScelta(r), r]));
-  state.partite = partite(state.pool);
+  state.poolTutto = annota(buildPool(state.sections, state.class.mappa, extra, state.aliasEff, state.dati));
+  for (const r of state.poolTutto) r.pref = inPreferiti(state.pref, r);
+  state.indice = new Map(state.poolTutto.map((r) => [chiaveScelta(r), r]));
+  state.partiteTutte = partite(state.poolTutto);
+  // filtro per campionato: sezioni, scelte e partite solo dei campionati scelti (lo Storico e le classifiche no)
+  state.elencoLeghe = elencoLeghe(state.sections, state.legheSel);
+  const scelti = new Set(state.legheSel);
+  state.sections = state.sections.map((s) => filtraSezione(s, scelti));
+  state.pool = filtraPerLega(state.poolTutto, scelti);
+  state.partite = filtraPerLega(state.partiteTutte, scelti);
   // "Tutte le partite" di ogni sport, prima voce del suo gruppo nel menu
   const cl = { calcio: state.class, basket: state.class2.basket, volley: state.class2.volley, alias: state.aliasEff };
   const tutte = ["calcio", "basket", "volley"].map((sp) => sezioneTutte(sp, tuttePartite(sp, state.sections, state.partite, cl))).filter((x) => x.tutte.length);
@@ -126,6 +134,7 @@ function renderNav() {
   $("sez-tel").innerHTML = SPORT.flatMap(([k, t]) => { const ss = lista().filter((s) => s.sport === k), g = [...new Set(ss.map((s) => (k === "misto" ? "" : gruppoSezione(s))))];
     return g.map((x) => `<optgroup label="${esc(x ? `${t} · ${x}` : t)}">${ss.filter((s) => (k === "misto" ? "" : gruppoSezione(s)) === x).map((s) => `<option value="${esc(s.id)}"${attiva === s.id ? " selected" : ""}>${esc(k === "misto" ? titoloBreve(s) : `${t} · ${titoloBreve(s)}`)} (${s.righe.length})</option>`).join("")}</optgroup>`); }).join("");
   $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;
+  renderStriscia();
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
   $("basso").innerHTML = [["vista", "oggi", "oggi", "Oggi"], ["vista", "sezione", "pronostici", "Pronostici"], ["vista", "costruttore", "crea", "Crea"], ["pannello", "", "multipla", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "altro", "Altro"]]
     .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["classifiche", "storico"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}">${ico(i)}<span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");

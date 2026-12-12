@@ -19,7 +19,7 @@ export const state = {
   feed: null, pron: null, grezze: [], sections: [], pool: [], indice: new Map(), partite: [], indiceEsiti: new Map(), reg: new Map(), leghe: new Map(),
   alias: new Map(), dati: new Map(), class: { leghe: [], mappa: new Map() },
   class2: { basket: { leghe: [], mappa: new Map() }, volley: { leghe: [], mappa: new Map() } },
-  vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), day: "", q: "", senzaCoppe: load("pronos.senzaCoppe", false), caricamento: true, offline: false,
+  vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), day: "", q: "", senzaCoppe: load("pronos.senzaCoppe", false), legheSel: load("pronos.leghe", []), elencoLeghe: [], poolTutto: [], partiteTutte: [], caricamento: true, offline: false,
   cl: { vista: "tutto", sport: "calcio", ...load("pronos.classifica", { lega: "" }) },
   fil: { ...defaultFilters(), ...filtri, sort: { ...defaultFilters().sort, ...(filtri.sort || {}) } },
   filSalvati: load("pronos.filtrisalvati", []), colCos: load("pronos.coscolonne", COLONNE_DEFAULT), criterio: load("pronos.criterio", "prob"),

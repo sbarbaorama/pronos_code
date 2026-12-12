@@ -134,7 +134,7 @@ const SPORT_TUTTE = { calcio: "Calcio", basket: "Basket", volley: "Pallavolo" };
 
 // La partita aperta: quella del pool o, se non ha pronostici, la riga di "Tutte le partite".
 function partitaAperta() {
-  const p = state.partite.find((x) => x.ref === aperta);
+  const p = state.partiteTutte.find((x) => x.ref === aperta) || state.partite.find((x) => x.ref === aperta);
   if (p) return p;
   const t = datiTutte(aperta);
   return t && { ref: aperta, partita: t.r.partita, lega: t.r.lega, sport: SPORT_TUTTE[t.sport], quando: t.r.quando, giorno: t.r.giorno, scelte: [] };
@@ -187,7 +187,7 @@ azioni["partita-analisi"] = () => {
 azioni.preferito = (d) => {
   state.pref = commuta(state.pref, d.t, d.v);
   save("pronos.preferiti", state.pref);
-  for (const r of state.pool) r.pref = inPreferiti(state.pref, r);
+  for (const r of state.poolTutto) r.pref = inPreferiti(state.pref, r);
   disegna.tutto();
 };
 $("dlg-partita").addEventListener("close", () => { aperta = null; if ($("dlg-classifica").open) $("dlg-classifica").close(); });

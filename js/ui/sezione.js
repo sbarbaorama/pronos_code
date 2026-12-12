@@ -28,7 +28,7 @@ export const sezione = () => lista().find((s) => s.id === state.sec) || lista().
 
 // Gambe di una bolletta della VM, con orario e, se la stessa scelta e' nel pool, probabilita', sport e lega.
 const gambeBolletta = (sec, i) => [sec.gambe[i]].flat().map((g, k) => {
-  const x = sec.dettagli?.[i]?.[k], q = x?.quando, l = x ? legaDi(state.leghe, x) : "", r = state.pool.find((x) => sameLeg(gambaDa(x), { ...g, q }));
+  const x = sec.dettagli?.[i]?.[k], q = x?.quando, l = x ? legaDi(state.leghe, x) : "", r = state.poolTutto.find((x) => sameLeg(gambaDa(x), { ...g, q }));
   return { ...(r ? gambaDa(r) : {}), ...g, ...(q ? { q } : {}), ...(l ? { l } : {}) };
 });
 const tutteDentro = (legs) => legs.every((g) => state.legs.some((l) => sameLeg(l, g)));

@@ -2,12 +2,12 @@
 // Le risposte di GitHub non passano di qui; l'ultimo feed sta in "pronos-code-dati", scritto da js/cache.js.
 // Il prefisso e' solo di questa app: sullo stesso dominio ce ne sono altre, con le loro cache.
 const PREFISSO = "pronos-code-";
-const CACHE = `${PREFISSO}v47`;
+const CACHE = `${PREFISSO}v48`;
 const DATI = `${PREFISSO}dati`;
 const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/tema.js", "js/model.js", "js/repo.js", "js/slip.js", "js/bankbet.js",
   "js/builder.js", "js/classifiche.js", "js/alias.js", "js/dati.js", "js/salvate.js", "js/cache.js", "js/preferiti.js", "js/consenso.js",
   "js/auto.js", "js/larghezze.js", "js/tipi.js", "js/oggi.js", "js/strategia.js", "js/abbina.js", "js/bandiere.js", "js/tutte.js", "js/mercati.js", "js/ui/tutte.js", "js/ui/colonne.js", "js/ui/strategia.js", "js/storico.js", "js/ui/base.js", "js/ui/multipla.js", "js/ui/sezione.js", "js/ui/costruttore.js", "js/ui/classifiche.js",
-  "js/ui/pagine.js", "manifest.webmanifest", "icons/icon-64.png", "icons/icon-192.png",
+  "js/ui/pagine.js", "js/leghe.js", "js/ui/leghe.js", "manifest.webmanifest", "icons/icon-64.png", "icons/icon-192.png",
   "fonts/archivo-latin.woff2", "fonts/archivo-latin-ext.woff2", "fonts/archivo-narrow-latin.woff2", "fonts/archivo-narrow-latin-ext.woff2", "fonts/twemoji-flags.woff2"];
 // Le icone grandi (512, apple-touch) le scarica il sistema quando installa l'app: non serve rifarlo a ogni versione.
 
