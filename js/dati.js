@@ -28,6 +28,19 @@ export const chiaveDati = (giorno, partita) => `${giorno}|${String(partita).trim
 const QUOTE = { "1": "Q.1", X: "Q.X", "2": "Q.2", "1X": "Q.1X", X2: "Q.X2", "12": "Q.12", Goal: "Q.GG", "No Goal": "Q.NG",
   "Over 1.5": "Q.O1.5", "Over 2.5": "Q.O2.5", "Over 3.5": "Q.O3.5", "Under 1.5": "Q.U1.5", "Under 2.5": "Q.U2.5", "Under 3.5": "Q.U3.5" };
 
+// La cella Q.altre ("E1-0=7;T+0.5=1.33;C+6.5=1.2": risultato esatto, gol del primo tempo, corner) come
+// {selezione come nell'app: quota}: "1-0", "Over 0.5 1T", "Under 13.5 corner".
+export function quoteAltre(cella) {
+  const out = {};
+  for (const parte of String(cella ?? "").split(";")) {
+    const [k, v] = parte.split("="), q = num(v);
+    if (!k || !(q > 1)) continue;
+    if (k[0] === "E") out[k.slice(1)] = q;
+    else if ((k[0] === "T" || k[0] === "C") && k.length > 2) out[`${k[1] === "+" ? "Over" : "Under"} ${k.slice(2)} ${k[0] === "T" ? "1T" : "corner"}`] = q;
+  }
+  return out;
+}
+
 // Quota del bookmaker per una scelta di calcio (mercato e selezione come nel pool), o null.
 // Nell'1X2 la selezione puo' essere il nome della squadra: casa = 1, ospite = 2.
 export function quotaDati(d, mercato, selezione, casa, osp) {
@@ -45,7 +58,8 @@ export function parseDati(sec) {
     const casa = String(r[idx("Home")] ?? "").trim(), osp = String(r[idx("Away")] ?? "").trim();
     if (!casa || !osp) continue;
     const m = Object.fromEntries(METRICHE.map((x) => [x.k, idx(x.col) >= 0 ? num(r[idx(x.col)]) : null]));
-    m.quote = Object.fromEntries(Object.entries(QUOTE).map(([s, c]) => [s, idx(c) >= 0 ? num(r[idx(c)]) : null]).filter(([, v]) => v > 1));
+    m.quote = { ...quoteAltre(idx("Q.altre") >= 0 ? r[idx("Q.altre")] : ""),
+      ...Object.fromEntries(Object.entries(QUOTE).map(([s, c]) => [s, idx(c) >= 0 ? num(r[idx(c)]) : null]).filter(([, v]) => v > 1)) };
     out.set(chiaveDati(String(r[idx("Date")] ?? "").slice(0, 10), `${casa} - ${osp}`), m);
   }
   return out;

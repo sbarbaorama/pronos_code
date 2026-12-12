@@ -112,3 +112,17 @@ test("basket: quota dello spread solo se l'handicap scelto e' proprio la linea d
   assert.equal(pool.find((x) => x.mercato === "Handicap").quota, 2.05);
   assert.equal(pool.find((x) => x.mercato === "Testa a testa").quota, 1.35);
 });
+
+test("esatto, primo tempo e corner: quota Bet365 dalla cella Q.altre di calcio_dati", async () => {
+  const { parseDati, quoteAltre } = await import("../js/dati.js");
+  assert.deepEqual(quoteAltre("E1-0=7;T+0.5=1.33;T-1.5=1.4;C+6.5=1.2;C-13.5=1.3;x;E2-2=1"),
+    { "1-0": 7, "Over 0.5 1T": 1.33, "Under 1.5 1T": 1.4, "Over 6.5 corner": 1.2, "Under 13.5 corner": 1.3 });
+  const dati = sec("calcio_dati", [...DATI.colonne, "Q.altre"], [[...DATI.righe[0], "E2-0=6.5;T+0.5=1.3"], [...DATI.righe[1], ""]]);
+  const s = sezioniCalcio([dati, FAV]);
+  const pool = buildPool(s.filter((x) => ["calcio_esatto", "calcio_primo_tempo"].includes(x.id)), new Map(), {}, new Map(), parseDati(dati));
+  const q = (m, p) => pool.find((x) => x.mercato === m && x.partita === p);
+  assert.equal(q("Risultato esatto", "Inter - Lecce").selezione, "2-0");
+  assert.equal(q("Risultato esatto", "Inter - Lecce").quota, 6.5);
+  assert.equal(q("Primo tempo", "Inter - Lecce").quota, q("Primo tempo", "Inter - Lecce").selezione === "Over 0.5 1T" ? 1.3 : null);
+  assert.equal(q("Risultato esatto", "Torino - Genoa").quota, null);
+});
