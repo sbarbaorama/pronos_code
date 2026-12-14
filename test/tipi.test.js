@@ -84,3 +84,10 @@ test("strategia: gli esiti scelti restringono il mercato", async () => {
   assert.ok(!passa({ sport: "Calcio", mercato: "Goal/No Goal", selezione: "Goal", partita: "A - B", prob: 60 }, s));
   assert.ok(descrivi(s).includes("Goal/No Goal: No Goal"));
 });
+
+test("esitoDi: punti squadra con il nome davanti", async () => {
+  const { esitoDi } = await import("../js/tipi.js");
+  assert.equal(esitoDi({ sport: "Basket", mercato: "Punti squadra", selezione: "Boston Celtics over 99.5 punti" }), "Over");
+  assert.equal(esitoDi({ sport: "Basket", mercato: "Punti squadra", selezione: "Boston Celtics under 120.5 punti" }), "Under");
+  assert.equal(esitoDi({ sport: "Calcio", mercato: "Corner", selezione: "Under 13.5 corner" }), "Under");
+});

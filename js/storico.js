@@ -1,5 +1,6 @@
 // Rendimento dei pronostici gia' chiusi (pronostici.json) ed esiti delle bollette salvate.
 import { norm } from "./alias.js";
+import { esitoDi, posMercato } from "./tipi.js";
 
 export const NOMI = { betwin: "Calcio (Betwin)", basketbet: "Basket (BasketBet)", volleybet: "Pallavolo (VolleyBet)", mista: "Bollette miste", totalcorner: "TotalCorner live", mercati: "Mercati calcolati dall'app" };
 export const PERIODI = [["7", "7 giorni"], ["30", "30 giorni"], ["90", "90 giorni"], ["tutto", "Tutto"]];
@@ -31,6 +32,60 @@ export function perMercato(pron, periodo) {
   const m = pron?.progetti?.mercati?.rendimento?.[periodo]?.mercati || {};
   return Object.entries(m).map(([k, x]) => ({ mercato: x.etichetta || k, chiusi: x.chiusi, centrati: x.centrati,
     pct: x.chiusi ? uno((x.centrati / x.chiusi) * 100) : null, previsti: x.previsti ?? null, profitto: x.profitto ?? null, roi: x.roi ?? null, conQuota: x.con_quota || 0 })).sort((a, b) => b.chiusi - a.chiusi || a.mercato.localeCompare(b.mercato, "it"));
+}
+
+// --- andamento per tipo di scommessa -------------------------------------------------------------------------
+// Tutti i progetti insieme: una riga per sport e tipo (il mercato; "Bollette" per le multiple; "Live · ..." per i
+// segnali di TotalCorner), con dentro gli esiti (Over 2.5, No Goal, 1 casa...). Centrati su vinte + perse (i nulli
+// non contano); utile in unita' puntando 1 su ogni scelta con quota; "recenti" = gli ultimi 7 giorni.
+const SPORT_ORDINE = ["Calcio", "Basket", "Pallavolo", "Misto"];
+const GIORNI = { 7: 7, 30: 30, 90: 90 };
+const meno = (oggi, n) => { const d = new Date(`${oggi}T12:00:00`); d.setDate(d.getDate() - n + 1); return d.toISOString().slice(0, 10); };
+const vuota = () => ({ chiusi: 0, vinte: 0, nulle: 0, somma: 0, conProb: 0, profitto: 0, conQuota: 0, rec: { chiusi: 0, vinte: 0 }, fonti: new Set() });
+function somma(a, s, g, quota, recente, fonte) {
+  a.fonti.add(fonte);
+  if (s.esito === "void") { a.nulle++; return; }
+  a.chiusi++;
+  const won = s.esito === "won";
+  a.vinte += won;
+  if (s.prob > 0) { a.somma += s.prob; a.conProb++; }
+  if (quota > 1) { a.profitto += won ? quota - 1 : -1; a.conQuota++; }
+  if (recente) { a.rec.chiusi++; a.rec.vinte += won; }
+}
+const finale = (a) => ({ chiusi: a.chiusi, vinte: a.vinte, nulle: a.nulle, pct: a.chiusi ? uno((a.vinte / a.chiusi) * 100) : null,
+  previsti: a.conProb ? uno(a.somma / a.conProb) : null, profitto: a.conQuota ? Math.round(a.profitto * 100) / 100 : null,
+  roi: a.conQuota ? uno((a.profitto / a.conQuota) * 100) : null, conQuota: a.conQuota, fonti: [...a.fonti],
+  recenti: { chiusi: a.rec.chiusi, pct: a.rec.chiusi ? uno((a.rec.vinte / a.rec.chiusi) * 100) : null } });
+
+export function perTipo(pron, periodo, oggi = new Date().toISOString().slice(0, 10)) {
+  const da = GIORNI[periodo] ? meno(oggi, GIORNI[periodo]) : "", rec = meno(oggi, 7), per = new Map();
+  let primo = null;
+  for (const [id, p] of Object.entries(pron?.progetti || {})) {
+    for (const it of p?.pronostici || []) {
+      const giorno = String(it.giorno || "");
+      if (!giorno || giorno < da || giorno > oggi) continue;
+      for (const s of it.scelte || []) {
+        if (!["won", "lost", "void"].includes(s.esito)) continue;
+        const bolletta = it.tipo === "bolletta", live = it.tipo === "segnale";
+        const sport = bolletta && !SPORT_ORDINE.includes(it.sport) ? "Misto" : it.sport || "Misto";
+        const tipo = bolletta ? "Bollette" : live ? `Live · ${s.mercato}` : s.mercato || "Altro";
+        const k = `${sport}|${tipo}`;
+        if (!per.has(k)) per.set(k, { sport, tipo, tot: vuota(), esiti: new Map() });
+        const riga = per.get(k), quota = Number(s.quota_agg ?? s.quota);
+        const esito = bolletta ? `${(it.comp || "").match(/\d+/)?.[0] || "?"} selezioni` : esitoDi({ sport, mercato: s.mercato === "Prossimo gol" ? "1X2" : s.mercato, selezione: s.selezione, partita: it.evento }) ?? "altro";
+        if (!riga.esiti.has(esito)) riga.esiti.set(esito, vuota());
+        somma(riga.tot, s, it, quota, giorno >= rec, NOMI[id] || id);
+        somma(riga.esiti.get(esito), s, it, quota, giorno >= rec, NOMI[id] || id);
+        if (!primo || giorno < primo) primo = giorno;
+      }
+    }
+  }
+  const righe = [...per.values()].map((r) => ({ sport: r.sport, tipo: r.tipo, ...finale(r.tot),
+    esiti: [...r.esiti].map(([e, a]) => ({ esito: e, ...finale(a) })).filter((e) => e.chiusi).sort((a, b) => b.chiusi - a.chiusi || a.esito.localeCompare(b.esito, "it", { numeric: true })) }))
+    .filter((r) => r.chiusi)
+    .sort((a, b) => SPORT_ORDINE.indexOf(a.sport) - SPORT_ORDINE.indexOf(b.sport) || a.tipo.startsWith("Live") - b.tipo.startsWith("Live")
+      || (a.tipo === "Bollette") - (b.tipo === "Bollette") || posMercato(a.tipo) - posMercato(b.tipo) || b.chiusi - a.chiusi);
+  return { righe, dal: primo };
 }
 
 // Probabilita' prevista contro reale, a fasce di 10 punti, sulle scelte singole chiuse con probabilita'. Solo i modelli

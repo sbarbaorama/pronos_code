@@ -45,7 +45,7 @@ export const descrivi = (tipi) => Object.entries(tipi || {}).map(([s, l]) => (l.
 // la linea dove la linea cambia da partita a partita (corner, punti del basket).
 const squadre = (r) => String(r.partita ?? "").split(" - ").map((t) => t.trim());
 const segno = (r, sel) => { const [c, o] = squadre(r); return sel === c ? "1 (casa)" : sel === o ? "2 (ospite)" : /^(x|pareggio)$/i.test(sel) ? "X (pareggio)" : null; };
-const lato = (sel) => (/^over\b/i.test(sel) ? "Over" : /^under\b/i.test(sel) ? "Under" : null);
+const lato = (sel) => (/(^|\s)over\b/i.test(sel) ? "Over" : /(^|\s)under\b/i.test(sel) ? "Under" : null);
 const handicap = (sel) => { const m = /\s([+-])\d/.exec(sel); return m ? (m[1] === "-" ? "Favorita (−)" : "Sfavorita (+)") : null; };
 export function esitoDi(r) {
   const sel = String(r.selezione ?? "").trim(), m = n(r.mercato);

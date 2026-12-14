@@ -628,3 +628,13 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
   .lg-apri .ico{font-size:17px;flex:none}
   .lg-apri.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 }
+
+/* andamento per tipo di scommessa */
+.tipi .tp-sport th{text-align:left;padding-top:14px;font:700 12px var(--stretto);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:none}
+.tp-apri{all:unset;cursor:pointer;display:inline-flex;flex-direction:column;gap:1px;font-weight:600}
+.tipi td.num{white-space:nowrap}
+@media (max-width:600px){.tipi .tp-n{display:none}}
+.tp-apri small{font-weight:400;color:var(--muted)}
+.tp-apri:hover{text-decoration:underline}.tp-apri:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:2px}
+.tipi .tp-esito td:first-child{padding-left:22px;color:var(--muted)}
+.tipi td small{color:var(--muted)}

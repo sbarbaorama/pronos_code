@@ -10,7 +10,7 @@ import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
 import { rigaSquadraGen } from "../classifiche.js";
 import { rigaClassifica as rigaCalcio, dellaVm } from "../tutte.js";
-import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI, perMercato } from "../storico.js";
+import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI, perMercato, perTipo } from "../storico.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 state.bollino = load("pronos.bollino", "");
 state.giornoOggi = load("pronos.giorno", "oggi");
@@ -203,6 +203,7 @@ export function renderStorico() {
       <p class="aiuto">Come sarebbe andata sui pronostici singoli già chiusi pubblicati dalla VM (circa gli ultimi 30 giorni), puntando 1 unità su ciascuno.${s.consensoMin > 1 ? " L'accordo tra sezioni nello storico non c'è: questo criterio non è applicato." : ""} Non garantisce i risultati futuri.</p>
       ${x.chiusi ? `<div class="riquadri"><div class="riquadro"><span>Pronostici</span><b>${x.pronostici}</b><small>${plur(x.chiusi, "chiuso", "chiusi")}${x.chiusi < 20 ? " · pochi dati" : ""}</small></div><div class="riquadro"><span>Centrati</span><b>${fmtPct(x.pct, 1)}</b><small>${x.centrati} su ${x.chiusi}</small></div><div class="riquadro"><span>Utile</span><b class="${clsV(x.utile)}">${x.utile >= 0 ? "+" : ""}${fmtN(x.utile)}</b><small>unità</small></div><div class="riquadro"><span>ROI</span><b class="${clsV(x.roi)}">${fmtV(x.roi)}</b></div></div>` : vuoto("Nessun pronostico chiuso rispetta questi criteri.")}
       <button type="button" class="lk" data-az="vista" data-v="oggi">Cambia strategia in Oggi</button></section>`; })()}
+    ${pannelloTipi(poco)}
     <section class="blocco"><h3>Rendimento dei pronostici</h3><p class="aiuto">Calcolato dalla VM puntando 1 unità su ogni pronostico con quota. I risultati passati non garantiscono quelli futuri.</p>
     ${righe.length ? `<div class="tabella-box auto"><table class="griglia rendimento"><thead><tr><th>Progetto</th><th class="num">Chiusi</th><th class="num">Centrati</th><th class="num">Previsti</th><th class="num" title="In unità: 1 unità puntata su ogni pronostico">Utile</th><th class="num">ROI</th></tr></thead><tbody>${righe.map((r) => `<tr><td class="forte">${esc(r.nome)}${poco(r.chiusi)}</td><td class="num">${r.chiusi}</td><td class="num${r.pct !== null ? " barra" : ""}" style="--b:${r.pct ?? 0}%">${fmtPct(r.pct, 1)}</td><td class="num">${fmtPct(r.previsti, 1)}</td><td class="num ${clsV(r.profitto)}">${r.profitto === null ? "–" : `${r.profitto >= 0 ? "+" : ""}${fmtN(r.profitto)}`}</td><td class="num ${clsV(r.roi)}">${fmtV(r.roi)}</td></tr>`).join("")}</tbody></table></div>` : vuoto("Nessun rendimento per questo periodo.")}</section>
     <section class="blocco"><h3>Probabilità prevista e reale</h3><p class="aiuto">Pronostici singoli dei modelli della VM chiusi negli ultimi 30 giorni. Se «reale» è molto sotto «prevista», il modello è troppo ottimista in quella fascia.</p>
@@ -214,5 +215,31 @@ export function renderStorico() {
     <div class="riquadri"><div class="riquadro"><span>Salvate</span><b>${m.salvate}</b><small>${plur(m.aperte, "aperta", "aperte")} · ${plur(m.inviate, "inviata", "inviate")} a BankBet</small></div><div class="riquadro"><span>Vinte</span><b>${m.vinte}</b><small>su ${m.chiuse} chiuse · ${plur(m.perse, "persa", "perse")}</small></div><div class="riquadro"><span>Utile</span><b class="${m.giocato ? clsV(m.utile) : ""}">${m.giocato ? fmtEuro(m.utile) : "–"}</b><small>giocati ${fmtEuro(m.giocato)}</small></div><div class="riquadro"><span>ROI</span><b class="${clsV(m.roi)}">${fmtV(m.roi)}</b></div></div></section>
     <section class="blocco"><h3>Ultimi pronostici chiusi</h3>${u.length ? `<ul class="elenco">${u.map((x) => `<li><span><b>${esc(x.evento)}</b><small>${esc(fmtQuando(x.quando || x.giorno))} · ${esc(x.progettoNome)}${x.risultato ? ` · ${esc(x.risultato)}` : ""}</small></span><span>${esc(x.scelte[0].selezione || "")} ${x.scelte[0].quota ? fmtN(x.scelte[0].quota) : ""} ${badgeEsito(x.scelte[0].esito)}</span></li>`).join("")}</ul>` : vuoto("Nessun pronostico chiuso.")}</section>`;
 }
+// Andamento per tipo di scommessa: tutti i progetti insieme, per sport e tipo; un clic apre gli esiti (Over 2.5, 1, ...).
+const SPORT_TIPI = { Calcio: "Calcio", Basket: "Basket", Pallavolo: "Pallavolo", Misto: "Bollette miste" };
+const aperti = new Set();
+function pannelloTipi(poco) {
+  const { righe, dal } = perTipo(state.pron, state.periodo);
+  const utile = (x) => (x.profitto === null ? "–" : `${x.profitto >= 0 ? "+" : ""}${fmtN(x.profitto)}`);
+  const tend = (x) => {
+    const r = x.recenti;
+    if (!r.chiusi) return "–";
+    const d = x.pct === null || r.chiusi < 10 || r.chiusi === x.chiusi ? 0 : r.pct - x.pct;
+    const freccia = d >= 5 ? ' <span class="pos" title="Meglio della media del periodo">▲</span>' : d <= -5 ? ' <span class="neg" title="Peggio della media del periodo">▼</span>' : "";
+    return `${fmtPct(r.pct)}<small class="tp-n"> su ${r.chiusi}</small>${freccia}`;
+  };
+  const celle = (x) => `<td class="num">${x.chiusi}</td><td class="num${x.pct !== null ? " barra" : ""}" style="--b:${x.pct ?? 0}%">${fmtPct(x.pct, 1)}</td><td class="num">${fmtPct(x.previsti, 1)}</td><td class="num">${tend(x)}</td><td class="num ${clsV(x.profitto)}"${x.conQuota && x.conQuota < x.chiusi ? ` title="Su ${x.conQuota} giocate con quota"` : ""}>${utile(x)}</td><td class="num ${clsV(x.roi)}">${fmtV(x.roi)}</td>`;
+  let sport = "";
+  const corpo = righe.map((r) => {
+    const k = `${r.sport}|${r.tipo}`, su = aperti.has(k), testa = r.sport !== sport ? `<tr class="tp-sport"><th colspan="7">${ICONE[r.sport] || ""} ${esc(SPORT_TIPI[r.sport] || r.sport)}</th></tr>` : "";
+    sport = r.sport;
+    const apri = r.esiti.length > 1 ? `<button type="button" class="tp-apri" data-az="tipo-apri" data-v="${esc(k)}" aria-expanded="${su}">${esc(r.tipo)}<small>${r.esiti.length} esiti ${su ? "▴" : "▾"}</small></button>` : esc(r.tipo);
+    return `${testa}<tr title="Da: ${esc(r.fonti.join(", "))}"><td class="forte">${apri}${poco(r.chiusi)}</td>${celle(r)}</tr>${su ? r.esiti.map((e) => `<tr class="tp-esito"><td>${esc(e.esito)}${poco(e.chiusi)}</td>${celle(e)}</tr>`).join("") : ""}`;
+  }).join("");
+  return `<section class="blocco"><h3>Andamento per tipo di scommessa</h3><p class="aiuto">Tutti i pronostici chiusi di Betwin, BasketBet, VolleyBet, bollette miste, TotalCorner e mercati dell'app, insieme per sport e tipo. Tocca un tipo per vedere i singoli esiti (Over 2.5, 1, Goal...). Centrati su vinte e perse (i nulli non contano); utile e ROI solo sulle giocate con quota, 1 unità ciascuna.${dal ? ` Dati dal ${esc(fmtQuando(dal))}.` : ""}</p>
+    ${righe.length ? `<div class="tabella-box auto"><table class="griglia tipi"><thead><tr><th>Tipo</th><th class="num">Chiusi</th><th class="num">Centrati</th><th class="num">Previsti</th><th class="num" title="Centrati negli ultimi 7 giorni; la freccia se si scostano di 5 punti o più dal periodo">Ultimi 7 gg</th><th class="num" title="In unità">Utile</th><th class="num">ROI</th></tr></thead><tbody>${corpo}</tbody></table></div>` : vuoto("Nessun pronostico chiuso in questo periodo.")}</section>`;
+}
+azioni["tipo-apri"] = (d) => { aperti.has(d.v) ? aperti.delete(d.v) : aperti.add(d.v); renderStorico(); };
+
 azioni.periodo = (d) => { state.periodo = d.v; save("pronos.periodo", d.v); renderStorico(); };
 
