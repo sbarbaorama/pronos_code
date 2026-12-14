@@ -423,7 +423,7 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
   .lato{display:none}
   .app,.senza-pannello .app{grid-template-columns:minmax(0,1fr)}
   .solo-tab{display:flex!important}
-  .solo-tel#sez-tel-box{display:block;margin-bottom:10px}#sez-tel{width:100%;max-width:480px;font-weight:700}
+  .solo-tel#sez-tel-box{display:block;margin-bottom:10px;max-width:520px}
   .rubriche{padding:0 8px}.rubriche button{padding:0 12px}
   .centro{padding-left:14px;padding-right:14px}
 }
@@ -455,7 +455,7 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
   .app,.senza-pannello .app{display:block}
   .centro{padding:10px 10px calc(84px + env(safe-area-inset-bottom))}
   .vista{gap:10px}
-  #sez-tel-box{margin-bottom:8px}#sez-tel{width:100%;font-weight:700}
+  #sez-tel-box{margin-bottom:8px}
   #v-sezione .intestazione h2,#v-sezione .conteggio{display:none}
   .intestazione select.solo-tel{max-width:150px}
   .lato{background:var(--card);position:fixed;top:auto;left:0;right:0;bottom:0;height:auto;max-height:80dvh;z-index:50;border-radius:6px 6px 0 0;border:0;padding:14px 14px calc(76px + env(safe-area-inset-bottom));transform:translateY(102%);visibility:hidden;transition:transform .18s,visibility .18s}
@@ -638,3 +638,17 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 .tp-apri:hover{text-decoration:underline}.tp-apri:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:2px}
 .tipi .tp-esito td:first-child{padding-left:22px;color:var(--muted)}
 .tipi td small{color:var(--muted)}
+
+/* telefono e tablet in verticale: scelta dello sport e della sezione */
+.sport-tel{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:4px;background:var(--card);padding:3px;gap:3px}
+.sport-tel button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 6px;border:0;border-radius:3px;background:none;color:var(--muted);font:600 12px var(--stretto);letter-spacing:.02em;cursor:pointer;min-height:48px}
+.sport-tel button svg{width:20px;height:20px}
+.sport-tel button.on{background:var(--ink);color:var(--card)}
+.sport-tel button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.sez-tel-riga{display:flex;align-items:center;gap:8px;margin-top:8px}
+.sez-tel-riga[hidden]{display:none}
+.sez-tel-riga span{font:600 11px var(--stretto);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.sez-tel-riga select{flex:1;min-width:0;font-weight:700;min-height:42px}
+.sport-tel button[data-v="calcio"] svg{color:var(--calcio)}.sport-tel button[data-v="basket"] svg{color:var(--basket)}
+.sport-tel button[data-v="volley"] svg{color:var(--volley)}.sport-tel button[data-v="misto"] svg{color:var(--misto)}
+.sport-tel button.on svg{color:inherit}

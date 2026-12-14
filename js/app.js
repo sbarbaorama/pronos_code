@@ -30,6 +30,7 @@ const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolle
 // Titolo di una sezione senza lo sport davanti ("Pallavolo: giocate piu' probabili" -> "Giocate più probabili").
 const titoloBreve = (s) => s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/\bpiu'/g, "più").replace(/^./, (c) => c.toUpperCase());
 const SPORT = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
+const ICO_SPORT = { calcio: "calcio", basket: "basket", volley: "volley", misto: "misto" };
 // scorciatoie dell'app installata: ?vista=costruttore
 const chiesta = new URLSearchParams(location.search).get("vista");
 if (VISTE[chiesta]) { state.vista = chiesta; history.replaceState(null, "", location.pathname); }
@@ -130,9 +131,13 @@ function renderNav() {
   $("rubriche").innerHTML = strumenti.replace(/(<\/button>)/, `$1${pron}`);
   $("lato").innerHTML = `<div class="gruppo strumenti">${STRUMENTI.map(([k, i, t]) => `<button type="button" class="voce ${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}><span>${ico(i)} ${t}</span></button>`).join("")}</div>
     ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ico({ volley: "volley", calcio: "calcio", basket: "basket", misto: "misto" }[k])} ${t}</h4>${ss.map((s, i) => `${k !== "misto" && (i === 0 || gruppoSezione(ss[i - 1]) !== gruppoSezione(s)) ? `<h5 class="sotto">${esc(gruppoSezione(s))}</h5>` : ""}<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(titoloBreve(s))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
-  // sul telefono un gruppo del menu per sport e tipo: "Calcio · Gol"
-  $("sez-tel").innerHTML = SPORT.flatMap(([k, t]) => { const ss = lista().filter((s) => s.sport === k), g = [...new Set(ss.map((s) => (k === "misto" ? "" : gruppoSezione(s))))];
-    return g.map((x) => `<optgroup label="${esc(x ? `${t} · ${x}` : t)}">${ss.filter((s) => (k === "misto" ? "" : gruppoSezione(s)) === x).map((s) => `<option value="${esc(s.id)}"${attiva === s.id ? " selected" : ""}>${esc(k === "misto" ? titoloBreve(s) : `${t} · ${titoloBreve(s)}`)} (${s.righe.length})</option>`).join("")}</optgroup>`); }).join("");
+  // sul telefono e sul tablet in verticale: prima lo sport (quattro schede), poi la sezione di quello sport, a gruppi
+  const corrente = sezione(), sportOn = corrente?.sport;
+  $("sport-tel").innerHTML = SPORT.filter(([k]) => lista().some((s) => s.sport === k)).map(([k, t]) => `<button type="button" role="tab" class="${k === sportOn ? "on" : ""}" aria-selected="${k === sportOn}" data-az="sport-tel" data-v="${k}">${ico(ICO_SPORT[k])}<span>${t}</span></button>`).join("");
+  const ss = lista().filter((s) => s.sport === sportOn), gr = [...new Set(ss.map((s) => (sportOn === "misto" ? "" : gruppoSezione(s))))];
+  const opz = (l) => l.map((s) => `<option value="${esc(s.id)}"${corrente?.id === s.id ? " selected" : ""}>${esc(titoloBreve(s))} (${s.righe.length})</option>`).join("");
+  $("sez-tel").innerHTML = gr.length > 1 ? gr.map((x) => `<optgroup label="${esc(x)}">${opz(ss.filter((s) => gruppoSezione(s) === x))}</optgroup>`).join("") : opz(ss);
+  $("sez-tel-riga").hidden = ss.length < 2;
   $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;
   renderStriscia();
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
@@ -171,7 +176,18 @@ function vai(v) {
   scrollTo(0, 0);
 }
 azioni.vista = (d) => vai(d.v);
-azioni.sezione = (d) => { state.sec = d.v; save("pronos.sezione", d.v); vai("sezione"); };
+azioni.sezione = (d) => {
+  state.sec = d.v; save("pronos.sezione", d.v);
+  const s = lista().find((x) => x.id === d.v);
+  if (s) { state.secSport = { ...state.secSport, [s.sport]: s.id }; save("pronos.secSport", state.secSport); }
+  vai("sezione");
+};
+// scheda di uno sport sul telefono: l'ultima sezione aperta di quello sport, altrimenti la prima con pronostici
+azioni["sport-tel"] = (d) => {
+  const ss = lista().filter((s) => s.sport === d.v), u = ss.find((s) => s.id === state.secSport?.[d.v]);
+  const s = u || ss.find((x) => x.righe.length) || ss[0];
+  if (s) azioni.sezione({ v: s.id });
+};
 azioni.menu = () => { document.body.classList.remove("pannello-aperto"); document.body.classList.toggle("lato-aperto"); renderNav(); };
 azioni["chiudi-veli"] = () => { document.body.classList.remove("lato-aperto", "pannello-aperto"); renderNav(); };
 cambi["sez-tel"] = (d, el) => azioni.sezione({ v: el.value });
