@@ -1,7 +1,7 @@
 // Mercati calcolati dall'app con i numeri che la VM pubblica gia' (nessun dato nuovo, nessuna chiamata a pagamento).
 // Ogni funzione restituisce una sezione nel formato del feed ({id, titolo, sport, colonne, righe, calcolata}), cosi'
 // le nuove scelte passano dagli stessi adattatori, filtri, multipla e scheda partita delle sezioni della VM.
-//   calcio:    doppia chance, multigol, under, primo tempo, risultato esatto  (dagli xG e dal modello 1X2 della VM)
+//   calcio:    doppia chance, multigol, under, over 2.5 / 3.5, primo tempo, risultato esatto  (dagli xG e dal modello 1X2 della VM)
 //   pallavolo: risultato in set, handicap set, totale set                      (dalla probabilita' di vittoria)
 //   basket:    handicap e punti di squadra                                     (da scarto e punti previsti)
 // Quote del bookmaker solo per doppia chance e under (le scarica gia' Betwin); per gli altri si mostra la quota equa
@@ -93,7 +93,7 @@ export function sezioniCalcio(sections) {
   const dati = righe(sections.find((s) => s.id === "calcio_dati"));
   if (!dati.length) return [];
   const m1x2 = indice1x2(sections);
-  const dc = [], mg = [], un = [], pt = [], es = [];
+  const dc = [], mg = [], un = [], ovr = [], pt = [], es = [];
   for (const d of dati) {
     const xgC = num(d["xG H"]), xgO = num(d["xG A"]), base = [d.Date, d.League, d.Home, d.Away];
     const g = griglia(xgC, xgO);
@@ -127,12 +127,17 @@ export function sezioniCalcio(sections) {
       const u = ov.map(([l, o]) => [`Under ${l}`, (100 - o) / 100]);
       const b = u.find((x) => x[1] >= 0.65) || u.reduce(piu);
       un.push([...base, ...u.map((x) => pc(x[1])), b[0], pc(b[1]), quotaBook(d[`Q.U${b[0].slice(6)}`]), equa(pc(b[1]))]);
+      // over 2.5 / 3.5 (l'Over 1.5 ha la sua sezione): Over 3.5 se arriva al 65%, altrimenti Over 2.5
+      const o = ov.slice(1).map(([l, x]) => [`Over ${l}`, x / 100]);
+      const bo = o[1][1] >= 0.65 ? o[1] : o[0];
+      ovr.push([...base, pc(o[0][1]), pc(o[1][1]), bo[0], pc(bo[1]), quotaBook(d[`Q.O${bo[0].slice(5)}`]), equa(pc(bo[1]))]);
     }
   }
   return [
     sezione("calcio_doppia", "Calcio: doppia chance", "calcio", [...BASE, "Prob. 1X %", "Prob. X2 %", "Prob. 12 %", "Scelta", "Prob %", "Quota", "Quota equa"], dc),
     sezione("calcio_multigol", "Calcio: multigol", "calcio", [...BASE, "Prob. 0-2 %", "Prob. 1-3 %", "Prob. 2-4 %", "Prob. 3-5 %", "Prob. 1-4 %", "Scelta", "Prob %", "Quota equa"], mg),
     sezione("calcio_under", "Calcio: under", "calcio", [...BASE, "Prob. U1.5 %", "Prob. U2.5 %", "Prob. U3.5 %", "Scelta", "Prob %", "Quota", "Quota equa"], un),
+    sezione("calcio_over", "Calcio: over 2.5 / 3.5", "calcio", [...BASE, "Prob. O2.5 %", "Prob. O3.5 %", "Scelta", "Prob %", "Quota", "Quota equa"], ovr),
     sezione("calcio_primo_tempo", "Calcio: primo tempo", "calcio", [...BASE, "Prob. 1 1T %", "Prob. X 1T %", "Prob. 2 1T %", "Prob. O0.5 1T %", "Prob. U1.5 1T %", "Scelta", "Prob %", "Quota equa"], pt),
     sezione("calcio_esatto", "Calcio: risultato esatto", "calcio", [...BASE, "Scelta", "Prob %", "Quota equa", "Secondo", "Terzo"], es),
   ].filter((s) => s.righe.length);

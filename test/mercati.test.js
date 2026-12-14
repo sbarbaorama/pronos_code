@@ -126,3 +126,16 @@ test("esatto, primo tempo e corner: quota Bet365 dalla cella Q.altre di calcio_d
   assert.equal(q("Primo tempo", "Inter - Lecce").quota, q("Primo tempo", "Inter - Lecce").selezione === "Over 0.5 1T" ? 1.3 : null);
   assert.equal(q("Risultato esatto", "Torino - Genoa").quota, null);
 });
+
+test("calcio: over 2.5 / 3.5, Over 3.5 solo dal 65%, con la quota Bet365 e nel pool", () => {
+  const dati = sec("calcio_dati", ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "xG H", "xG A", "Q.O2.5", "Q.O3.5"], [
+    ["2026-12-12 15:00", "Serie A", "Inter", "Lecce", "85", "62", "38", "2.2", "0.6", "1.7", "2.6"],
+    ["2026-12-12 18:00", "Eredivisie", "Ajax", "PSV", "95", "84", "66", "2.4", "2.0", "1.3", "1.75"]]);
+  const s = sezioniCalcio([dati]).find((x) => x.id === "calcio_over");
+  const riga = (i) => Object.fromEntries(s.colonne.map((c, k) => [c, s.righe[i][k]]));
+  assert.equal(s.titolo, "Calcio: over 2.5 / 3.5");
+  assert.deepEqual([riga(0).Scelta, riga(0)["Prob %"], riga(0).Quota], ["Over 2.5", 62, 1.7]);
+  assert.deepEqual([riga(1).Scelta, riga(1)["Prob %"], riga(1).Quota], ["Over 3.5", 66, 1.75]);
+  const pool = buildPool([s]);
+  assert.deepEqual(pool.map((r) => [r.mercato, r.selezione, r.quota]), [["Over/Under", "Over 2.5", 1.7], ["Over/Under", "Over 3.5", 1.75]]);
+});

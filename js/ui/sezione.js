@@ -14,7 +14,7 @@ const NASCOSTE = ["scelte", "calcio_dati", "volley_tutte"];
 // Ordine e gruppo delle sezioni nel menu, sport per sport. Una sezione nuova della VM va in fondo al suo sport, in "Altre".
 export const GRUPPI_SEZIONI = {
   tutte_calcio: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
-  calcio_over15: "Gol", calcio_under: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol",
+  calcio_over15: "Gol", calcio_under: "Gol", calcio_over: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol",
   calcio_corner: "Corner", calcio_candidate: "Bollette",
   tutte_basket: "Partite", basket_favorite: "Esito", basket_handicap: "Punti", basket_linee_alt: "Punti", basket_candidate: "Bollette",
   tutte_volley: "Partite", volley_giocate: "Esito", volley_quote_basse: "Esito", volley_set: "Set", volley_candidate: "Bollette",

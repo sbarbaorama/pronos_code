@@ -190,6 +190,7 @@ const ADATTATORI = {
   calcio_doppia: ["Doppia chance", "Calcio", (g, r) => [calcolata(g, r, "Doppia chance")]],
   calcio_multigol: ["Multigol", "Calcio", (g, r) => [calcolata(g, r, "Multigol")]],
   calcio_under: ["Under", "Calcio", (g, r) => [calcolata(g, r, "Over/Under")]],
+  calcio_over: ["Over 2.5 / 3.5", "Calcio", (g, r) => [calcolata(g, r, "Over/Under")]],
   calcio_primo_tempo: ["Primo tempo", "Calcio", (g, r) => [calcolata(g, r, "Primo tempo")]],
   calcio_esatto: ["Risultato esatto", "Calcio", (g, r) => [calcolata(g, r, "Risultato esatto")]],
   calcio_corner: ["Corner", "Calcio", (g, r) => ["Over", "Under"].filter((k) => g(r, k)).map((k) => ({ ...luogo(g, r), mercato: "Corner", selezione: g(r, k),
@@ -208,7 +209,7 @@ const ADATTATORI = {
 };
 
 // Fonti dei mercati calcolati dall'app (e dei corner): lo storico degli esiti della VM non li copre.
-export const FONTI_SENZA_STORICO = new Set(["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_primo_tempo", "calcio_esatto", "calcio_corner", "volley_set", "basket_handicap"]
+export const FONTI_SENZA_STORICO = new Set(["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_over", "calcio_primo_tempo", "calcio_esatto", "calcio_corner", "volley_set", "basket_handicap"]
   .map((id) => ADATTATORI[id][0]));
 
 const chiavePartita = (r) => `${r.sport}|${r.giorno}|${r.partita}`.toLowerCase();
