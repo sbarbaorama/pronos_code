@@ -62,6 +62,7 @@
     <symbol id="i-altro" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-aggiorna" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></symbol>
     <symbol id="i-impostazioni" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></symbol>
+    <symbol id="i-giu" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-chiudi" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-calcio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.2l3.5 2.6-1.4 4.1H9.9l-1.4-4.1Z" fill="currentColor"/><path d="M12 8.2V3.6M15.5 10.8l4.3-1.4M14.1 14.9l2.7 3.7M9.9 14.9l-2.7 3.7M8.5 10.8l-4.3-1.4"/></symbol>
     <symbol id="i-basket" viewBox="0 0 24 24"><path d="M4.5 3h15v8h-15Z"/><path d="M9.5 11V7.5h5V11"/><path d="M6.5 13h11"/><path d="M8 13l1.6 7.5h4.8L16 13M10.6 13l.4 7.5M13.4 13l-.4 7.5M8.8 16.8h6.4"/></symbol>
@@ -92,7 +93,7 @@
     <div id="striscia-leghe" class="striscia-leghe" hidden></div>
     <div id="sez-tel-box" class="solo-tel" hidden>
       <div id="sport-tel" class="sport-tel" role="tablist" aria-label="Sport"></div>
-      <label id="sez-tel-riga" class="sez-tel-riga"><span>Sezione</span><select id="sez-tel" data-cambia="sez-tel"></select></label>
+      <button type="button" id="sez-tel-barra" class="sez-barra" data-az="sez-apri" aria-haspopup="dialog"></button>
     </div>
     <div id="v-oggi" class="vista"></div>
     <div id="v-sezione" class="vista" hidden></div>
@@ -131,6 +132,11 @@
     <h3 id="ch-titolo"></h3><p id="ch-testo"></p><input id="ch-campo" aria-labelledby="ch-titolo" maxlength="80">
     <div class="riga fine"><button type="submit" value="annulla" formnovalidate>Annulla</button><button id="ch-ok" type="submit" value="ok" class="primario"></button></div>
   </form>
+</dialog>
+
+<dialog id="dlg-sez" class="foglio" aria-labelledby="sz-titolo">
+  <div class="sz-testa"><h2 id="sz-titolo"></h2><form method="dialog"><button class="icona" aria-label="Chiudi"><svg class="ico" aria-hidden="true"><use href="#i-chiudi"/></svg></button></form></div>
+  <div id="sz-corpo" class="sz-corpo"></div>
 </dialog>
 
 <dialog id="dlg-leghe" class="foglio" aria-labelledby="lg-titolo">

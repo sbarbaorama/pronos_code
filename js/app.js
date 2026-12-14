@@ -134,10 +134,15 @@ function renderNav() {
   // sul telefono e sul tablet in verticale: prima lo sport (quattro schede), poi la sezione di quello sport, a gruppi
   const corrente = sezione(), sportOn = corrente?.sport;
   $("sport-tel").innerHTML = SPORT.filter(([k]) => lista().some((s) => s.sport === k)).map(([k, t]) => `<button type="button" role="tab" class="${k === sportOn ? "on" : ""}" aria-selected="${k === sportOn}" data-az="sport-tel" data-v="${k}">${ico(ICO_SPORT[k])}<span>${t}</span></button>`).join("");
-  const ss = lista().filter((s) => s.sport === sportOn), gr = [...new Set(ss.map((s) => (sportOn === "misto" ? "" : gruppoSezione(s))))];
-  const opz = (l) => l.map((s) => `<option value="${esc(s.id)}"${corrente?.id === s.id ? " selected" : ""}>${esc(titoloBreve(s))} (${s.righe.length})</option>`).join("");
-  $("sez-tel").innerHTML = gr.length > 1 ? gr.map((x) => `<optgroup label="${esc(x)}">${opz(ss.filter((s) => gruppoSezione(s) === x))}</optgroup>`).join("") : opz(ss);
-  $("sez-tel-riga").hidden = ss.length < 2;
+  // la sezione attiva in una barra; toccandola sale il foglio con le sezioni dello sport, a gruppi
+  const ss = lista().filter((s) => s.sport === sportOn), nomeSport = SPORT.find(([k]) => k === sportOn)?.[1] || "";
+  const gr = [...new Set(ss.map((s) => (sportOn === "misto" ? "" : gruppoSezione(s))))];
+  const gc = corrente && sportOn !== "misto" ? gruppoSezione(corrente) : "";
+  $("sez-tel-barra").innerHTML = corrente ? `<span class="sb-testo">${gc ? `<small>${esc(gc)}</small>` : ""}<b>${esc(titoloBreve(corrente))}</b></span><span class="sb-n">${corrente.righe.length}</span>${ico("giu")}` : "";
+  $("sez-tel-barra").setAttribute("aria-label", corrente ? `Sezione: ${titoloBreve(corrente)}, ${corrente.righe.length} pronostici. Cambia sezione` : "Scegli la sezione");
+  $("sez-tel-barra").hidden = ss.length < 2;
+  $("sz-titolo").innerHTML = `${ico(ICO_SPORT[sportOn] || "pronostici")} ${esc(nomeSport)}<small>scegli la sezione</small>`;
+  $("sz-corpo").innerHTML = gr.map((x) => `<section class="sz-gruppo">${x ? `<h3>${esc(x)}</h3>` : ""}<ul>${ss.filter((s) => (sportOn === "misto" ? "" : gruppoSezione(s)) === x).map((s) => `<li><button type="button" class="sz-voce ${corrente?.id === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${corrente?.id === s.id ? 'aria-current="page"' : ""}><span>${esc(titoloBreve(s))}</span><span class="n">${s.righe.length}</span></button></li>`).join("")}</ul></section>`).join("");
   $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;
   renderStriscia();
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
@@ -177,6 +182,7 @@ function vai(v) {
 }
 azioni.vista = (d) => vai(d.v);
 azioni.sezione = (d) => {
+  if ($("dlg-sez").open) $("dlg-sez").close();
   state.sec = d.v; save("pronos.sezione", d.v);
   const s = lista().find((x) => x.id === d.v);
   if (s) { state.secSport = { ...state.secSport, [s.sport]: s.id }; save("pronos.secSport", state.secSport); }
@@ -190,7 +196,8 @@ azioni["sport-tel"] = (d) => {
 };
 azioni.menu = () => { document.body.classList.remove("pannello-aperto"); document.body.classList.toggle("lato-aperto"); renderNav(); };
 azioni["chiudi-veli"] = () => { document.body.classList.remove("lato-aperto", "pannello-aperto"); renderNav(); };
-cambi["sez-tel"] = (d, el) => azioni.sezione({ v: el.value });
+azioni["sez-apri"] = () => { $("dlg-sez").showModal(); $("dlg-sez").querySelector(".sz-voce.on")?.scrollIntoView({ block: "center" }); };
+$("dlg-sez").addEventListener("click", (e) => { if (e.target === $("dlg-sez")) $("dlg-sez").close(); });
 azioni.aggiorna = () => refresh(true);
 
 // --- ricerca globale ---------------------------------------------------------------------------
