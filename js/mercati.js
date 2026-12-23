@@ -182,15 +182,20 @@ export function sezioniBasket(sections) {
   const alt = new Map(righe(sections.find((s) => s.id === "basket_linee_alt")).map((r) => [chiave(r.date, r.home_team, r.away_team), r]));
   const out = [];
   for (const r of righe(sections.find((s) => s.id === "basket_favorite"))) {
-    const m = num(r.margin), t = num(r.total), pf = num(r.favorite_prob);
-    if (m === null || t === null) continue;
-    // deviazioni standard ricavate dagli stessi numeri del modello della VM: lo scarto dalla probabilita' della favorita,
-    // il totale dalla linea alternativa (che la VM pubblica con la sua probabilita'); altrimenti valori tipici NBA
+    const rating = num(r.margin), t = num(r.total), pf = num(r.favorite_prob);
+    if (rating === null || t === null) continue;
+    // deviazioni standard del modello della VM (sigma, sigma_total); senza, valori tipici NBA o la linea alternativa
+    // (che la VM pubblica con la sua probabilita')
     const pFav = pf === null ? null : pf > 1 ? pf / 100 : pf;
-    const sm = pFav > 0.5 && pFav < 1 && Math.abs(m) > 0.5 ? Math.abs(m) / phiInv(pFav) : 13;
+    const sm = num(r.sigma) || 13;
     const a = alt.get(chiave(r.date, r.home_team, r.away_team)), lo = num(a?.alt_over_line), po = num(a?.alt_over_p);
-    const st = lo !== null && po > 0.5 && po < 1 && t > lo ? (t - lo) / phiInv(po > 1 ? po / 100 : po) : 20;
-    const casa = m >= 0, fav = casa ? r.home_team : r.away_team, dog = casa ? r.away_team : r.home_team, mm = Math.abs(m);
+    const st = num(r.sigma_total) || (lo !== null && po > 0.5 && po < 1 && t > lo ? (t - lo) / phiInv(po) : 20);
+    // lo scarto e' quello che da' la probabilita' finale della favorita (rating + Elo): cosi' handicap, punti e
+    // favorita non si contraddicono. Senza la probabilita' resta lo scarto dei rating.
+    const conProb = pFav !== null && pFav >= 0.5 && pFav < 1;
+    const casa = conProb && r.favorite_team ? r.favorite_team === r.home_team : rating >= 0;
+    const m = conProb ? sm * phiInv(pFav) * (casa ? 1 : -1) : rating;
+    const fav = casa ? r.home_team : r.away_team, dog = casa ? r.away_team : r.home_team, mm = Math.abs(m);
     // handicap: la favorita con lo svantaggio piu' grande che resta al 65%; se non regge nemmeno -1.5, la sfavorita con +
     const pMeno = (l) => phi((mm - l) / sm);
     const lf = linea((k) => pMeno(k + 0.5), 1, 30, 0.65);
@@ -199,7 +204,8 @@ export function sezioniBasket(sections) {
       return [`${dog} +${ld}`, phi((ld - mm) / sm)];
     })();
     // punti della favorita: over della linea piu' alta al 75%
-    const pts = (t + mm) / 2, sp = st / Math.SQRT2;
+    // punti = (totale + scarto) / 2: contano sia l'incertezza del totale sia quella dello scarto
+    const pts = (t + mm) / 2, sp = Math.sqrt(st * st + sm * sm) / 2;
     const lp = linea((k) => phi((pts - (k + 0.5)) / sp), 60, 180, 0.75);
     const punti = lp !== null ? [`${fav} over ${lp + 0.5} punti`, phi((pts - (lp + 0.5)) / sp)] : null;
     out.push([r.date, r.league, r.home_team, r.away_team, r1(m), r1(t), r1((t + m) / 2), r1((t - m) / 2), hand[0], pc(hand[1]),
