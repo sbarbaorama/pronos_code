@@ -1,8 +1,8 @@
 // Crea bolletta: filtri su tutte le scelte, bolletta automatica e aggiunta alla multipla.
-import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, nomeLega, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, fmtQuando, clsV, plur, ICONE } from "./base.js";
+import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, nomeLega, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, fmtQuando, quandoHtml, clsV, plur, ICONE } from "./base.js";
 import { applyFilters, defaultFilters, facets, descrizioneFiltri, migliorePerPartita, esportaScelte, csvExcel, gambaDa } from "../builder.js";
 import { METRICHE } from "../dati.js";
-import { formatCell, isoGiorno, nomeGiorno } from "../model.js";
+import { formatCell, iniziata, isoGiorno, nomeGiorno } from "../model.js";
 import { sameLeg, num, riepilogo } from "../slip.js";
 import { proponi } from "../auto.js";
 import { applica } from "../strategia.js";
@@ -73,7 +73,7 @@ function renderProposte() {
     : !p.length ? vuoto("Nessuna combinazione: allarga i criteri della strategia o scegli meno eventi.")
     : `<div class="proposte">${p.map((b, i) => `<article class="card"><div class="numeri"><div><span>Quota</span><b class="grande">${fmtN(b.quota)}</b></div><div><span>Probabilità</span><b>${fmtPct(b.prob, 1)}</b></div><div><span>Valore</span><b class="${clsV(b.valore)}">${fmtV(b.valore)}</b></div></div>
       ${b.vicina ? "" : '<div class="giallo">Lontana dalla quota obiettivo: è la più vicina che ho trovato.</div>'}
-      <ul>${b.scelte.map((r) => `<li><span>${linkPartita(r.ref, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small><small>${esc(fmtQuando(r.quando))} · ${esc(r.mercato)}</small></span><span><b class="pick">${esc(r.selezione)}</b> ${fmtN(r.quota)}</span></li>`).join("")}</ul>
+      <ul>${b.scelte.map((r) => `<li><span>${linkPartita(r.ref, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small><small>${quandoHtml(r.quando)} · ${esc(r.mercato)}</small></span><span><b class="pick">${esc(r.selezione)}</b> ${fmtN(r.quota)}</span></li>`).join("")}</ul>
       <button type="button" class="primario" data-az="auto-usa" data-i="${i}">Metti in multipla</button></article>`).join("")}</div>`;
 }
 
@@ -85,7 +85,7 @@ function righeTabella(rows) {
   const NUM = ["posC", "quota", "prob", "valore", ...extra.map((x) => `m_${x.k}`)];
   const head = COLS.map(([k, l]) => { const on = f.sort.col === k; return `<th data-col="${k}" class="${NUM.includes(k) ? "num" : ""}" ${on ? `aria-sort="${f.sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="f-ordina" data-c="${k}"><span>${l}</span><span class="fr">${on ? (f.sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button>${maniglia("costruttore", k, l)}</th>`; }).join("");
   const p = (v) => { const x = formatCell("Pos. casa", v === null ? "" : String(v)); return `<span class="pos-n ${x.cls.includes("rk-alta") ? "alta" : x.cls.includes("rk-bassa") ? "bassa" : ""}">${x.text || "–"}</span>`; };
-  const body = rows.map((r) => `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${esc(fmtQuando(r.quando))}</td>
+  const body = rows.map((r) => `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${quandoHtml(r.quando)}</td>
     <td class="due">${linkPartita(r.ref, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small></td>
     <td class="due"><b class="pick">${esc(r.selezione)}</b>${segni(r)}<small>${esc(r.mercato)}</small></td><td class="num quota">${fmtN(r.quota)}</td>
     <td class="num${r.prob !== null ? " barra" : ""}"${r.prob !== null ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
@@ -185,7 +185,9 @@ cambi.auto = (d, el) => setAuto(d.f, el.type === "checkbox" ? el.checked : el.va
 azioni.auto = () => {
   const a = state.auto, ob = num(a.obiettivo);
   if (!(ob > 1)) { toast("Scrivi una quota obiettivo maggiore di 1"); return; }
-  state.proposte = proponi(a.soloFiltrate ? applyFilters(ammesse(), { ...state.fil, escludiInMultipla: false }) : ammesse(),
+  // le partite in corso restano negli elenchi, ma una bolletta nuova si fa solo con quelle da giocare
+  const daGiocare = (a.soloFiltrate ? applyFilters(ammesse(), { ...state.fil, escludiInMultipla: false }) : ammesse()).filter((r) => !iniziata(r.quando));
+  state.proposte = proponi(daGiocare,
     { obiettivo: ob, gambe: Number(a.gambe) || 0, probMin: 0, valoreMin: null, quotaMin: 1.01, evitaContrasti: false }); // i criteri sono gia' nella strategia
   renderProposte();
 };

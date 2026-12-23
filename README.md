@@ -31,7 +31,7 @@ nel `localStorage` del browser.
 - **Oggi**: i consigli della strategia, uno per partita, con bollini (molto probabile, valore, sezioni d'accordo) e
   l'andamento storico della stessa fascia di probabilità; a lato prossime partite, preferiti e contrasti. «Esporta CSV» scarica tutto.
 - **Sezioni** (colonna a sinistra): tabelle ordinabili su PC, con colonne ridimensionabili trascinando il bordo
-  dell'intestazione (doppio clic: adatta al nome più lungo), schede su telefono. Le partite già iniziate spariscono.
+  dell'intestazione (doppio clic: adatta al nome più lungo), schede su telefono. Le partite iniziate restano 2 ore, segnate «in corso»; la Bolletta automatica non le usa.
   `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice
   (entrambe con probabilità di almeno il 50%, o senza probabilità).
 - **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.

@@ -1,5 +1,5 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
-import { $, esc, state, save, load, chipCoppe, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, plur, ICONE } from "./base.js";
+import { $, esc, state, save, load, chipCoppe, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE } from "./base.js";
 import { filterRows, formatCell, label, notaSezione, nomeGiorno, legaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { barra, attiva } from "./strategia.js";
@@ -46,7 +46,7 @@ function bolletta(sec, { riga, i }) {
   const legs = gambeBolletta(sec, i), on = tutteDentro(legs);
   const v = (c) => riga[sec.colonne.indexOf(c)] || "";
   return `<article class="boll ${on ? "sel" : ""}"><header><label><input type="checkbox" data-cambia="bolletta" data-i="${i}" ${on ? "checked" : ""}> <b>${esc(v("Partita"))}</b></label>
-    <span class="muted">${esc(fmtQuando(v("Data")))} · ${esc(v("Lega"))}</span><span class="grow"></span><span>Prob. <b>${v("Prob. %") ? `${fmtN(v("Prob. %"), 0)}%` : "–"}</b></span><span>Quota <b class="q">${v("Quota") ? fmtN(v("Quota")) : "n.d."}</b></span></header>
+    <span class="muted">${quandoHtml(v("Data"))} · ${esc(v("Lega"))}</span><span class="grow"></span><span>Prob. <b>${v("Prob. %") ? `${fmtN(v("Prob. %"), 0)}%` : "–"}</b></span><span>Quota <b class="q">${v("Quota") ? fmtN(v("Quota")) : "n.d."}</b></span></header>
     ${dettaglioBolletta(sec, i) || `<p>${esc(v("Pronostico"))}</p>`}</article>`;
 }
 
@@ -84,7 +84,7 @@ function tabella(sec, rows, sort) {
   const posN = (v) => { const x = formatCell("Pos. casa", v === null || v === undefined ? "" : String(v)); return `<span class="pos-n ${x.cls.includes("rk-alta") ? "alta" : x.cls.includes("rk-bassa") ? "bassa" : ""}">${x.text || "–"}</span>`; };
   const body = rows.map(({ riga, i, r }) => {
     const k = `${sec.id}:${i}`, aperta = state.aperte.has(k);
-    return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${esc(fmtQuando(r.quando))}</td>
+    return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${quandoHtml(r.quando)}</td>
       <td class="due">${linkPartita(r.ref, r.partita, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small></td>
       <td class="due"><b class="pick">${esc(r.selezione || "–")}</b>${segni({ ...r, consenso: 1 })}<small>${esc(r.mercato)}</small></td>
       <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td>

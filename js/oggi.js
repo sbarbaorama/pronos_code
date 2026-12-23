@@ -2,9 +2,9 @@
 import { dellaVm } from "./tutte.js";
 import { consigli, bollini } from "./strategia.js";
 import { inPreferiti } from "./preferiti.js";
-import { isoGiorno } from "./model.js";
+import { isoGiorno, inCorso } from "./model.js";
 
-export const TITOLI = { consigli: "Consigli", prossime: "Prossime partite", preferiti: "I tuoi preferiti", contro: "Scelte che si contraddicono" };
+export const TITOLI = { consigli: "Consigli", inCorso: "Partite in corso", prossime: "Prossime partite", preferiti: "I tuoi preferiti", contro: "Scelte che si contraddicono" };
 
 // Filtro per giorno di Oggi: "" = tutti i giorni pubblicati, "oggi", "domani".
 export const GIORNI = { oggi: "Oggi", domani: "Domani", "": "Tutti i giorni" };
@@ -12,7 +12,8 @@ const giornoDi = (x) => String(x.giorno || x.quando || "").slice(0, 10);
 export function delGiorno(l, g, adesso = new Date()) {
   if (!g) return l;
   const d = isoGiorno(new Date(adesso.getFullYear(), adesso.getMonth(), adesso.getDate() + (g === "domani" ? 1 : 0)));
-  return l.filter((x) => giornoDi(x) === d);
+  // una partita di ieri sera ancora in corso dopo mezzanotte resta in Oggi
+  return l.filter((x) => giornoDi(x) === d || (g === "oggi" && inCorso(x.quando, adesso)));
 }
 
 // I consigli seguono la strategia attiva; prossime partite, preferiti e contrasti sono elenchi di partite.
@@ -21,7 +22,8 @@ export function elenchi({ pool, partite, pref, strategia, giorno = "", adesso = 
   partite = delGiorno(partite, giorno, adesso);
   return {
     consigli: consigli(pool, strategia),
-    prossime: partite,
+    inCorso: partite.filter((p) => inCorso(p.quando, adesso)),
+    prossime: partite.filter((p) => !inCorso(p.quando, adesso)),
     preferiti: partite.filter((p) => inPreferiti(pref, p)),
     contro: partite.filter((p) => p.scelte.some((r) => r.contrasti.length)),
   };

@@ -1,6 +1,6 @@
 // Avvio dell'app: lettura dei dati, navigazione, ricerca, impostazioni e smistamento degli eventi.
-import { $, esc, ico, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, fmtQuando, plur } from "./ui/base.js";
-import { buildSections, nascondiIniziate, statoDati, leghePartite, nomeLega } from "./model.js";
+import { $, esc, ico, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, quandoHtml, plur } from "./ui/base.js";
+import { buildSections, nascondiFinite, inCorso as giocaOra, statoDati, leghePartite, nomeLega } from "./model.js";
 import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
 import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaPosizione } from "./classifiche.js";
@@ -46,7 +46,7 @@ function ricalcola() {
   // calcio: il campionato con bandiera e sigla del paese, come nelle scelte
   const intere = decoraLeghe(costruite, indicePaesi(parseClassifiche(costruite.find((s) => s.id === "classifiche"))));
   state.leghe = leghePartite(intere);
-  state.grezze = intere.map((s) => nascondiIniziate(s, adesso));
+  state.grezze = intere.map((s) => nascondiFinite(s, adesso));
   state.class = parseClassifiche(state.grezze.find((s) => s.id === "classifiche"));
   state.class2 = { basket: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_basket")), volley: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_volley")) };
   extra.basket = state.class2.basket.mappa; extra.volley = state.class2.volley.mappa;
@@ -60,6 +60,7 @@ function ricalcola() {
   for (const r of state.poolTutto) r.pref = inPreferiti(state.pref, r);
   state.indice = new Map(state.poolTutto.map((r) => [chiaveScelta(r), r]));
   state.partiteTutte = partite(state.poolTutto);
+  state.nInCorso = state.partiteTutte.filter((p) => giocaOra(p.quando, adesso)).length;
   // filtro per campionato: sezioni, scelte e partite solo dei campionati scelti (lo Storico e le classifiche no)
   state.elencoLeghe = elencoLeghe(state.sections, state.legheSel);
   const scelti = new Set(state.legheSel);
@@ -109,10 +110,10 @@ async function refresh(aMano = false) {
     state.caricamento = false;
     document.body.classList.remove("caricando");
   }
-  // anche senza novita' le partite che iniziano vanno tolte
-  const prima = state.pool.length;
+  // anche senza novita' le partite che iniziano vanno segnate "in corso" e quelle finite tolte
+  const prima = `${state.pool.length}|${state.nInCorso}`;
   ricalcola();
-  if (cambiato || state.pool.length !== prima) render(); else renderNav();
+  if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
 }
 
 // --- disegno -----------------------------------------------------------------------------------
@@ -208,7 +209,7 @@ function renderRicerca() {
   const squadre = [...state.class.leghe.flatMap((l) => l.righe.map((r) => ({ t: r.squadra, l, pos: r.pos, sport: "calcio" }))),
     ...["basket", "volley"].flatMap((s) => state.class2[s].leghe.flatMap((l) => l.righe.map((r) => ({ t: r[l.colonne.indexOf("Squadra")], l, pos: r[l.colonne.indexOf("Pos")], sport: s }))))]
     .filter((x) => String(x.t).toLowerCase().includes(q)).slice(0, 5);
-  box.innerHTML = (p.length ? `<h4>Partite</h4>${p.map((x) => `<button type="button" role="option" data-az="cerca-partita" data-ref="${esc(x.ref)}"><span>${ICONE[x.sport] || ""} <b>${esc(x.partita)}</b></span><small>${esc(fmtQuando(x.quando))} · ${esc(nomeLega(x.lega))} · ${plur(x.scelte.length, "pronostico", "pronostici")}</small></button>`).join("")}` : "")
+  box.innerHTML = (p.length ? `<h4>Partite</h4>${p.map((x) => `<button type="button" role="option" data-az="cerca-partita" data-ref="${esc(x.ref)}"><span>${ICONE[x.sport] || ""} <b>${esc(x.partita)}</b></span><small>${quandoHtml(x.quando)} · ${esc(nomeLega(x.lega))} · ${plur(x.scelte.length, "pronostico", "pronostici")}</small></button>`).join("")}` : "")
     + (squadre.length ? `<h4>Classifiche</h4>${squadre.map((x) => `<button type="button" role="option" data-az="cerca-squadra" data-s="${x.sport}" data-id="${esc(x.l.id)}"><span>${ICONE[x.sport]} <b>${esc(x.t)}</b></span><small>${esc(x.pos)}ª in ${esc(legaClassifica(x.l))}</small></button>`).join("")}` : "")
     || '<div class="vuoto">Nessun risultato.</div>';
   box.hidden = false;

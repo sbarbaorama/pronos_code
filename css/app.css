@@ -274,6 +274,8 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .metr b,.metr .m>span{font:700 17px/1.1 var(--stretto)}
 .bollini{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
 .bol{padding:0 6px;border-radius:2px;font:700 11px/1.5 var(--stretto);text-transform:uppercase;letter-spacing:.04em;background:transparent;border:1px solid var(--line);color:var(--muted)}
+.in-corso{display:inline-block;padding:0 6px;border-radius:2px;font:700 11px/1.5 var(--stretto);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;background:var(--gia-bg);color:var(--gia)}
+td.date .in-corso{display:table}
 .bol.probabile{border-color:var(--ink);color:var(--ink)}.bol.valore{border-color:var(--muted);color:var(--ink)}.bol.accordo{border-style:dashed;border-color:var(--ink);color:var(--ink)}
 .fiducia{font-size:11px;color:var(--muted);margin-top:4px}
 .fiducia.neg{color:var(--neg)}

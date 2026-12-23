@@ -49,3 +49,13 @@ test("delGiorno: solo oggi, solo domani o tutti", () => {
   const g = elenchi({ pool, partite: partite(pool), pref: { squadre: [], leghe: [] }, strategia: normalizza({ probMin: 65, valoreMin: 0 }), giorno: "domani", adesso });
   assert.equal(g.consigli.length + g.prossime.length, 0);
 });
+
+test("Oggi: le partite in corso hanno il loro elenco e restano in Oggi dopo mezzanotte", () => {
+  const p = (quando) => ({ quando, giorno: quando.slice(0, 10), partita: quando, lega: "", ref: quando, scelte: [] });
+  const l = [p("2026-12-04 21:00"), p("2026-12-04 23:00"), p("2026-12-05 18:00")], adesso = new Date(2026, 11, 5, 0, 30);
+  assert.deepEqual(delGiorno(l, "oggi", adesso), [l[1], l[2]]);
+  assert.deepEqual(delGiorno(l, "domani", adesso), []);
+  const e = elenchi({ pool: [], partite: l.slice(1), pref: { squadre: [], leghe: [] }, strategia: normalizza({}), giorno: "oggi", adesso });
+  assert.deepEqual(e.inCorso, [l[1]]);
+  assert.deepEqual(e.prossime, [l[2]]);
+});

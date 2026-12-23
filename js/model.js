@@ -62,11 +62,16 @@ export const iniziata = (quando, adesso = new Date()) => {
   return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(t) && t <= isoMinuto(adesso);
 };
 
-// Copia della sezione senza le partite gia' iniziate. Bollette, classifiche e sezioni senza data restano come sono.
-export function nascondiIniziate(sec, adesso = new Date()) {
+// Quando finisce una partita non si sa: resta negli elenchi per 2 ore dall'inizio, segnata "in corso".
+export const DURATA_MIN = 120;
+export const finita = (quando, adesso = new Date()) => iniziata(quando, new Date(adesso.getTime() - DURATA_MIN * 60000));
+export const inCorso = (quando, adesso = new Date()) => iniziata(quando, adesso) && !finita(quando, adesso);
+
+// Copia della sezione senza le partite finite. Bollette, classifiche e sezioni senza data restano come sono.
+export function nascondiFinite(sec, adesso = new Date()) {
   const di = dateColumn(sec.colonne || []);
   if (di < 0 || sec.gambe || String(sec.id).startsWith("classifiche")) return sec;
-  return { ...sec, righe: sec.righe.filter((r) => !iniziata(r[di], adesso)) };
+  return { ...sec, righe: sec.righe.filter((r) => !finita(r[di], adesso)) };
 }
 
 const spostato = (d, n) => isoGiorno(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
