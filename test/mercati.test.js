@@ -58,6 +58,22 @@ test("basket: handicap al 65% e punti della favorita al 75%, con le deviazioni d
   assert.ok(r["Prob. punti %"] >= 75 && r["Prob. punti %"] < 80);
 });
 
+test("basket: punti e handicap seguono la favorita finale; l'incertezza dei punti unisce totale e scarto", () => {
+  const col = ["date", "league", "home_team", "away_team", "favorite_team", "favorite_prob", "margin", "total", "sigma", "sigma_total"];
+  const calcola = (fav, prob, margin, sigma = "13", tot = "20") => {
+    const [s] = sezioniBasket([sec("basket_favorite", col, [["2026-12-12 02:00", "NBA", "Boston", "Spurs", fav, prob, margin, "230", sigma, tot]])]);
+    return Object.fromEntries(s.colonne.map((c, k) => [c, s.righe[0][k]]));
+  };
+  const r = calcola("Boston", "0.7", "6.8");
+  const linea = Number(r["Punti squadra"].match(/over ([\d.]+)/)[1]), m = 13 * phiInv(0.7);
+  assert.ok(Math.abs(r["Prob. punti %"] - 100 * phi(((230 + m) / 2 - linea) / (Math.hypot(20, 13) / 2))) < 0.06);
+  assert.deepEqual(calcola("Boston", "0.7", "6.8", "", ""), r);       // feed senza le colonne nuove: valori tipici
+  const x = calcola("Spurs", "0.62", "1.5");                          // i rating dicono Boston, la probabilita' finale Spurs
+  assert.match(x["Punti squadra"], /^Spurs over/);
+  assert.match(x.Handicap, /^Boston \+/);
+  assert.ok(x["Scarto previsto"] < 0 && x["Punti ospite"] > x["Punti casa"]);
+});
+
 test("corner: restano le partite dell'app, con i suoi nomi; abbreviazioni e traduzioni solo se l'altra squadra coincide", async () => {
   const { sezioneCorner } = await import("../js/mercati.js");
   const dati = sec("calcio_dati", ["Date", "League", "Home", "Away"], [

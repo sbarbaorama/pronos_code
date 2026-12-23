@@ -213,7 +213,7 @@ const NASCOSTE = {
   calcio_favorita: ["Margine", "Concordi", "Calo q. %", "Ens 1%", "Ens X%", "Ens 2%", "Q1", "QX", "Q2", "xG H", "xG A", "Best", "O2.5%", "GG%", "Modo"],
   calcio_segno1: ["Calo q. %", "1 %", "X %", "2 %", "xG H", "xG A", "Best", "Top 3 score", "O1.5", "O2.5", "O3.5", "Modo"],
   calcio_over15: ["Country", "Pl_H", "Pl_A", "O3.5", "Modo"],
-  basket_favorite: ["fair_home", "fair_away", "margin"],
+  basket_favorite: ["fair_home", "fair_away", "margin", "sigma", "sigma_total"],
 };
 export const defaultHidden = (id, colonne) => (NASCOSTE[id] || []).filter((c) => colonne.includes(c));
 
