@@ -32,3 +32,15 @@ test("perTipo: tutti i progetti per sport e tipo, con esiti, utile e ultimi 7 gi
   assert.equal(righe[0].esiti[0].esito, "1 (casa)");
   assert.equal(perTipo(pron, "7", "2026-12-14").righe.find((r) => r.tipo === "Over/Under").chiusi, 2);
 });
+
+test("serveCompleto: solo per gambe finite, recenti e ancora senza esito", async () => {
+  const { serveCompleto, indiceEsiti } = await import("../js/storico.js");
+  const adesso = new Date(2026, 11, 23, 20, 0), vuoto = new Map();
+  const b = (q, x) => [{ gambe: [{ q, e: "A - B", m: "Multigol", s: "2-4", x }] }];
+  assert.equal(serveCompleto(b("2026-12-22 18:00"), vuoto, adesso), true);
+  assert.equal(serveCompleto(b("2026-12-22 18:00", "won"), vuoto, adesso), false); // segnato a mano
+  assert.equal(serveCompleto(b("2026-12-23 19:00"), vuoto, adesso), false); // in corso
+  assert.equal(serveCompleto(b("2026-10-01 18:00"), vuoto, adesso), false); // la VM non lo tiene piu'
+  const idx = indiceEsiti({ progetti: { mercati: { pronostici: [{ tipo: "singola", quando: "2026-12-22T18:00", evento: "A - B", scelte: [{ mercato: "Multigol", selezione: "2-4", esito: "won" }] }] } } });
+  assert.equal(serveCompleto(b("2026-12-22 18:00"), idx, adesso), false);
+});

@@ -3,7 +3,8 @@
 Pagina statica (nessuna build) che legge dal repository privato GitHub in cui la VM `betting_max` pubblica:
 
 - `sezioni.json` e `report/*.html`: i report del mattino (solo oggi e domani)
-- `pronostici.json`: bollette, esiti e rendimento
+- `pronostici_leggero.json`: bollette, esiti e rendimento, senza le singole scelte dei mercati calcolati
+- `pronostici.json`: lo stesso, completo (diversi MB): si legge solo aprendo lo Storico o per l'esito di una bolletta salvata
 - `richieste/<id>.json`: richieste di analisi scritte dall'app ed evase dalla VM ogni 2 minuti
 
 L'app scrive nello stesso repository `bollette_salvate.json` e `alias_squadre.json`.

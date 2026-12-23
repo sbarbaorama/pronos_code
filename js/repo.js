@@ -93,6 +93,11 @@ export class Repo {
     return json;
   }
 
+  // I pronostici senza le migliaia di scelte dei mercati calcolati; se la VM non pubblica ancora il file leggero, quello intero.
+  async getPronostici() {
+    return await this.getJson("pronostici_leggero.json") ?? await this.getJson("pronostici.json");
+  }
+
   async putText(path, text, message, sha) {
     const body = { message, branch: this.cfg.branch, content: b64encode(text) };
     if (sha) body.sha = sha;

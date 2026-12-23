@@ -1,6 +1,7 @@
 // Rendimento dei pronostici gia' chiusi (pronostici.json) ed esiti delle bollette salvate.
 import { norm } from "./alias.js";
 import { esitoDi, posMercato } from "./tipi.js";
+import { finita } from "./model.js";
 
 export const NOMI = { betwin: "Calcio (Betwin)", basketbet: "Basket (BasketBet)", volleybet: "Pallavolo (VolleyBet)", mista: "Bollette miste", totalcorner: "TotalCorner live", mercati: "Mercati calcolati dall'app" };
 export const PERIODI = [["7", "7 giorni"], ["30", "30 giorni"], ["90", "90 giorni"], ["tutto", "Tutto"]];
@@ -126,6 +127,13 @@ export function indiceEsiti(pron) {
     for (const x of it.selezioni || []) if (x.esito) m.set(chiave(String(x.quando || g).slice(0, 10), x.evento, x.mercato, x.selezione), x.esito);
   }
   return m;
+}
+
+// Serve il file completo per dare un esito alle bollette salvate? Si', se una gamba gia' finita non ha ancora l'esito
+// (puo' essere di un mercato calcolato dall'app) e la VM tiene ancora quei giorni (circa 30).
+export function serveCompleto(bollette, indice, adesso = new Date()) {
+  const da = new Date(adesso.getTime() - 31 * 86400000).toISOString().slice(0, 10);
+  return bollette.some((b) => (b.gambe || []).some((g) => String(g.q || "").slice(0, 10) >= da && finita(g.q, adesso) && !esitoGamba(g, indice)));
 }
 
 // Esito di una gamba: quello segnato a mano, altrimenti quello del pronostico uguale dello stesso giorno. null = non si sa.

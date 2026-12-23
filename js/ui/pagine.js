@@ -196,15 +196,21 @@ $("dlg-partita").addEventListener("close", () => { aperta = null; if ($("dlg-cla
 // --- Storico -----------------------------------------------------------------------------------
 export function renderStorico() {
   const box = $("v-storico");
-  if (!state.pron) { box.innerHTML = state.caricamento ? scheletro() : vuoto("Lo storico arriva con pronostici.json dalla VM."); return; }
-  const righe = rendimento(state.pron, state.periodo), f = fasce(state.pron), mie = conEsiti(state.salvate, state.indiceEsiti), m = riepilogoMie(mie), u = ultimi(state.pron);
+  const doc = state.storico;
+  if (!doc) {
+    box.innerHTML = `<div class="intestazione"><h2>Storico</h2></div>${!state.cfg.token ? vuoto('Per iniziare collega il repository in <button type="button" class="lk" data-az="impostazioni">Impostazioni</button>.')
+      : state.storicoErrore ? vuoto(`Lo storico non si è caricato. ${esc(state.storicoErrore)} <button type="button" class="lk" data-az="storico-riprova">Riprova</button>`)
+        : `<p class="aiuto" role="status">Carico lo storico completo…</p>${scheletro()}`}`;
+    return;
+  }
+  const righe = rendimento(doc, state.periodo), f = fasce(doc), mie = conEsiti(state.salvate, state.indiceEsiti), m = riepilogoMie(mie), u = ultimi(doc);
   const poco = (n) => (n < 20 ? ' <small title="Pochi pronostici: il dato è poco affidabile">pochi dati</small>' : "");
   box.innerHTML = `<div class="intestazione"><h2>Storico</h2><div class="chips">${PERIODI.map(([k, t]) => `<button type="button" class="chip ${state.periodo === k ? "on" : ""}" data-az="periodo" data-v="${k}">${t}</button>`).join("")}</div></div>
-    ${(() => { const s = attiva(), x = simula(state.pron, (r) => passa(r, s)); return `<section class="blocco evidenza"><h3>Con la strategia «${esc(s.nome)}»</h3>
+    ${(() => { const s = attiva(), x = simula(doc, (r) => passa(r, s)); return `<section class="blocco evidenza"><h3>Con la strategia «${esc(s.nome)}»</h3>
       <p class="aiuto">Come sarebbe andata sui pronostici singoli già chiusi pubblicati dalla VM (circa gli ultimi 30 giorni), puntando 1 unità su ciascuno.${s.consensoMin > 1 ? " L'accordo tra sezioni nello storico non c'è: questo criterio non è applicato." : ""} Non garantisce i risultati futuri.</p>
       ${x.chiusi ? `<div class="riquadri"><div class="riquadro"><span>Pronostici</span><b>${x.pronostici}</b><small>${plur(x.chiusi, "chiuso", "chiusi")}${x.chiusi < 20 ? " · pochi dati" : ""}</small></div><div class="riquadro"><span>Centrati</span><b>${fmtPct(x.pct, 1)}</b><small>${x.centrati} su ${x.chiusi}</small></div><div class="riquadro"><span>Utile</span><b class="${clsV(x.utile)}">${x.utile >= 0 ? "+" : ""}${fmtN(x.utile)}</b><small>unità</small></div><div class="riquadro"><span>ROI</span><b class="${clsV(x.roi)}">${fmtV(x.roi)}</b></div></div>` : vuoto("Nessun pronostico chiuso rispetta questi criteri.")}
       <button type="button" class="lk" data-az="vista" data-v="oggi">Cambia strategia in Oggi</button></section>`; })()}
-    ${pannelloTipi(poco)}
+    ${pannelloTipi(poco, doc)}
     <section class="blocco"><h3>Rendimento dei pronostici</h3><p class="aiuto">Calcolato dalla VM puntando 1 unità su ogni pronostico con quota. I risultati passati non garantiscono quelli futuri.</p>
     ${righe.length ? `<div class="tabella-box auto"><table class="griglia rendimento"><thead><tr><th>Progetto</th><th class="num">Chiusi</th><th class="num">Centrati</th><th class="num">Previsti</th><th class="num" title="In unità: 1 unità puntata su ogni pronostico">Utile</th><th class="num">ROI</th></tr></thead><tbody>${righe.map((r) => `<tr><td class="forte">${esc(r.nome)}${poco(r.chiusi)}</td><td class="num">${r.chiusi}</td><td class="num${r.pct !== null ? " barra" : ""}" style="--b:${r.pct ?? 0}%">${fmtPct(r.pct, 1)}</td><td class="num">${fmtPct(r.previsti, 1)}</td><td class="num ${clsV(r.profitto)}">${r.profitto === null ? "–" : `${r.profitto >= 0 ? "+" : ""}${fmtN(r.profitto)}`}</td><td class="num ${clsV(r.roi)}">${fmtV(r.roi)}</td></tr>`).join("")}</tbody></table></div>` : vuoto("Nessun rendimento per questo periodo.")}</section>
     <section class="blocco"><h3>Probabilità prevista e reale</h3><p class="aiuto">Pronostici singoli dei modelli della VM chiusi negli ultimi 30 giorni. Se «reale» è molto sotto «prevista», il modello è troppo ottimista in quella fascia.</p>
@@ -216,8 +222,8 @@ export function renderStorico() {
 // Andamento per tipo di scommessa: tutti i progetti insieme, per sport e tipo; un clic apre gli esiti (Over 2.5, 1, ...).
 const SPORT_TIPI = { Calcio: "Calcio", Basket: "Basket", Pallavolo: "Pallavolo", Misto: "Bollette miste" };
 const aperti = new Set();
-function pannelloTipi(poco) {
-  const { righe, dal } = perTipo(state.pron, state.periodo);
+function pannelloTipi(poco, doc) {
+  const { righe, dal } = perTipo(doc, state.periodo);
   const utile = (x) => (x.profitto === null ? "–" : `${x.profitto >= 0 ? "+" : ""}${fmtN(x.profitto)}`);
   const tend = (x) => {
     const r = x.recenti;

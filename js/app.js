@@ -14,7 +14,7 @@ import { caricaAlias } from "./alias.js";
 import { parseDati } from "./dati.js";
 import { elencoLeghe, filtraSezione, filtraPerLega } from "./leghe.js";
 import { renderLeghe, renderStriscia } from "./ui/leghe.js";
-import { indiceEsiti, fasce } from "./storico.js";
+import { indiceEsiti, fasce, serveCompleto } from "./storico.js";
 import "./ui/strategia.js";
 import { inPreferiti } from "./preferiti.js";
 import { Repo, messaggioErrore } from "./repo.js";
@@ -71,10 +71,17 @@ function ricalcola() {
   const cl = { calcio: state.class, basket: state.class2.basket, volley: state.class2.volley, alias: state.aliasEff };
   const tutte = ["calcio", "basket", "volley"].map((sp) => sezioneTutte(sp, tuttePartite(sp, state.sections, state.partite, cl))).filter((x) => x.tutte.length);
   state.sections = [...tutte, ...state.sections];
-  state.indiceEsiti = indiceEsiti(state.pron);
+  state.indiceEsiti = tuttiGliEsiti();
   state.fasce = fasce(state.pron);
   state.reg.clear();
   state.calcolato = adesso.getTime();
+}
+
+// Esiti dal file completo, se letto, con sopra quelli del file leggero, che puo' essere piu' recente.
+let delCompleto = { doc: null, indice: new Map() };
+function tuttiGliEsiti() {
+  if (delCompleto.doc !== state.storico) delCompleto = { doc: state.storico, indice: indiceEsiti(state.storico) };
+  return new Map([...delCompleto.indice, ...indiceEsiti(state.pron)]);
 }
 
 let ultimi = {}, inCorso = false, ultimaLettura = 0;
@@ -91,7 +98,7 @@ async function refresh(aMano = false) {
   document.body.classList.add("caricando");
   let cambiato = false;
   try {
-    const [f, p, s, a] = await Promise.all([r.getJson("sezioni.json"), r.getJson("pronostici.json"),
+    const [f, p, s, a] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
       caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias)]);
     if (r !== repo()) return; // le impostazioni sono cambiate nel frattempo
     cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || state.offline || state.caricamento;
@@ -115,6 +122,39 @@ async function refresh(aMano = false) {
   ricalcola();
   if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
 }
+
+// Il file completo (diversi MB: tutte le scelte dei mercati calcolati) si legge solo quando serve: nello Storico, e in
+// Salvate se manca l'esito di una gamba finita. L'ultima copia resta nel browser; se il file non e' cambiato non si riscarica.
+let leggendo = false, provato = 0;
+async function caricaStorico(forza = false) {
+  const r = repo();
+  if (leggendo || !r.ready || (!forza && Date.now() - provato < 30000)) return;
+  leggendo = true; provato = Date.now();
+  const mostra = (doc) => {
+    if (r !== repo() || !doc || doc === state.storico) return;
+    state.storico = doc;
+    state.indiceEsiti = tuttiGliEsiti();
+    ridisegna();
+  };
+  const ridisegna = () => { if (state.vista === "storico") renderVista(); renderPannello(); };
+  try {
+    if (!state.storico) mostra(await leggiCache("storico"));
+    const p = await r.getJson("pronostici.json");
+    if (r !== repo()) return;
+    state.storicoErrore = p ? "" : "pronostici.json non c'è ancora: lo pubblica la VM.";
+    const nuovo = p && p.data !== state.storico && p.data.generato !== state.storico?.generato;
+    if (nuovo) { mostra(p.data); scriviCache("storico", p.data); }
+  } catch (e) {
+    if (r !== repo()) return;
+    state.storicoErrore = messaggioErrore(e);
+  } finally {
+    leggendo = false;
+  }
+  if (!state.storico) ridisegna();
+}
+const serveStorico = () => state.vista === "storico"
+  || (state.scheda === "salvate" && pannelloAperto() && serveCompleto(state.salvate, state.indiceEsiti));
+azioni["storico-riprova"] = () => { state.storicoErrore = ""; renderVista(); caricaStorico(true); };
 
 // --- disegno -----------------------------------------------------------------------------------
 function renderNav() {
@@ -170,9 +210,10 @@ function render() {
   render.calcolato = state.calcolato;
   renderPannello();
   renderPartita();
+  if (serveStorico()) caricaStorico();
   if (chi) (dove?.isConnected ? dove : document).querySelector(chi)?.focus({ preventScroll: true });
 }
-Object.assign(disegna, { tutto: render, multipla: renderPannello, vista: renderVista, nav: renderNav, ricalcola: () => { ricalcola(); render(); } });
+Object.assign(disegna, { tutto: render, multipla: () => { renderPannello(); if (serveStorico()) caricaStorico(); }, vista: renderVista, nav: renderNav, ricalcola: () => { ricalcola(); render(); } });
 
 function vai(v) {
   state.vista = v;
@@ -269,7 +310,8 @@ form.addEventListener("submit", async (e) => {
   const nuovo = leggiForm();
   if (nuovo.owner !== state.cfg.owner || nuovo.repo !== state.cfg.repo || nuovo.branch !== state.cfg.branch) {
     await svuotaCache();
-    Object.assign(state, { feed: null, pron: null, salvate: [], alias: new Map() });
+    Object.assign(state, { feed: null, pron: null, storico: null, storicoErrore: "", salvate: [], alias: new Map() });
+    provato = 0;
   }
   state.cfg = nuovo;
   save("pronos.cfg", nuovo);

@@ -63,3 +63,20 @@ test("il service worker conosce tutti i file dell'app e non cancella i dati salv
   for (const f of elenco("./", "js/")) assert.ok(sw.includes(`"${f}"`), `manca ${f}`);
   assert.match(sw, /k !== DATI/);
 });
+
+test("getPronostici legge il file leggero; se la VM non lo pubblica ancora, quello intero", async () => {
+  const { Repo, b64encode } = await import("../js/repo.js");
+  const prova = async (file) => {
+    const letti = [];
+    const f = async (url) => {
+      const n = url.split("/contents/")[1].split("?")[0];
+      letti.push(n);
+      return n in file ? { ok: true, status: 200, headers: new Map(), json: async () => ({ content: b64encode(JSON.stringify(file[n])), sha: "s" }) } : { ok: false, status: 404 };
+    };
+    const r = await new Repo({ owner: "u", repo: "r", token: "t" }, f).getPronostici();
+    return [r?.data ?? null, letti];
+  };
+  assert.deepEqual(await prova({ "pronostici_leggero.json": { l: 1 }, "pronostici.json": { p: 1 } }), [{ l: 1 }, ["pronostici_leggero.json"]]);
+  assert.deepEqual(await prova({ "pronostici.json": { p: 1 } }), [{ p: 1 }, ["pronostici_leggero.json", "pronostici.json"]]);
+  assert.deepEqual((await prova({}))[0], null);
+});
