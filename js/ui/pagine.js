@@ -1,5 +1,5 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, quandoHtml, clsV, plur, ICONE, quotaOEqua, bolliniHtml, fiducia } from "./base.js";
+import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, quandoHtml, clsV, plur, ICONE, quotaOEqua, chipInCorso, bolliniHtml, fiducia } from "./base.js";
 import { statoDati, formatCell, nomeGiorno } from "../model.js";
 import { csvExcel, FONTI_SENZA_STORICO } from "../builder.js";
 import { posMercato } from "../tipi.js";
@@ -54,7 +54,7 @@ export function renderOggi() {
   if (!(state.giornoOggi in GIORNI)) state.giornoOggi = "";
   const giorni = `<div class="chips giorni" role="group" aria-label="Partite di">${Object.entries(GIORNI)
     .map(([k, t]) => `<button type="button" class="chip ${state.giornoOggi === k ? "on" : ""}" aria-pressed="${state.giornoOggi === k}" data-az="giorno-oggi" data-k="${k}">${esc(t)}</button>`).join("")}</div>`;
-  box.innerHTML = `<div class="intestazione"><h2>Oggi</h2><span class="conteggio">${esc(oggiNome)}</span><span class="grow"></span>${giorni}
+  box.innerHTML = `<div class="intestazione"><h2>Oggi</h2><span class="conteggio">${esc(oggiNome)}</span><span class="grow"></span>${giorni}${chipInCorso(state.giornoOggi === "domani" ? 0 : state.nInCorsoViste)}
       <button type="button" class="no-tel" data-az="oggi-csv" title="Scarica tutti gli elenchi di Oggi, anche le voci oltre il numero mostrato">Esporta CSV</button></div>
     <p class="sommario ${st.vecchio ? "allerta" : ""}"><span><b>${prossime.length}</b> partite da giocare</span>${live.length ? `<span><b>${live.length}</b> in corso</span>` : ""}<span><b>${tutti.length}</b> consigli</span><span><b>${contro.length}</b> in contrasto</span>
       <span class="sommario-dati">${st.vecchio ? `${ico("attenzione")} ${esc(st.testo)} · ` : ""}${plur(pool.length, "scelta", "scelte")} da ${plur(conta.length, "sezione", "sezioni")}</span></p>

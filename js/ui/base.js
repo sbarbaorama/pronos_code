@@ -19,7 +19,7 @@ export const state = {
   feed: null, pron: null, storico: null, storicoErrore: "", grezze: [], sections: [], pool: [], indice: new Map(), partite: [], indiceEsiti: new Map(), reg: new Map(), leghe: new Map(),
   alias: new Map(), dati: new Map(), class: { leghe: [], mappa: new Map() },
   class2: { basket: { leghe: [], mappa: new Map() }, volley: { leghe: [], mappa: new Map() } },
-  vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), secSport: load("pronos.secSport", {}), day: "", q: "", senzaCoppe: load("pronos.senzaCoppe", false), legheSel: load("pronos.leghe", []), elencoLeghe: [], poolTutto: [], partiteTutte: [], caricamento: true, offline: false,
+  vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), secSport: load("pronos.secSport", {}), day: "", q: "", senzaCoppe: load("pronos.senzaCoppe", false), senzaInCorso: load("pronos.senzaInCorso", true), legheSel: load("pronos.leghe", []), elencoLeghe: [], poolTutto: [], partiteTutte: [], caricamento: true, offline: false,
   cl: { vista: "tutto", sport: "calcio", ...load("pronos.classifica", { lega: "" }) },
   fil: { ...defaultFilters(), ...filtri, sort: { ...defaultFilters().sort, ...(filtri.sort || {}) } },
   filSalvati: load("pronos.filtrisalvati", []), colCos: load("pronos.coscolonne", COLONNE_DEFAULT), criterio: load("pronos.criterio", "prob"),
@@ -120,6 +120,9 @@ export const chipCoppe = (sec) => {
   if (n === null || (!n && !state.senzaCoppe)) return "";
   return `<button type="button" class="chip chip-coppe ${state.senzaCoppe ? "on" : ""}" aria-pressed="${state.senzaCoppe}" data-az="coppe" title="Nasconde le ${n} partite di coppa (competizioni con «cup», «coppa», «copa», «pokal» o «taça» nel nome)">Senza coppe <small>−${n}</small></button>`;
 };
+// Bottone "Senza in corso": nasconde ovunque le partite gia' iniziate. Si vede solo se ce ne sono (n).
+export const chipInCorso = (n) => (!n ? "" : `<button type="button" class="chip chip-coppe ${state.senzaInCorso ? "on" : ""}" aria-pressed="${state.senzaInCorso}" data-az="in-corso" title="Nasconde le partite già iniziate in Oggi, nei Pronostici e in Crea bolletta">Senza in corso <small>−${n}</small></button>`);
+export const soloInCorso = 'Ci sono solo partite già iniziate. <button type="button" class="lk" data-az="in-corso">Mostra le partite in corso</button>';
 export const scheletro = (n = 6) => `<div class="scheletro" aria-label="Caricamento">${"<i></i>".repeat(n)}</div>`;
 
 // --- messaggi ----------------------------------------------------------------------------------

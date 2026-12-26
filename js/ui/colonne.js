@@ -7,8 +7,23 @@ state.colExtra = load("pronos.colextra", {});
 // Data, lega e partita sono gia' nelle colonne fisse.
 const GIA = /^(date|data|league|league_name|lega|campionato|partita|match|evento)$/i;
 
-export const disponibili = (sec) => sec.colonne.filter((c) => !GIA.test(c));
-export const extraDi = (sec) => (state.colExtra[sec.id] || []).filter((c) => sec.colonne.includes(c));
+// Dati gia' nelle colonne fisse (Partita, Scelta, Prob., Quota, Valore, Pos.), tolti dall'elenco: restano in «Dettagli».
+// In Doppia chance e Over / Under "Prob %" resta: puo' essere diversa da quella in tabella, che viene dalle scelte delle 10:30.
+// Lo stesso per "Finale %" e "Valore %" in Favorita, se la partita e' anche in Segno 1 (la tabella mostra quelli di Segno 1).
+const SQUADRE = /^(home|away|home_team|away_team|casa|ospite|pos\. casa|pos\. ospite)$/i;
+const CANDIDATE = ["Mercato", "Selezione", "Quota", "Prob %", "Valore %"];
+const RIPETUTE = {
+  calcio_favorita: ["Segno", "Favorita", "Q.Bet365"], calcio_segno1: ["Segno", "Finale %", "Q.Bet365", "Valore %"],
+  calcio_prime_ultime: ["H Rk", "A Rk"], calcio_quote_basse: ["Pick", "Squadra", "Quota"],
+  calcio_doppia: ["Scelta", "Quota"], calcio_ou: ["Scelta", "Quota"], calcio_multigol: ["Scelta", "Prob %"],
+  calcio_goal: ["Pick", "Prob %", "Q.Bet365", "Valore %"], calcio_primo_tempo: ["Scelta", "Prob %"], calcio_esatto: ["Scelta", "Prob %"],
+  calcio_candidate: CANDIDATE, basket_candidate: CANDIDATE, volley_candidate: CANDIDATE,
+  basket_favorite: ["favorite", "favorite_team", "favorite_prob"], volley_giocate: ["game", "market", "pick", "p", "odds"],
+};
+
+// "Tutte le partite" mostra gia' tutto: li' non c'e' niente da aggiungere.
+export const disponibili = (sec) => (sec.tutte ? [] : sec.colonne.filter((c) => !GIA.test(c) && !SQUADRE.test(c) && !RIPETUTE[sec.id]?.includes(c)));
+export const extraDi = (sec) => { const d = disponibili(sec); return (state.colExtra[sec.id] || []).filter((c) => d.includes(c)); };
 export const chiaveExtra = (c) => `x:${c}`;
 export const eExtra = (k) => String(k).startsWith("x:");
 

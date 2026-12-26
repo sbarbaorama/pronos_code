@@ -1,6 +1,6 @@
 // Vista "Tutte le partite" di uno sport: tabella su PC, schede sul telefono. I valori calcolati dall'app sono in corsivo matita.
-import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, quandoHtml, plur, spunta, chipCoppe, quotaCalc } from "./base.js";
-import { filterRows, nomeGiorno, nomeLega } from "../model.js";
+import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, quandoHtml, plur, spunta, chipCoppe, chipInCorso, soloInCorso, quotaCalc } from "./base.js";
+import { filterRows, nomeGiorno, nomeLega, quanteInCorso } from "../model.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra } from "./colonne.js";
 import { applicaLarghezze } from "./base.js";
 
@@ -114,7 +114,7 @@ export function renderTutte(sec) {
   const scheda = ({ r }) => `<article class="sc tutte-sc riga-p"><div class="sc-c"><div class="sc-m"><span>${quandoHtml(r.quando)}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${linkPartita(chiaveTutte(r), r.partita, r.partita)}</div>
     ${princ && r[princ[0]] ? `<div class="tutte-pron">${contenuto(sport, r, princ)}</div>` : ""}</div></article>`;
-  const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : "Nessuna partita in questo giorno.")
+  const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita in questo giorno.")
     : telefono() ? `<div class="schede">${rows.map(scheda).join("")}</div>`
     : `<div class="tabella-box"><table class="griglia tutte-tab tutte-${sport}" data-tab="${esc(sec.id)}"><thead>${head}</thead><tbody>${rows.map(riga).join("")}</tbody></table></div>`;
   box.dataset.sec = sec.id;
@@ -125,7 +125,7 @@ export function renderTutte(sec) {
     volley: "Sotto ogni probabilità del modello (1 = casa, 2 = ospite) c'è la quota. In classifica: posizione, punti e partite giocate.",
   }[sport];
   box.innerHTML = `<div class="intestazione"><h2>Tutte le partite</h2><span class="conteggio">${plur(rows.length, "partita", "partite")}</span>
-    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}
+    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipInCorso(quanteInCorso(sec, state.day))}
     <span class="grow"></span>${popColonne(sec)}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
     ${corpo}
     <p class="nota">${note} <span class="stima">In corsivo, color matita</span>, i valori calcolati dall'app:${sport === "calcio" ? " 1, X, 2 dagli xG quando il modello della VM non li dà, e" : ""} le quote eque (100 / probabilità, come <span class="stima q-calc">≈1,33<abbr class="calc">calc.</abbr></span>) dove manca quella del bookmaker${sport === "volley" ? ", e la probabilità ricavata dalla quota dove il modello non la dà" : ""}. ${sport === "calcio" ? "Il pronostico è la scelta più probabile dell'app; se la VM non ne ha date, è in corsivo e indica il segno o l'over più probabile secondo i numeri." : "Una riga per partita, anche quando la stessa partita arriva da più fonti."} La casella accanto al pronostico lo aggiunge alla multipla${sport !== "basket" ? " (senza quota del bookmaker la quota resta da inserire)" : ""}.</p>`;
