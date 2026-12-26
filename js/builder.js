@@ -10,7 +10,7 @@ const num = (v) => {
 import { posizioniSquadre } from "./classifiche.js";
 import { sameLeg, legFromRow } from "./slip.js";
 import { dateColumn } from "./model.js";
-import { OVER_UNDER } from "./mercati.js";
+import { OVER_UNDER, MULTI, mercatoMulti } from "./mercati.js";
 import { METRICHE, chiaveDati, quotaDati } from "./dati.js";
 
 // Scelte come oggetti, dalle colonne della sezione (lette per nome).
@@ -200,6 +200,7 @@ const ADATTATORI = {
   [OVER_UNDER]: ["Over / Under", "Calcio", (g, r) => [calcolata(g, r, "Over/Under")]],
   calcio_primo_tempo: ["Primo tempo", "Calcio", (g, r) => [calcolata(g, r, "Primo tempo")]],
   calcio_esatto: ["Risultato esatto", "Calcio", (g, r) => [calcolata(g, r, "Risultato esatto")]],
+  [MULTI]: ["Risultato esatto multi esiti", "Calcio", (g, r) => [calcolata(g, r, mercatoMulti(g(r, "Multi esiti")))]],
   calcio_corner: ["Corner", "Calcio", (g, r) => ["Over", "Under"].filter((k) => g(r, k)).map((k) => ({ ...luogo(g, r), mercato: "Corner", selezione: g(r, k),
     prob: num(g(r, `Prob. ${k.toLowerCase()} %`)), equa: equaDi(g(r, `Prob. ${k.toLowerCase()} %`)) }))],
   volley_set: ["Pallavolo: set", "Pallavolo", (g, r) => [
@@ -216,7 +217,7 @@ const ADATTATORI = {
 };
 
 // Fonti dei mercati calcolati dall'app (e dei corner): lo storico degli esiti della VM non li copre.
-export const FONTI_SENZA_STORICO = new Set(["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_over", "calcio_primo_tempo", "calcio_esatto", "calcio_corner", "volley_set", "basket_handicap"]
+export const FONTI_SENZA_STORICO = new Set(["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_over", "calcio_primo_tempo", "calcio_esatto", MULTI, "calcio_corner", "volley_set", "basket_handicap"]
   .map((id) => ADATTATORI[id][0]));
 
 const chiavePartita = (r) => `${r.sport}|${r.giorno}|${r.partita}`.toLowerCase();
