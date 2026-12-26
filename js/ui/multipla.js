@@ -8,6 +8,7 @@ import { nomeDefault, nomeBolletta, stessaBolletta, nuovaBolletta, salvaBolletta
 import { conEsiti } from "../storico.js";
 import { buildUrl, slipParams, MAX_GAMBE } from "../bankbet.js";
 import { messaggioErrore, etaRichiesta } from "../repo.js";
+import { htmlRiepilogo, sistemaAttivo, sistemaPannello } from "./sistema.js";
 
 const SCADENZA = 24 * 3600e3; // dopo un giorno una richiesta senza risposta non si controlla piu'
 const ESITI = { won: ["Vinta", "alta"], lost: ["Persa", "bassa"], void: ["Rimborsata", ""] };
@@ -86,11 +87,12 @@ function htmlRichieste() {
 }
 
 export function renderPannello() {
+  sistemaPannello();
   save("pronos.multipla", state.legs);
   const n = state.legs.length, nuove = richiesteNuove();
   $("n-top").textContent = n;
   $("q-top").textContent = n ? totaleTesto() : "";
-  $("pan-tabs").innerHTML = [["multipla", "Multipla", n], ["salvate", "Salvate", state.salvate.length], ["richieste", "Analisi", nuove]]
+  $("pan-tabs").innerHTML = [["multipla", "Multipla", n], ...(sistemaAttivo() ? [["sistema", "Sistema", 0]] : []), ["salvate", "Salvate", state.salvate.length], ["richieste", "Analisi", nuove]]
     .map(([k, t, c]) => `<button type="button" role="tab" aria-selected="${state.scheda === k}" class="${state.scheda === k ? "on" : ""}" data-az="scheda" data-v="${k}">${t}${c ? ` <span class="pill">${c}</span>` : ""}</button>`).join("");
   const box = $("pan-corpo");
   // non si tocca quello che l'utente sta scrivendo
@@ -99,7 +101,7 @@ export function renderPannello() {
   delete box.dataset.forza;
   const testo = $("r-testo")?.value || "", sport = $("r-sport")?.value;
   const aperti = new Map([...box.querySelectorAll("details[data-g]")].map((d) => [d.dataset.g, d.open]));
-  box.innerHTML = { multipla: htmlMultipla, salvate: htmlSalvate, richieste: htmlRichieste }[state.scheda]();
+  box.innerHTML = { multipla: htmlMultipla, sistema: htmlRiepilogo, salvate: htmlSalvate, richieste: htmlRichieste }[state.scheda]();
   box.querySelectorAll("details[data-g]").forEach((d) => { if (aperti.has(d.dataset.g)) d.open = aperti.get(d.dataset.g); });
   if ($("r-testo")) { $("r-testo").value = testo; if (sport) $("r-sport").value = sport; }
 }

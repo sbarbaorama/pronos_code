@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, adatte, iniziali, suggerisci, copertura, analisi, conti, testoGiocata, COPERTURE } from "../js/sistema.js";
+
+const COL = ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "GG %", "xG H", "xG A", "Q.1", "Q.X", "Q.2", "Q.1X", "Q.X2", "Q.12", "Q.O1.5", "Q.U1.5", "Q.O2.5", "Q.U2.5", "Q.O3.5", "Q.U3.5", "Q.GG", "Q.NG", "Q.altre"];
+const ESATTI = "E0-0=13;E1-0=9;E0-1=13;E1-1=7;E2-0=11;E0-2=19;E2-1=8.5;E1-2=12;E2-2=13;E3-0=19;E0-3=41;E3-1=15;E1-3=26;E3-2=23;E2-3=29;E3-3=41;E4-0=41;E4-1=34;E4-2=51;E0-4=101;T+0.5=1.3";
+const riga = (casa, x = {}) => { const d = { Date: "2026-12-27 15:00", League: "Serie B", Home: casa, Away: "Ospite", "O1.5": "78", "O2.5": "55", "O3.5": "32", "GG %": "60", "xG H": "1.8", "xG A": "1.2",
+  "Q.1": "1.9", "Q.X": "3.6", "Q.2": "4", "Q.1X": "1.28", "Q.X2": "1.9", "Q.12": "1.25", "Q.O1.5": "1.2", "Q.U1.5": "4.5", "Q.O2.5": "1.75", "Q.U2.5": "2.1", "Q.O3.5": "2.9", "Q.U3.5": "1.4", "Q.GG": "1.65", "Q.NG": "2.2", "Q.altre": ESATTI, ...x }; return COL.map((c) => d[c] ?? ""); };
+const feed = (...r) => [{ id: "calcio_dati", colonne: COL, righe: r }];
+const [M] = partiteSistema(feed(riga("Casa")));
+const G4 = "M4|2-2 / 2-3 / 3-2 / 3-3";
+const vicino = (a, b, d = 1e-9) => assert.ok(Math.abs(a - b) < d, `${a} diverso da ${b}`);
+const p = (f) => M.g.reduce((a, r, i) => a + r.reduce((b, x, j) => b + (f(i, j) ? x : 0), 0), 0);
+
+test("vince: ogni pronostico sul risultato finale", () => {
+  assert.ok(vince("1", 2, 1) && !vince("1", 1, 1) && vince("X2", 1, 1) && vince("12", 0, 1));
+  assert.ok(vince("GG", 1, 1) && !vince("GG", 2, 0) && vince("NG", 2, 0) && vince("NG", 0, 0));
+  assert.ok(vince("O2.5", 2, 1) && !vince("O2.5", 1, 1) && vince("U1.5", 1, 0) && !vince("U1.5", 1, 1));
+  assert.ok(vince(G4, 3, 2) && !vince(G4, 2, 1));
+  assert.ok(vince("M4|4-4 / Altro", 5, 0) && !vince("M4|4-4 / Altro", 4, 0));
+});
+
+test("la quota di un gruppo e' stimata dai risultati esatti, e manca se ne manca uno", () => {
+  const e = quoteEsatti("E1-0=4;E2-0=8;T+0.5=1.3;Ex=2");
+  assert.deepEqual(e, { "1-0": 4, "2-0": 8 });
+  assert.equal(quotaGruppo("1-0 / 2-0", e), 2.67);
+  assert.equal(quotaGruppo("1-0 / 3-0", e), null);
+  assert.equal(quotaGruppo("4-4 / Altro", { "4-4": 100 }), null);
+});
+
+test("partiteSistema: probabilita' della VM, quote mancanti null, senza xG la partita non c'e'", () => {
+  assert.equal(M.ref, "calcio|2026-12-27|casa - ospite");
+  vicino(M.es.GG.p, 0.6); vicino(M.es.NG.p, 0.4); vicino(M.es["U2.5"].p, 0.45);
+  vicino(M.es["1X"].p, M.es["1"].p + M.es.X.p);
+  assert.equal(partiteSistema(feed(riga("Casa", { "xG H": "" }))).length, 0);
+  const [s] = partiteSistema(feed(riga("Casa", { "Q.GG": "", "Q.altre": "" })));
+  assert.equal(s.es.GG.q, null); assert.equal(s.es[G4].q, null);
+});
+
+test("il segno 1X2 viene dalla VM anche quando sta nella sezione Segno 2", () => {
+  const s2 = { id: "calcio_segno2", colonne: ["Date", "Home", "Away", "1 %", "X %", "2 %"], righe: [["2026-12-27 15:00", "Casa", "Ospite", "10", "20", "70"]] };
+  vicino(partiteSistema([...feed(riga("Casa")), s2])[0].es["2"].p, 0.7);
+});
+
+test("Escono insieme: i tre pronostici possono uscire tutti e il favorevole e' almeno al 60%", () => {
+  const x = proponiInsieme(M);
+  assert.equal(x.ids.length, 3);
+  assert.ok(M.es[x.ids[0]].p >= 0.6 && M.es[x.ids[0]].q >= 1.25);
+  vicino(x.voto, analisi(M, x.ids).tutti);
+  assert.ok(x.voto > 0.1);
+});
+
+test("Con copertura: solo le partite da gol, e uno degli esiti e' la copertura", () => {
+  const P = partiteSistema(feed(riga("A"), riga("B", { "GG %": "70" }), riga("C", { "GG %": "40" }), riga("D"), riga("E"), riga("F")));
+  const l = adatte(P, "copertura");
+  assert.deepEqual(l.map((x) => x.m.casa), ["B", "A", "D", "E", "F"]);
+  const s = iniziali(l, "copertura", 5, "misto", "Equilibrata");
+  assert.deepEqual(Object.values(s).map((x) => x.ids.length), [2, 2, 2, 1, 1]);
+  assert.ok(Object.values(s).every((x) => x.cop === "Equilibrata"));
+  assert.deepEqual(Object.values(iniziali(adatte(P, "insieme"), "insieme", 4, "misto", "x")).map((x) => [x.ids.length, x.cop]), [[3, null], [3, null], [3, null], [2, null]]);
+});
+
+test("suggerisci: la parte dei casi persi che ogni copertura salva", () => {
+  const ids = ["GG", G4], s = suggerisci(M, ids);
+  const persi = p((i, j) => !(i && j));
+  for (const x of s) {
+    vicino(x.s, p((i, j) => !(i && j) && vince(x.id, i, j)) / persi);
+    assert.ok(!ids.includes(x.id) && x.q >= 1.3 && x.s >= 0.4);
+  }
+  assert.ok(s.some((x) => x.id === "NG" && Math.abs(x.s - 1) < 1e-9));
+  assert.ok(s.find((x) => x.tipo === COPERTURE[0]).s >= 0.6);
+  assert.equal(new Set(s.map((x) => x.id)).size, s.length);
+  assert.deepEqual(suggerisci(M, []), []);
+  assert.deepEqual(suggerisci(M, ["GG", "NG"]), []); // niente da coprire
+});
+
+test("la copertura cambia con i pronostici scelti", () => {
+  assert.equal(copertura(M, { ids: ["GG"], cop: null }), null);
+  const a = copertura(M, { ids: ["O2.5"], cop: "Copre di più" }), b = copertura(M, { ids: ["1"], cop: "Copre di più" });
+  assert.equal(a, "U2.5"); assert.equal(b, "X2");
+  assert.equal(copertura(M, { ids: ["1", "X2"], cop: "Equilibrata" }), null);
+});
+
+test("conti: colonne, spesa, incasso massimo e probabilita' su un caso fatto a mano", () => {
+  const g = [[0.25, 0.25], [0.25, 0.25]], m = { g }; // 0-0, 0-1, 1-0, 1-1 alla pari
+  const c = conti([{ m, ids: ["1", "X"], quote: [4, 2] }, { m, ids: ["GG", "NG"], quote: [4, 1.5] }], 0.5);
+  assert.equal(c.colonne, 4); assert.equal(c.spesa, 2);
+  vicino(c.vincere, 0.75); // il 2 (0-1) della prima perde, la seconda vince sempre
+  vicino(c.max, 8); vicino(c.pMax, 0.25 * 0.25); // 4 x 4 x 0,50
+  // valori: 4x4=16, 4x1,5=6, 2x4=8, 2x1,5=3; servono almeno 4 colonne
+  vicino(c.riprendere, 0.25 + 0.5 * 0.25);
+  assert.equal(c.dieci, 0);
+});
+
+test("conti: una quota mancante toglie gli incassi ma non colonne e probabilita' di vincere", () => {
+  const c = conti([{ m: M, ids: ["1", "GG"], quote: [1.9, null] }], 0.05);
+  assert.equal(c.mancano, 1); assert.equal(c.max, null); assert.equal(c.riprendere, null);
+  assert.equal(c.colonne, 2); vicino(c.vincere, analisi(M, ["1", "GG"]).almenoUno);
+  assert.equal(conti([], 0.05).colonne, 0);
+});
+
+test("conti: con molte partite resta veloce e le probabilita' restano giuste", () => {
+  const ids = ["1", "GG", G4, "U2.5", "X"], x = { m: M, ids, quote: ids.map((id) => M.es[id].q) }, t = Date.now();
+  const c = conti(Array(12).fill(x), 0.05);
+  assert.ok(Date.now() - t < 2000);
+  assert.ok(c.riprendere > 0 && c.riprendere < c.vincere && c.dieci <= c.riprendere);
+  vicino(c.vincere, analisi(M, ids).almenoUno ** 12);
+});
+
+test("testoGiocata: una riga per partita con il nome del mercato multi esiti", () => {
+  assert.equal(testoGiocata([{ m: M, ids: ["1X", "GG", G4] }]), "Casa - Ospite: 1X | Goal | Multi esiti 4 2-2/2-3/3-2/3-3");
+});
