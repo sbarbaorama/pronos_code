@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, migliorFissa, suggerisciPartita, proposta, adatte, iniziali, suggerisci, copertura, tuttiGliIds, alternative, cornerPartita, nomeEsito, mercatoEsito, analisi, conti, testoGiocata } from "../js/sistema.js";
+import { buildUrl, sistemaParams } from "../js/bankbet.js";
 
 const COL = ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "GG %", "xG H", "xG A", "Q.1", "Q.X", "Q.2", "Q.1X", "Q.X2", "Q.12", "Q.O1.5", "Q.U1.5", "Q.O2.5", "Q.U2.5", "Q.O3.5", "Q.U3.5", "Q.GG", "Q.NG", "Q.altre"];
 const ESATTI = "E0-0=13;E1-0=9;E0-1=13;E1-1=7;E2-0=11;E0-2=19;E2-1=8.5;E1-2=12;E2-2=13;E3-0=19;E0-3=41;E3-1=15;E1-3=26;E3-2=23;E2-3=29;E3-3=41;E4-0=41;E4-1=34;E4-2=51;E0-4=101;T+0.5=1.3";
@@ -254,4 +255,15 @@ test("alternative: un multigol e un corner, mai quelli gia' scelti", () => {
   assert.ok(l.every((id) => K.es[id].p >= 0.5 && K.es[id].q >= 1.5));
   assert.ok(!alternative(K, l).some((id) => l.includes(id)));
   assert.ok(alternative(M, []).every((id) => id[0] !== "C")); // senza quote niente corner
+});
+
+test("sistemaParams: tutti i pronostici di ogni partita con i nomi di BankBet", () => {
+  const [a, b] = partiteSistema(feed(riga("Casa"), riga("Altra")));
+  const p = sistemaParams([{ m: a, ids: ["O2.5", G4, "T2-4"], quote: [1.75, 6.1, null] }, { m: b, ids: ["1"], quote: [1.9] }], 0.05, { stimata: (m, id) => /^[MT]/.test(id), vincere: 0.4 });
+  assert.equal(p.ev, "Sistema 27/12 (2 partite)");
+  assert.equal(p.date, "2026-12-27"); assert.equal(p.col, "0.05"); assert.match(p.note, /40%/);
+  assert.deepEqual(JSON.parse(p.sis), [
+    { e: "Casa - Ospite", q: "2026-12-27 15:00", p: [{ m: "Over/Under", s: "Over 2.5", o: 1.75 }, { m: "Multi esiti 4", s: "2-2/2-3/3-2/3-3", o: 6.1, x: 1 }, { m: "Multigol", s: "Multigol 2-4", o: 0 }] },
+    { e: "Altra - Ospite", q: "2026-12-27 15:00", p: [{ m: "1X2", s: "1", o: 1.9 }] }]);
+  assert.equal(new URLSearchParams(buildUrl(p).split("#new?")[1]).get("sis"), p.sis);
 });
