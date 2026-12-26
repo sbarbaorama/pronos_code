@@ -689,6 +689,7 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 .si-p{background:var(--card);border:1px solid var(--line);border-radius:4px;margin-bottom:10px;padding:12px 14px}.si-p.fuori{background:none;border-style:dashed}
 .si-r{display:flex;gap:12px;align-items:flex-start}.si-r>input{width:20px;height:20px;margin:2px 0 0;flex:none}.si-r .t{flex:1;min-width:0}.si-r .t small{display:block}.si-r .lk{font-size:16px;line-height:1.25;white-space:normal}
 .si-n{font:700 13px var(--stretto);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding:3px 8px;border-radius:2px;background:var(--velo)}
+.si-ps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.si-ps select{font-weight:600}
 .si-e{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.si-e.libera{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
 .si-e button{text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-content:space-between;padding:8px 10px;background:none;color:var(--muted);border-style:dashed;font-weight:500}
 .si-e .on,.si-e .on:hover:not(:disabled){background:var(--ink);border:1px solid var(--ink);color:var(--card)}
@@ -730,6 +731,7 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
   .si-tv button{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:42px;padding:3px 8px;text-align:left;font-weight:500;line-height:1.2;background:none;color:var(--muted);border-style:dashed}
   .si-tv .on,.si-tv .on:hover:not(:disabled){background:var(--ink);border:1px solid var(--ink);color:var(--card)}.si-tv .on.cop,.si-tv .on.cop:hover:not(:disabled){background:var(--pos);border-color:var(--pos)}
   .si-tv button b{max-width:100%;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.si-tv button span{font:500 13px var(--stretto)}.si-tv button i{font-style:normal;font-weight:700;font-size:14px;margin-left:8px}
+  .si-ps{grid-column:4;margin:0}.si-ps select,.si-ps button{padding:4px 8px;font-size:12.5px;min-height:0}.si-ps button{font-weight:600}
   .si-tp{font:700 16px var(--stretto);text-align:right}.si-tf{padding:4px 8px;font-size:12px;background:none;color:var(--muted)}
   .si-ta{border:0;background:none;padding:4px;line-height:1}.si-ta .ico{width:18px;height:18px;transition:transform .16s}.si-ta[aria-expanded=true] .ico{transform:rotate(180deg)}.si-ta.manca{background:var(--med-bg);color:var(--med)}
   .si-at{display:flex;align-items:center;gap:16px;margin-top:8px}.si-at .si-alt{margin:0;font-size:14px;white-space:nowrap}.si-at .si-cerca{font-size:14px;padding:6px 10px}
@@ -745,6 +747,7 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 @media(max-width:700px){
   .si-schede button{flex:1}
   .si-var small{display:none}.si-var b{font-size:14px;text-align:center}.si-var button{padding:10px 4px}
+  .si-ps select{flex:1 1 auto;min-width:0}.si-ps button{flex:1 1 100%}
   .si-e,.si-e.libera{grid-template-columns:1fr;gap:6px}.si-e button{grid-template-columns:100px minmax(0,1fr) auto;align-items:center}.si-e small{grid-column:auto}.si-e i{align-self:center;white-space:nowrap}.si-e em{display:inline;margin-right:9px}
   .si-g{grid-template-columns:14px repeat(5,22px)}
   .si-con button{grid-template-columns:minmax(0,1fr) auto}.si-con button>span:nth-child(2){grid-row:2;grid-column:1/-1}

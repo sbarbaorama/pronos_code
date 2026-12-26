@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, migliorFissa, suggerisciPartita, proposta, adatte, iniziali, suggerisci, copertura, alternative, cornerPartita, nomeEsito, mercatoEsito, analisi, conti, testoGiocata } from "../js/sistema.js";
+import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, migliorFissa, suggerisciPartita, proposta, adatte, iniziali, suggerisci, copertura, tuttiGliIds, alternative, cornerPartita, nomeEsito, mercatoEsito, analisi, conti, testoGiocata } from "../js/sistema.js";
 
 const COL = ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "GG %", "xG H", "xG A", "Q.1", "Q.X", "Q.2", "Q.1X", "Q.X2", "Q.12", "Q.O1.5", "Q.U1.5", "Q.O2.5", "Q.U2.5", "Q.O3.5", "Q.U3.5", "Q.GG", "Q.NG", "Q.altre"];
 const ESATTI = "E0-0=13;E1-0=9;E0-1=13;E1-1=7;E2-0=11;E0-2=19;E2-1=8.5;E1-2=12;E2-2=13;E3-0=19;E0-3=41;E3-1=15;E1-3=26;E3-2=23;E2-3=29;E3-3=41;E4-0=41;E4-1=34;E4-2=51;E0-4=101;T+0.5=1.3";
@@ -89,6 +89,19 @@ test("Da zero, pronostici suggeriti: 2 o 3, con la copertura compresa o senza", 
   assert.ok(terzi > 0);
   const [vuota] = partiteSistema(feed(riga("Senza quote", Object.fromEntries(COL.filter((c) => c[0] === "Q").map((c) => [c, ""])))));
   assert.equal(suggerisciPartita(vuota, 3, null), null);
+});
+
+test("nessuna proposta gioca tutti i risultati: mai Goal e No Goal, o Under e Over della stessa linea", () => {
+  // quote alte da tutte e due le parti: l'opposto ripagherebbe, ma cosi' si perde sempre
+  const P = ["45", "50", "55", "60", "70"].flatMap((gg) => ["1.2", "1.7"].flatMap((casa) => partiteSistema(feed(riga(`GG ${gg} ${casa}`, { "GG %": gg, "xG H": casa, "Q.GG": "1.7", "Q.NG": "2.05", "Q.O2.5": "1.95", "Q.U2.5": "2.05" })))));
+  for (const m of P) {
+    for (const [a, b] of [["GG", "NG"], ["O2.5", "U2.5"]]) for (const [x, y] of [[a, b], [b, a]]) assert.ok(suggerisci(m, [x]).every((s) => s.id !== y));
+    for (const id of ["GG", "NG", "O2.5", "U2.5"]) for (const s of suggerisci(m, [id])) assert.ok(analisi(m, [id, s.id]).almenoUno <= 0.9 + 1e-9);
+    for (const n of [2, 3]) for (const cop of [null, "Equilibrata", "Copre di più", "Quota più alta"]) {
+      const x = suggerisciPartita(m, n, cop);
+      if (x) assert.ok(analisi(m, tuttiGliIds(m, x)).almenoUno <= 0.9 + 1e-9);
+    }
+  }
 });
 
 test("iniziali: con la copertura uno degli esiti e' lei", () => {
