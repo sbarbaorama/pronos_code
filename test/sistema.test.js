@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, migliorFissa, proposta, adatte, iniziali, suggerisci, copertura, analisi, conti, testoGiocata } from "../js/sistema.js";
+import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, migliorFissa, proposta, adatte, iniziali, suggerisci, copertura, alternative, cornerPartita, nomeEsito, mercatoEsito, analisi, conti, testoGiocata } from "../js/sistema.js";
 
 const COL = ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "GG %", "xG H", "xG A", "Q.1", "Q.X", "Q.2", "Q.1X", "Q.X2", "Q.12", "Q.O1.5", "Q.U1.5", "Q.O2.5", "Q.U2.5", "Q.O3.5", "Q.U3.5", "Q.GG", "Q.NG", "Q.altre"];
 const ESATTI = "E0-0=13;E1-0=9;E0-1=13;E1-1=7;E2-0=11;E0-2=19;E2-1=8.5;E1-2=12;E2-2=13;E3-0=19;E0-3=41;E3-1=15;E1-3=26;E3-2=23;E2-3=29;E3-3=41;E4-0=41;E4-1=34;E4-2=51;E0-4=101;T+0.5=1.3";
@@ -51,14 +51,14 @@ test("Escono insieme: i tre pronostici possono uscire tutti e il favorevole e' a
   assert.ok(x.voto > 0.1);
 });
 
-test("Con copertura: la coppia si sceglie fra gol e punteggi, un pronostico affidabile e uno a quota alta", () => {
+test("Con copertura: un pronostico affidabile sui gol e un multi esiti a quota alta", () => {
   const { ids: [a, b], voto } = proponiCoppia(M);
   assert.ok(M.es[a].p >= 0.5 && M.es[a].q >= 1.5 && M.es[b].p >= 0.15 && M.es[b].q >= 3.5);
-  assert.ok(![a, b].some((id) => SEGNI.includes(id)));
+  assert.ok(![...SEGNI, "O3.5"].includes(a) && a[0] !== "M" && b[0] === "M");
   vicino(voto, p((i, j) => vince(a, i, j) && vince(b, i, j)) * (M.es[a].q + M.es[b].q));
   // nessun'altra coppia ammessa ha un voto migliore
   for (const [x, ex] of Object.entries(M.es)) for (const [y, ey] of Object.entries(M.es)) {
-    if (x === y || SEGNI.includes(x) || SEGNI.includes(y) || ex.p * ex.q > 1.25 || ey.p * ey.q > 1.25 || !(ex.p >= 0.5 && ex.q >= 1.5 && ey.p >= 0.15 && ey.q >= 3.5)) continue;
+    if (SEGNI.includes(x) || x[0] === "M" || x[0] === "C" || x === "O3.5" || y[0] !== "M" || (x[0] === "U" && y === "M5|0-0 / 1-0 / 0-1") || ex.p * ex.q > 1.25 || ey.p * ey.q > 1.25 || !(ex.p >= 0.5 && ex.q >= 1.5 && ey.p >= 0.15 && ey.q >= 3.5)) continue;
     assert.ok(p((i, j) => vince(x, i, j) && vince(y, i, j)) * (ex.q + ey.q) <= voto + 1e-9);
   }
   assert.ok(M.es[a].p * M.es[a].q <= 1.25 && M.es[b].p * M.es[b].q <= 1.25); // stime troppo lontane dalla quota escluse
@@ -103,6 +103,23 @@ test("suggerisci: la copertura ripaga la partita e salva una parte vera dei casi
   }
   assert.deepEqual(suggerisci(M, []), []);
   assert.deepEqual(suggerisci(M, ["GG", "NG"]), []); // niente da coprire
+});
+
+test("mai la stessa scommessa due volte: Over 2.5 non va con Over 3.5, ne' Under 2.5 con l'Under 1.5 scritto come multi esiti", () => {
+  const alto = partiteSistema(feed(riga("Aperta", { "O2.5": "55", "Q.O2.5": "2.2", "O3.5": "31", "Q.O3.5": "4" })))[0];
+  assert.equal(proponiCoppia(alto).ids[1][0], "M");
+  const basso = partiteSistema(feed(riga("Chiusa", { "xG H": "0.8", "xG A": "0.7", "O1.5": "45", "O2.5": "21", "O3.5": "8", "GG %": "30", "Q.U2.5": "1.55", "Q.U1.5": "2.2", "Q.NG": "", "Q.GG": "", "Q.U3.5": "" })))[0];
+  assert.equal(proponiCoppia(basso)?.ids[0], "U2.5");
+  assert.notEqual(proponiCoppia(basso).ids[1], "M5|0-0 / 1-0 / 0-1");
+});
+
+test("la copertura prende il risultato scoperto piu' probabile quando si puo'", () => {
+  const ids = ["O2.5", "M4|2-2 / 2-3 / 3-2 / 3-3"], s = suggerisci(M, ids);
+  // con meno di tre gol il piu' probabile e' l'1-1
+  assert.ok(s.length && s.every((x) => vince(x.id, 1, 1)));
+  // se nessuna copertura che ripaga lo prende, restano le altre
+  const senza = { ...M, es: Object.fromEntries(Object.entries(M.es).filter(([id]) => ids.includes(id) || !vince(id, 1, 1))) };
+  assert.ok(suggerisci(senza, ids).length);
 });
 
 test("mai tutti i risultati in perdita: con 1X e 1 il 2 a quota bassa non e' una copertura", () => {
@@ -156,4 +173,49 @@ test("conti: con molte partite resta veloce e le probabilita' restano giuste", (
 test("testoGiocata: una riga per partita con il nome del mercato multi esiti", () => {
   assert.equal(testoGiocata([{ m: M, ids: ["1X", "GG", G4] }]), "Casa - Ospite: 1X | Goal | Multi esiti 4 2-2/2-3/3-2/3-3");
   assert.equal(testoGiocata([{ m: M, ids: ["1X"] }]), "Casa - Ospite: 1X (fissa)");
+});
+
+const CORNER = "C+8.5=1.5;C-8.5=2.5;C+9.5=1.9;C-9.5=1.9;C+10.5=2.6;C-10.5=1.47;C+20.5=50";
+const [K] = partiteSistema(feed(riga("Corner", { "Q.altre": `${ESATTI};${CORNER}` })));
+
+test("multigol: esce per i gol totali, con la quota stimata dalle quote del bookmaker", () => {
+  assert.ok(vince("T2-4", 1, 1) && vince("T2-4", 2, 2) && !vince("T2-4", 1, 0) && !vince("T2-4", 3, 2));
+  vicino(M.es["T2-4"].p, p((i, j) => i + j >= 2 && i + j <= 4));
+  // 2-3 gol = Over 1.5 meno Over 3.5 del bookmaker, senza margine, piu' l'8% della stima
+  const over = (a, b) => 1 / a / (1 / a + 1 / b);
+  vicino(M.es["T2-3"].q, 1 / ((over(1.2, 4.5) - over(2.9, 1.4)) * 1.08), 0.01);
+  assert.ok(M.es["T1-5"].q < M.es["T1-3"].q);
+  assert.equal(partiteSistema(feed(riga("Senza", { "Q.U3.5": "" })))[0].es["T2-4"].q, null);
+  assert.equal(nomeEsito(M, "T2-4"), "Multigol 2-4"); assert.equal(mercatoEsito("T2-4"), "Multigol");
+});
+
+test("corner: probabilita' dalle quote senza margine, solo linee con Over e Under", () => {
+  const { es, c } = cornerPartita(CORNER);
+  assert.deepEqual(Object.keys(es).sort(), ["C+10.5", "C+8.5", "C+9.5", "C-10.5", "C-8.5", "C-9.5"]);
+  vicino(es["C+9.5"].p, 0.5); vicino(es["C+8.5"].p + es["C-8.5"].p, 1);
+  vicino(c.reduce((a, x) => a + x[1], 0), 1);
+  for (const id of Object.keys(es)) vicino(c.reduce((a, [n, x]) => a + (vince(id, 0, 0, n) ? x : 0), 0), es[id].p);
+  assert.deepEqual(cornerPartita("E1-0=7"), { es: {}, c: null });
+  assert.equal(nomeEsito(K, "C-9.5"), "Under 9.5 corner"); assert.equal(mercatoEsito("C-9.5"), "Corner");
+});
+
+test("i corner si combinano con i gol come eventi indipendenti", () => {
+  const a = analisi(K, ["GG", "C+9.5"], [1.65, 1.9]), g = p((i, j) => i && j);
+  vicino(a.tutti, g * 0.5); vicino(a.almenoUno, 1 - (1 - g) * 0.5);
+  vicino(a.ripaga, g * 0.5); // da soli 1,65 e 1,90 non ripagano due puntate
+  assert.equal(a.presi[1][1], 1); // la tabella conta solo i pronostici sul risultato
+  const c = conti([{ m: K, ids: ["GG", "C+9.5"], quote: [1.65, 1.9] }], 1);
+  vicino(c.vincere, a.almenoUno); vicino(c.pMax, a.tutti); vicino(c.max, 3.55);
+  // i corner non coprono i gol, ma un pronostico sui corner puo' avere una copertura
+  assert.ok(suggerisci(K, ["GG", G4]).every((x) => x.id[0] !== "C"));
+  assert.ok(suggerisci(K, ["C+9.5", G4]).every((x) => x.id[0] !== "C"));
+  assert.ok(suggerisci(K, ["C+9.5"]).every((x) => x.q >= 2 && x.s >= 0.3));
+});
+
+test("alternative: un multigol e un corner, mai quelli gia' scelti", () => {
+  const l = alternative(K, []);
+  assert.deepEqual(l.map((id) => id[0]), ["T", "C"]);
+  assert.ok(l.every((id) => K.es[id].p >= 0.5 && K.es[id].q >= 1.5));
+  assert.ok(!alternative(K, l).some((id) => l.includes(id)));
+  assert.ok(alternative(M, []).every((id) => id[0] !== "C")); // senza quote niente corner
 });

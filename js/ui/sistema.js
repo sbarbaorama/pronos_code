@@ -3,9 +3,9 @@ import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, li
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
-import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisci, copertura, tuttiGliIds, analisi, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
+import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisci, copertura, tuttiGliIds, analisi, alternative, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
 
-const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol e punteggi, più quello che ti salva"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
+const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol, punteggi e il pronostico che ti salva"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
 const FORME = { insieme: [["2", "2 per partita"], ["misto", "Misto 3 e 2"], ["3", "3 per partita"]], copertura: [["2", "1 più copertura"], ["misto", "Misto"], ["3", "2 più copertura"]] };
 const PARTITE = [4, 5, 6, 7, 8], MAX_FISSE = 4;
 const TANTE = 500; // colonne oltre le quali si suggerisce una fissa in piu'
@@ -64,7 +64,8 @@ const scrivi = (s) => { if (st.modo === "zero") st.zero = s; else st.scelte = s;
 
 const quotaMia = (m, id) => st.quote[m.ref]?.[id] ?? null;
 const quota = (m, id) => quotaMia(m, id) ?? m.es[id].q;
-const quotaTesto = (m, id) => { const q = quota(m, id); return q ? `${id[0] === "M" && !quotaMia(m, id) ? "≈" : ""}${fmtN(q)}` : "–"; };
+const stimata = (m, id) => /^[MT]/.test(id) && !quotaMia(m, id); // multi esiti e multigol: Bet365 non da' la quota
+const quotaTesto = (m, id) => { const q = quota(m, id); return q ? `${stimata(m, id) ? "≈" : ""}${fmtN(q)}` : "–"; };
 const gambe = (s = scelte()) => partite.filter((m) => s[m.ref]?.ids.length).map((m) => { const ids = tuttiGliIds(m, s[m.ref]); return { m, ids, quote: ids.map((id) => quota(m, id)) }; });
 
 const pct = (p) => (p === null ? "–" : p <= 0 ? "mai" : p > 0.995 && p < 1 - 1e-9 ? "oltre 99%" : p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.01 ? `${fmtN(p * 100, 1)}%` : `1 su ${Math.round(1 / p).toLocaleString("it-IT")}`);
@@ -78,11 +79,13 @@ function griglia(m, a) {
 function htmlAnalisi(m, ids, cop) {
   // la copertura esce quando gli altri perdono: il colpo pieno si conta sui pronostici principali
   const a = analisi(m, ids, ids.map((id) => quota(m, id))), princ = ids.filter((id) => id !== cop), t = cop ? analisi(m, princ) : a, coperto = 1 - a.almenoUno < 0.005;
+  const soloCorner = ids.every((id) => id[0] === "C"), conCorner = ids.some((id) => id[0] === "C");
   return `<div class="si-pie"><div class="si-t"><p>Almeno uno esce nel <b class="pos">${Math.round(a.almenoUno * 100)}%</b> dei casi.</p>
     ${ids.length > 1 && a.ripaga !== null ? `<p>Incassi almeno quanto giochi sulla partita nel <b class="${a.ripaga < 0.3 ? "neg" : "pos"}">${Math.round(a.ripaga * 100)}%</b> dei casi.</p>` : ""}
     ${a.almenoUno > 0.97 && a.ripaga !== null && a.ripaga < 0.9 && ids.length > 1 ? '<div class="giallo">Così giochi quasi tutti i risultati, ma spesso l\'incasso è più basso della puntata. Meglio togliere un pronostico.</div>' : ""}
-    <p>${coperto ? "Nessun risultato probabile resta scoperto." : `Restano scoperti <b class="neg">${a.buchi.join(", ")}</b>${a.altriBuchi ? " e altri" : ""}.`}</p>
-    ${princ.length > 1 ? `<p>${t.tutti > 0.005 ? `${princ.length === 2 ? "I due pronostici escono insieme" : "Escono tutti"} con <b class="pos">${t.pieni.join(", ")}</b> (${Math.round(t.tutti * 100)}%).` : "Non possono uscire tutti insieme."}</p>` : ""}</div>${griglia(m, a)}</div>`;
+    ${conCorner ? `<p>I corner non dipendono dal risultato${soloCorner ? "" : ": la tabella conta solo gli altri pronostici"}.</p>` : ""}
+    ${soloCorner ? "" : `<p>${coperto || !a.buchi.length ? "Nessun risultato probabile resta scoperto." : `Restano scoperti <b class="neg">${a.buchi.join(", ")}</b>${a.altriBuchi ? " e altri" : ""}.`}</p>`}
+    ${princ.length > 1 ? `<p>${t.tutti > 0.005 ? `${princ.length === 2 ? "I due pronostici escono insieme" : "Escono tutti"}${soloCorner ? "" : ` con <b class="pos">${t.pieni.join(", ")}</b>`} (${Math.round(t.tutti * 100)}%).` : "Non possono uscire tutti insieme."}</p>` : ""}</div>${soloCorner ? "" : griglia(m, a)}</div>`;
 }
 function htmlCoperture(m, scelta) {
   if (scelta.fissa) return "";
@@ -92,6 +95,11 @@ function htmlCoperture(m, scelta) {
     ${s.map((x) => `<button type="button" class="${x.id === on ? "on" : ""}" aria-pressed="${x.id === on}" data-az="sis-cop" data-ref="${esc(m.ref)}" data-t="${esc(x.tipo)}"><span><small>${esc(x.tipo)}${x.id[0] === "M" ? ` · ${mercatoEsito(x.id)}` : ""}</small><b>${punti(nomeEsito(m, x.id))}</b></span>
       <span>ti salva nel <b>${Math.round(x.s * 100)}%</b> di quei casi<small>se esce solo lei riprendi ${fmtEuro(quota(m, x.id) / k)} per ogni euro</small></span><i>${quotaTesto(m, x.id)}</i></button>`).join("")}</div>`;
 }
+// Multigol e corner da giocare al posto del primo pronostico, con un tocco.
+function htmlAlternative(m, scelta) {
+  const l = alternative(m, scelta.ids);
+  return l.length ? `<div class="si-con si-mk"><h4>Al posto di <b>${punti(nomeEsito(m, scelta.ids[0]))}</b> puoi giocare:</h4><div class="chips">${l.map((id) => `<button type="button" data-az="sis-alt" data-ref="${esc(m.ref)}" data-id="${esc(id)}">${punti(nomeEsito(m, id))}<small>${Math.round(m.es[id].p * 100)}% · ${quotaTesto(m, id)}</small></button>`).join("")}</div></div>` : "";
+}
 function htmlQuote(m, ids) {
   const manca = ids.some((id) => !quota(m, id));
   return `<details class="si-det" data-g="q|${esc(m.ref)}" ${manca ? "open" : ""}><summary>Scrivi le quote di Sisal</summary>${manca ? '<div class="giallo">Manca una quota: senza, gli incassi non si possono calcolare.</div>' : ""}
@@ -100,11 +108,12 @@ function htmlQuote(m, ids) {
 function htmlMercati(m, ids) {
   const b = (id) => `<button type="button" class="${ids.includes(id) ? "on" : ""}" aria-pressed="${ids.includes(id)}" data-az="sis-esito" data-ref="${esc(m.ref)}" data-id="${esc(id)}">${punti(nomeEsito(m, id))}<small>${Math.round(m.es[id].p * 100)}% · ${quotaTesto(m, id)}</small></button>`;
   const gruppo = (t, l) => `<h4>${t}</h4><div class="chips">${l.map(b).join("")}</div>`;
+  const del = (t) => Object.keys(m.es).filter((id) => id.startsWith(t));
   const multi = [1, 2, 3, 4, 5].map((n) => {
     const l = Object.keys(m.es).filter((id) => id.startsWith(`M${n}|`)).sort((x, y) => m.es[y].p - m.es[x].p);
     return gruppo(`Multi esiti ${n}`, l.filter((id, i) => i < MAX_GRUPPI || ids.includes(id)));
   });
-  return `<details class="si-det si-mk" data-g="m|${esc(m.ref)}"><summary>${ids.length ? "Cambia o aggiungi pronostici" : "Scegli i pronostici"}</summary>${gruppo("Esito", SEMPLICI.slice(0, 6))}${gruppo("Gol", SEMPLICI.slice(6))}${multi.join("")}</details>`;
+  return `<details class="si-det si-mk" data-g="m|${esc(m.ref)}"><summary>${ids.length ? "Cambia o aggiungi pronostici" : "Scegli i pronostici"}</summary>${gruppo("Esito", SEMPLICI.slice(0, 6))}${gruppo("Gol", SEMPLICI.slice(6))}${gruppo("Multigol", del("T"))}${del("C").length ? gruppo("Corner", [...del("C+"), ...del("C-")]) : "<h4>Corner</h4><p class=\"aiuto\">Bet365 non dà le quote dei corner per questa partita.</p>"}${multi.join("")}</details>`;
 }
 function scheda(m, scelta, proposti) {
   const ids = scelta ? tuttiGliIds(m, scelta) : [], cop = copertura(m, scelta), zero = st.modo === "zero", fissa = !!scelta?.fissa;
@@ -115,7 +124,7 @@ function scheda(m, scelta, proposti) {
   return `<article class="si-p ${scelta ? "" : "fuori"}"><div class="si-r"><input type="checkbox" data-cambia="sis-partita" data-k="${esc(m.ref)}" ${scelta ? "checked" : ""} aria-label="${esc(`Metti nel sistema ${m.partita}`)}">
       <div class="t"><small>${quandoHtml(m.quando)} · ${esc(nomeLega(m.lega))}</small>${linkPartita(m.ref, m.partita)}</div>${ids.length > 1 ? `<span class="si-n">${ids.length} esiti</span>` : ""}${scelta ? `<button type="button" class="chip ${fissa ? "on" : ""}" aria-pressed="${fissa}" title="Un solo pronostico, uguale in tutte le colonne" data-az="sis-fissa" data-ref="${esc(m.ref)}">Fissa</button>` : ""}</div>
     ${mostra.length ? `<div class="si-e ${mostra.length > 3 || zero ? "libera" : ""}">${mostra.map((id) => { const on = ids.includes(id); return `<button type="button" class="${on ? "on" : ""}${id === cop ? " cop" : ""}" aria-pressed="${on}" data-az="sis-esito" data-ref="${esc(m.ref)}" data-id="${esc(id)}"><small>${nome(id)}</small><b>${punti(nomeEsito(m, id))}</b><i><em>${Math.round(m.es[id].p * 100)}%</em>${quotaTesto(m, id)}</i></button>`; }).join("")}</div>` : ""}
-    ${ids.length ? htmlAnalisi(m, ids, cop) + (st.modo === "insieme" ? "" : htmlCoperture(m, scelta)) + htmlQuote(m, ids) : ""}${scelta ? htmlMercati(m, ids) : ""}</article>`;
+    ${ids.length ? htmlAnalisi(m, ids, cop) + (st.modo === "insieme" ? "" : htmlCoperture(m, scelta)) + (st.modo === "copertura" ? htmlAlternative(m, scelta) : "") + htmlQuote(m, ids) : ""}${scelta ? htmlMercati(m, ids) : ""}</article>`;
 }
 
 // --- riepilogo ---------------------------------------------------------------------------------
@@ -127,13 +136,13 @@ export function htmlRiepilogo() {
     c.mancano && `${plur(c.mancano, "quota mancante", "quote mancanti")}: scrivila nella partita.`, c.colonnaMax > MAX_COLONNA && `Una colonna può superare i ${MAX_COLONNA.toLocaleString("it-IT")} € che Sisal paga al massimo.`].filter(Boolean);
   const lunghi = Math.max(...g.map((x) => x.ids.length)), fisse = g.filter((x) => x.ids.length === 1).length;
   if (c.colonne > TANTE) note.push(`Sono tante colonne: con una fissa al posto di una partita da ${lunghi} esiti la spesa scende a ${euro(c.spesa / lunghi)}.`);
-  const stimate = g.some((x) => x.ids.some((id) => id[0] === "M" && !quotaMia(x.m, id)));
+  const stimate = g.some((x) => x.ids.some((id) => stimata(x.m, id)));
   return `<div class="si-ri"><h3>Il tuo sistema</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>€ a colonna<input inputmode="decimal" autocomplete="off" data-cambia="sis-cent" value="${fmtN(st.cent)}"></label></div>
     <p class="muted">${g.map((x) => x.ids.length).join(" × ")} = ${plur(c.colonne, "colonna", "colonne")}${fisse ? `, ${plur(fisse, "fissa", "fisse")}` : ""}</p>${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
     <h3>Quanto è probabile</h3>${barra("Vincere almeno una colonna", c.vincere)}${barra("Riprendere la spesa", c.riprendere)}${barra("Incassare 10 volte la spesa", c.dieci)}
     <div class="si-max"><span>Incasso massimo<small>${c.pMax === null ? "" : pct(c.pMax)}</small></span><b class="${c.max !== null && c.max < c.spesa ? "neg" : "pos"}">${euro(c.max)}</b></div>
     <button type="button" class="primario" data-az="sis-copia">Copia le giocate</button>
-    <p class="nota">${stimate ? "≈ quota del multi esiti stimata dai risultati esatti Bet365. " : ""}Prima di giocare controlla le quote su Sisal.</p></div>`;
+    <p class="nota">${stimate ? "≈ quota di multi esiti e multigol stimata dalle quote Bet365. " : ""}Prima di giocare controlla le quote su Sisal.</p></div>`;
 }
 
 // --- pagina ------------------------------------------------------------------------------------
@@ -235,6 +244,12 @@ azioni["sis-fissa"] = (d, el) => {
     nuova = { ids: [id], cop: null, fissa: true, prima: { ids: x.ids, cop: x.cop } };
   }
   scrivi({ ...s, [d.ref]: nuova });
+  ridisegna(el);
+};
+azioni["sis-alt"] = (d, el) => {
+  const s = scelte(), x = s[d.ref];
+  if (!x) return;
+  scrivi({ ...s, [d.ref]: { ...x, ids: [d.id, ...x.ids.slice(1)] } });
   ridisegna(el);
 };
 azioni["sis-cop"] = (d, el) => {
