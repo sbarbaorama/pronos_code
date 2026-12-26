@@ -156,16 +156,20 @@ const calcolata = (g, r, mercato) => {
     quota: quota > 1 ? quota : null, valore: quota > 1 && prob > 0 ? Math.round((prob * quota - 100) * 10) / 10 : null };
 };
 
+// Segno 1 e Segno 2 oltre la soglia: stesse colonne.
+const segno = (g, r) => {
+  const sg = g(r, "Segno"), casa = g(r, "Home"), osp = g(r, "Away");
+  return [{ data: g(r, "Date"), lega: g(r, "League"), casa, osp, mercato: "1X2", selezione: sg === "1" ? casa : sg === "2" ? osp : sg,
+    quota: num(g(r, "Q.Bet365")), prob: num(g(r, "Finale %")) ?? num(g(r, "Prob %")), valore: num(g(r, "Valore %")) }];
+};
+
 // Un adattatore per sezione: riceve un lettore di colonne g(riga, nome...) e restituisce le scelte della riga.
 const ADATTATORI = {
   scelte: null, // gia' nel formato giusto: poolFromSection
   calcio_favorita: ["Favorita multi-modello", "Calcio", (g, r) => [{ data: g(r, "Date"), lega: g(r, "League"), casa: g(r, "Home"), osp: g(r, "Away"),
     mercato: "1X2", selezione: g(r, "Favorita"), quota: num(g(r, "Q.Bet365")), prob: num(g(r, "Finale %")) ?? num(g(r, "Prob %")), valore: num(g(r, "Valore %")) }]],
-  calcio_segno1: ["Segno 1", "Calcio", (g, r) => {
-    const sg = g(r, "Segno"), casa = g(r, "Home"), osp = g(r, "Away");
-    return [{ data: g(r, "Date"), lega: g(r, "League"), casa, osp, mercato: "1X2", selezione: sg === "1" ? casa : sg === "2" ? osp : sg,
-      quota: num(g(r, "Q.Bet365")), prob: num(g(r, "Finale %")) ?? num(g(r, "Prob %")), valore: num(g(r, "Valore %")) }];
-  }],
+  calcio_segno1: ["Segno 1", "Calcio", segno],
+  calcio_segno2: ["Segno 2", "Calcio", segno],
   calcio_over15: ["Over 1.5 / 2.5 / 3.5", "Calcio", (g, r) => [["O1.5", "Over 1.5"], ["O2.5", "Over 2.5"], ["O3.5", "Over 3.5"]]
     .filter(([c]) => num(g(r, c)) !== null)
     .map(([c, sel]) => ({ data: g(r, "Date"), lega: g(r, "League"), casa: g(r, "Home"), osp: g(r, "Away"), mercato: "Over/Under", selezione: sel, prob: num(g(r, c)), quota: c === "O1.5" ? num(g(r, "Q.O1.5")) : null }))],

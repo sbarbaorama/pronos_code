@@ -17,7 +17,7 @@ if (UNITE.includes(state.sec)) state.sec = OVER_UNDER;
 if (UNITE.includes(state.secSport?.calcio)) state.secSport = { ...state.secSport, calcio: OVER_UNDER };
 // Ordine e gruppo delle sezioni nel menu, sport per sport. Una sezione nuova della VM va in fondo al suo sport, in "Altre".
 export const GRUPPI_SEZIONI = {
-  tutte_calcio: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
+  tutte_calcio: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_segno2: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
   [OVER_UNDER]: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol",
   calcio_corner: "Corner", calcio_candidate: "Bollette",
   tutte_basket: "Partite", basket_favorite: "Esito", basket_handicap: "Punti", basket_linee_alt: "Punti", basket_candidate: "Bollette",
@@ -123,7 +123,7 @@ function visibili(sec) {
 function chipOu(sec) {
   if (sec.id !== OVER_UNDER) return "";
   const i = sec.colonne.indexOf("Scelta"), rows = filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }).map((x) => x.riga[i]);
-  const voci = ["", "Over", "Under", ...["Over 1.5", "Over 2.5", "Over 3.5", "Under 1.5", "Under 2.5", "Under 3.5"].filter((x) => x === state.ou || rows.includes(x))];
+  const voci = ["", "Over", "Under", ...["Over 1.5", "Over 2.5", "Over 3.5", "Under 1.5", "Under 2.5", "Under 3.5"]];
   return `<div class="chips chips-ou" role="group" aria-label="Over o under">${voci.map((v) => `<button type="button" class="chip ${state.ou === v ? "on" : ""}" aria-pressed="${state.ou === v}" data-az="ou" data-v="${v}">${v || "Over e under"} <small>${rows.filter((x) => sceltaOu(x, v)).length}</small></button>`).join("")}</div>`;
 }
 
