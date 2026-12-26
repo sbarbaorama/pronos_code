@@ -45,6 +45,20 @@ export function griglia(xgC, xgO, { rho = -0.13, max = 10 } = {}) {
 }
 const somma = (g, f) => { let s = 0; g.forEach((r, i) => r.forEach((p, j) => { if (f(i, j)) s += p; })); return s; };
 
+// I primi n risultati esatti [punteggio, probabilita'], il primo e' il pronostico. Il punteggio piu' probabile in assoluto
+// e' quasi sempre 1-1 (64% dei pronostici contro il 12% dei finali, su 477 partite di novembre e dicembre 2026) anche dove
+// e' favorita una squadra: i punteggi con cui vince sono tanti e si dividono la sua probabilita'. Il pronostico e' quindi
+// il punteggio piu' probabile fra quelli del segno previsto (1, X o 2); il segno e' X se e' il piu' probabile o se 1 e 2
+// distano meno di SCARTO_PARI. Gli altri sono i piu' probabili fra quelli rimasti, qualunque sia il segno.
+// Stessa regola di betting_max/core/mercati.py.
+const SCARTO_PARI = 0.05;
+export function risultatiEsatti(g, [p1, px, p2], n = 3) {
+  const segno = px >= Math.max(p1, p2) || Math.abs(p1 - p2) < SCARTO_PARI ? 0 : p1 > p2 ? 1 : -1;
+  const ris = g.flatMap((r, i) => r.map((q, j) => [`${i}-${j}`, q, Math.sign(i - j)])).sort((a, b) => b[1] - a[1]);
+  const primo = ris.find((x) => x[2] === segno);
+  return [primo, ...ris.filter((x) => x !== primo)].slice(0, n).map(([sel, q]) => [sel, q]);
+}
+
 // Funzione di ripartizione della normale standard (Abramowitz-Stegun 7.1.26, errore < 1e-7) e la sua inversa.
 export function phi(z) {
   const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
@@ -114,10 +128,8 @@ export function sezioniCalcio(sections) {
         ["Over 0.5 1T", somma(h, (i, j) => i + j >= 1)], ["Under 1.5 1T", somma(h, (i, j) => i + j <= 1)]];
       const bh = ht.slice(3).reduce(piu);
       pt.push([...base, ...ht.map((x) => pc(x[1])), bh[0], pc(bh[1]), equa(pc(bh[1]))]);
-      // risultato esatto: i tre piu' probabili
-      const ris = [];
-      g.forEach((r, i) => r.forEach((q, j) => ris.push([`${i}-${j}`, q])));
-      ris.sort((a, b2) => b2[1] - a[1]);
+      // risultato esatto: quello del segno previsto e gli altri due piu' probabili
+      const ris = risultatiEsatti(g, p);
       es.push([...base, ris[0][0], pc(ris[0][1]), equa(pc(ris[0][1])), `${ris[1][0]} (${pc(ris[1][1])}%)`, `${ris[2][0]} (${pc(ris[2][1])}%)`]);
     }
     // under: dalle probabilita' over del modello della VM (le stesse delle sezioni Over); la linea piu' bassa al 65%,
