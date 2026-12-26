@@ -10,9 +10,14 @@ export const MODI = ["insieme", "copertura", "zero"];
 export const COPERTURE = ["Equilibrata", "Copre di più", "Quota più alta"];
 export const MIN_SISTEMA = 2; // euro, minimo di Sisal per un sistema (guida scommesse, dicembre 2026)
 export const MAX_COLONNA = 10000; // euro, vincita massima di Sisal per ogni biglietto di un sistema
-// Con copertura: Goal e il gruppo dei risultati ricchi di gol, sulle partite con Goal almeno a questa probabilita'
-const GRUPPO_GOL = "M4|2-2 / 2-3 / 3-2 / 3-3";
-const GOL_MIN = 0.55;
+// Con copertura: il primo pronostico e' quello affidabile, il secondo quello a quota alta (probabilita' e quota minime)
+const AFFIDABILE = { p: 0.5, q: 1.5 }, ALTA = { p: 0.15, q: 3.5 };
+// Oltre questo valore (probabilita' x quota) la stima dell'app e' quasi sempre sbagliata, non la quota: su 407 partite di dicembre 2026
+// i pronostici sopra 1,40 erano dati al 32% e sono usciti il 17% delle volte. Non si propongono; a mano si possono scegliere.
+const VALORE_MAX = 1.25;
+const credibile = (e) => e.p * e.q <= VALORE_MAX;
+// Una fissa sbagliata fa perdere tutto il sistema: si propone solo da questa probabilita' in su
+const FISSA = { p: 0.65, q: 1.25 };
 
 // Il pronostico id esce con il risultato i-j?
 export function vince(id, i, j) {
@@ -79,11 +84,23 @@ export function proponiInsieme(m) {
   }
   return best;
 }
-// "Con copertura": i due pronostici principali di una partita da gol; la copertura la sceglie suggerisci().
-export const proponiGol = (m) => (m.es.GG.p >= GOL_MIN && m.es.GG.q && m.es[GRUPPO_GOL].q ? { ids: ["GG", GRUPPO_GOL], voto: m.es.GG.p } : null);
+// "Con copertura": fra tutti i mercati, la coppia affidabile + quota alta con il voto migliore = probabilita' che escano insieme x somma
+// delle due quote, cioe' quanto rende in media il colpo doppio. Non si chiede che le quote battano quelle eque. La copertura la sceglie suggerisci().
+export function proponiCoppia(m) {
+  const adatti = (min) => Object.keys(m.es).filter((id) => m.es[id].p >= min.p && m.es[id].q >= min.q && credibile(m.es[id])), alte = adatti(ALTA);
+  let best = null;
+  for (const a of adatti(AFFIDABILE)) for (const b of alte) {
+    if (a === b) continue;
+    const voto = somma(m.g, (i, j) => vince(a, i, j) && vince(b, i, j)) * (m.es[a].q + m.es[b].q);
+    if (voto > 0 && (!best || voto > best.voto)) best = { ids: [a, b], voto };
+  }
+  return best;
+}
+// La fissa di una partita: il pronostico piu' probabile fra quelli che pagano almeno 1,25 (senza multi esiti). null se non c'e'.
+export const migliorFissa = (m) => SEMPLICI.filter((id) => m.es[id].q >= FISSA.q && credibile(m.es[id])).sort((a, b) => m.es[b].p - m.es[a].p || m.es[b].q - m.es[a].q)[0] ?? null;
 
 // Le partite adatte a un modo, dalla migliore: [{m, ids, voto}].
-export const adatte = (partite, modo) => partite.map((m) => ({ m, ...(modo === "copertura" ? proponiGol(m) : proponiInsieme(m)) }))
+export const adatte = (partite, modo) => partite.map((m) => ({ m, ...(modo === "copertura" ? proponiCoppia(m) : proponiInsieme(m)) }))
   .filter((x) => x.ids).sort((a, b) => b.voto - a.voto);
 
 // I pronostici di partenza: n partite; forma "2" = due esiti, "3" = tre, "misto" = tre sulle prime tre partite.
@@ -93,6 +110,14 @@ export function iniziali(lista, modo, n, forma, tipo) {
     const tre = forma === "3" || (forma === "misto" && k < 3), cop = modo === "copertura" ? tipo : null;
     return [m.ref, { ids: ids.slice(0, (tre ? 3 : 2) - (cop ? 1 : 0)), cop }];
   }));
+}
+
+// La proposta completa: n partite, di cui f fisse. Le partite con piu' esiti sono le prime della lista, le fisse le piu' sicure fra le altre.
+export function proposta(lista, partite, modo, n, f, forma, tipo) {
+  const s = iniziali(lista, modo, n - f, forma, tipo);
+  const fisse = partite.filter((m) => !s[m.ref]).map((m) => ({ m, id: migliorFissa(m) })).filter((x) => x.id && x.m.es[x.id].p >= FISSA.p)
+    .sort((a, b) => b.m.es[b.id].p - a.m.es[a.id].p).slice(0, f);
+  return { ...s, ...Object.fromEntries(fisse.map(({ m, id }) => [m.ref, { ids: [id], cop: null, fissa: true }])) };
 }
 
 // Le coperture per i pronostici scelti: fra i risultati in cui perdono tutti, s e' la parte in cui esce la copertura.
@@ -161,4 +186,4 @@ export function conti(gambe, cent) {
 }
 
 // Testo da copiare per giocare il sistema: una riga per partita.
-export const testoGiocata = (gambe) => gambe.map(({ m, ids }) => `${m.partita}: ${ids.map((id) => (id[0] === "M" ? `${mercatoEsito(id)} ${nomeEsito(m, id).replaceAll(" / ", "/")}` : nomeEsito(m, id))).join(" | ")}`).join("\n");
+export const testoGiocata = (gambe) => gambe.map(({ m, ids }) => `${m.partita}: ${ids.map((id) => (id[0] === "M" ? `${mercatoEsito(id)} ${nomeEsito(m, id).replaceAll(" / ", "/")}` : nomeEsito(m, id))).join(" | ")}${ids.length === 1 ? " (fissa)" : ""}`).join("\n");
