@@ -97,8 +97,8 @@ export function proponiCoppia(m) {
   }
   return best;
 }
-// La fissa di una partita: il segno o la doppia chance piu' probabile, almeno al 65% e con quota da 1,25. null se non c'e'.
-export const migliorFissa = (m) => [...SEGNI].filter((id) => m.es[id].p >= FISSA.p && m.es[id].q >= FISSA.q && credibile(m.es[id])).sort((a, b) => m.es[b].p - m.es[a].p || m.es[b].q - m.es[a].q)[0] ?? null;
+// La fissa di una partita: il pronostico piu' probabile fra segni, doppie chance e gol, almeno al 65% e con quota da 1,25. null se non c'e'.
+export const migliorFissa = (m) => SEMPLICI.filter((id) => m.es[id].p >= FISSA.p && m.es[id].q >= FISSA.q && credibile(m.es[id])).sort((a, b) => m.es[b].p - m.es[a].p || m.es[b].q - m.es[a].q)[0] ?? null;
 
 // Le partite adatte a un modo, dalla migliore: [{m, ids, voto}].
 export const adatte = (partite, modo) => partite.map((m) => ({ m, ...(modo === "copertura" ? proponiCoppia(m) : proponiInsieme(m)) }))

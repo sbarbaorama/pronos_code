@@ -223,7 +223,7 @@ azioni["sis-esito"] = (d, el) => {
   scrivi({ ...s, [d.ref]: nuova });
   ridisegna(el);
 };
-// Fissa: il pronostico piu' probabile fra quelli scelti; con la copertura, dove gli esiti sono sui gol, il segno o la doppia sicuri se ci sono; spenta, tornano quelli di prima.
+// Fissa: il pronostico piu' probabile fra quelli scelti; con la copertura, il piu' sicuro della partita fra tutti i mercati, segni compresi; spenta, tornano quelli di prima.
 azioni["sis-fissa"] = (d, el) => {
   const s = scelte(), m = trova(d.ref), x = s[d.ref];
   if (!m || !x) return;
@@ -231,7 +231,7 @@ azioni["sis-fissa"] = (d, el) => {
   if (x.fissa) nuova = x.prima ?? (st.modo === "zero" ? null : unaPartita(d.ref)) ?? { ids: x.ids, cop: null };
   else {
     const id = (st.modo === "copertura" && migliorFissa(m)) || ([...x.ids].sort((a, b) => m.es[b].p - m.es[a].p)[0] ?? migliorFissa(m));
-    if (!id) { toast("Qui non c'è un segno abbastanza sicuro: scegli tu un pronostico"); return; }
+    if (!id) { toast("Qui non c'è un pronostico abbastanza sicuro: sceglilo tu"); return; }
     nuova = { ids: [id], cop: null, fissa: true, prima: { ids: x.ids, cop: x.cop } };
   }
   scrivi({ ...s, [d.ref]: nuova });

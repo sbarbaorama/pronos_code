@@ -76,15 +76,16 @@ test("iniziali: con la copertura uno degli esiti e' lei", () => {
   assert.deepEqual(Object.values(iniziali(adatte(P, "insieme"), "insieme", 4, "misto", "x")).map((x) => [x.ids.length, x.cop]), [[3, null], [3, null], [3, null], [2, null]]);
 });
 
-test("fisse: il segno o la doppia chance piu' sicuri, su partite diverse da quelle con piu' esiti", () => {
+test("fisse: il pronostico piu' sicuro di qualsiasi mercato, segni compresi, su partite diverse da quelle con piu' esiti", () => {
   const P = partiteSistema(feed(...["A", "B", "C", "D", "E", "F", "G", "H", "I"].map((c) => riga(c, { "O1.5": "90", "Q.O1.5": "1.3" }))));
   const id = migliorFissa(P[8]);
-  assert.ok(SEGNI.includes(id)); // l'Over 1.5 e' piu' probabile, ma le fisse sono solo segni e doppie
+  assert.equal(id, "O1.5");
+  assert.ok(SEGNI.includes(migliorFissa(partiteSistema(feed(riga("Senza Over 1.5", { "Q.O1.5": "" })))[0])));
   assert.ok(P[8].es[id].p >= 0.65 && P[8].es[id].q >= 1.25);
   const v = Object.values(proposta(adatte(P, "copertura"), P, "copertura", 8, 3, "3", "Equilibrata"));
   assert.deepEqual(v.map((x) => [x.ids.length, !!x.fissa]), [...Array(5).fill([2, false]), ...Array(3).fill([1, true])]);
-  // senza un segno sicuro nessuna fissa: meglio una partita in meno
-  const deboli = partiteSistema(feed(...["A", "B"].map((c) => riga(c, { "Q.1X": "", "Q.12": "" }))));
+  // senza un pronostico sicuro nessuna fissa: meglio una partita in meno
+  const deboli = partiteSistema(feed(...["A", "B"].map((c) => riga(c, { "Q.1X": "", "Q.12": "", "Q.O1.5": "", "Q.U3.5": "" }))));
   assert.equal(migliorFissa(deboli[0]), null);
   assert.equal(Object.keys(proposta(adatte(deboli, "copertura"), deboli, "copertura", 2, 1, "3", "Equilibrata")).length, 1);
 });
