@@ -147,3 +147,24 @@ test("pallavolo a gironi: il girone vale come la competizione, anche per gli abb
   assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "Europe: Champions League Women", "Novara W", "Rzeszow Women", vecchio), [1, 3]);
   assert.deepEqual(posizioniSquadre("volley", new Map(), extra, "Europe: Champions League", "Perugia", "X", altra), [3, null]);
 });
+
+test("campionato rinominato: il ripiego sul nome della squadra porta al campionato, mai a una coppa", () => {
+  // caso vero del 26/12/2026: la PlusLiga ora si chiama TAURON Liga, ma la classifica porta ancora il nome vecchio
+  const sec = { colonne: ["Paese", "Lega", "Pos", "Squadra", "V", "P"], righe: [
+    ["Europe", "CEV Champions League · Pool D", "1", "Projekt Warszawa", "1", "0"],
+    ["Europe", "CEV Cup", "7", "VK Rzeszów Resovia", "2", "1"],
+    ["Europe", "CEV Cup", "9", "Solo Coppa", "1", "1"],
+    ["Poland", "PlusLiga", "4", "Projekt Warszawa", "8", "4"],
+    ["Poland", "PlusLiga", "5", "VK Rzeszów Resovia", "7", "5"],
+    ["Poland", "TAURON Liga Women", "3", "Budowlani Łódź Women", "9", "2"]] };
+  const { leghe, mappa } = parseClassificheGen(sec);
+  const pos = (lega, sq) => { const x = rigaSquadraGen(leghe, "volley", lega, sq); return x && `${x.lega.lega} ${x.riga[0]}`; };
+  assert.equal(pos("TAURON Liga (PL)", "Projekt Warszawa"), "PlusLiga 4");
+  assert.equal(pos("🇵🇱 TAURON Liga (PL)", "VK Rzeszów Resovia"), "PlusLiga 5");
+  assert.equal(pos("TAURON Liga (PL)", "Solo Coppa"), null);
+  assert.equal(pos("🇪🇺 CEV Champions League (EU)", "Projekt Warszawa"), "CEV Champions League · Pool D 1"); // in coppa resta la coppa
+  const p = (lega, c, o) => posizioniSquadre("volley", new Map(), { volley: mappa }, lega, c, o);
+  assert.deepEqual(p("🇵🇱 TAURON Liga (PL)", "Projekt Warszawa", "VK Rzeszów Resovia"), [4, 5]);
+  assert.deepEqual(p("🇵🇱 TAURON Liga (PL)", "Solo Coppa", "Projekt Warszawa"), [null, 4]);
+  assert.deepEqual(p("Europe: Champions League", "Projekt Warszawa", "X"), [1, null]);
+});
