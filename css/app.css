@@ -714,6 +714,34 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 @media(min-width:1200px){body:not(.senza-pannello) .si-tel{display:none}}
 #pan-tabs:has([data-v="sistema"]){gap:0;min-width:0}#pan-tabs:has([data-v="sistema"]) button{padding:6px 5px;font-size:12.5px;letter-spacing:0}
 .si-barra{display:none}
+/* Sistema su schermo largo: comandi in una riga e una riga di tabella per partita, con i dettagli sotto */
+@media(min-width:701px){
+  .si-schede button{padding:9px 16px}
+  .si-cm{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.si-cm label{position:relative;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}.si-cm select{padding:5px 4px;font-weight:600;color:var(--ink)}
+  .si-md{display:flex}.si-md button{border-radius:0;margin-left:-1px;padding:6px 8px;white-space:nowrap}.si-md button:first-child{border-radius:3px 0 0 3px;margin:0}.si-md button:last-child{border-radius:0 3px 3px 0}
+  .si-md .on,.si-md .on:hover:not(:disabled),.si-tf.on,.si-tf.on:hover:not(:disabled){background:var(--ink);color:var(--card);border-color:var(--ink)}.si-rf{padding:5px 10px;border-style:dashed}
+  .cos-sistema input[type=checkbox]{width:18px;height:18px;margin:0}.cos-sistema time{font:600 13.5px/1.2 var(--stretto)}.cos-sistema time small{display:block}
+  .si-tb{background:var(--card);border:1px solid var(--line);border-radius:4px}
+  .si-tg{display:grid;grid-template-columns:18px 38px minmax(120px,1fr) minmax(0,2.75fr) 46px 50px 30px;gap:10px;align-items:center;padding:4px 10px}
+  .si-th{position:sticky;top:98px;z-index:3;background:var(--card);border-bottom:2px solid var(--filo);border-radius:4px 4px 0 0;font-size:12px;line-height:1.15;color:var(--muted)}.si-th>span:nth-child(5){text-align:right}
+  .si-tr+.si-tr{border-top:1px solid var(--line2)}.si-tr.aperta{background:var(--sel);outline:1px solid var(--ink);outline-offset:-1px}
+  .si-tn{min-width:0}.si-tn .lk{line-height:1.2;white-space:normal}.si-tn small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .si-tv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .si-tv button{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:42px;padding:3px 8px;text-align:left;font-weight:500;line-height:1.2;background:none;color:var(--muted);border-style:dashed}
+  .si-tv .on,.si-tv .on:hover:not(:disabled){background:var(--ink);border:1px solid var(--ink);color:var(--card)}.si-tv .on.cop,.si-tv .on.cop:hover:not(:disabled){background:var(--pos);border-color:var(--pos)}
+  .si-tv button b{max-width:100%;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.si-tv button span{font:500 13px var(--stretto)}.si-tv button i{font-style:normal;font-weight:700;font-size:14px;margin-left:8px}
+  .si-tp{font:700 16px var(--stretto);text-align:right}.si-tf{padding:4px 8px;font-size:12px;background:none;color:var(--muted)}
+  .si-ta{border:0;background:none;padding:4px;line-height:1}.si-ta .ico{width:18px;height:18px;transition:transform .16s}.si-ta[aria-expanded=true] .ico{transform:rotate(180deg)}.si-ta.manca{background:var(--med-bg);color:var(--med)}
+  .si-at{display:flex;align-items:center;gap:16px;margin-top:8px}.si-at .si-alt{margin:0;font-size:14px;white-space:nowrap}.si-at .si-cerca{font-size:14px;padding:6px 10px}
+  .si-al{display:grid;grid-template-columns:18px 38px minmax(0,1fr) minmax(0,1.1fr);gap:10px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);cursor:pointer}.si-al:hover{background:var(--hover)}.si-al small{margin-left:4px}.si-al .muted{font-size:12.5px}.si-al i{font-style:normal;font:700 13px var(--stretto);color:var(--ink)}
+  .si-dt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 24px;padding:8px 14px 6px 76px}
+  .si-an{display:flex;gap:16px;justify-content:space-between}.si-an dl{margin:0;min-width:0}.si-an dl div+div{margin-top:7px}.si-an dt{font-size:12px;color:var(--muted)}.si-an dd{margin:0;line-height:1.25}.si-an dd b{font-size:15px}
+  .si-gr{flex:none;width:154px}.si-gr small{display:block;margin-top:4px;text-align:center}
+  .si-dt .si-con{border:0;margin:0 0 10px;padding:0}.si-dt .si-con h4{margin-bottom:5px}
+  .si-dt .si-con:not(.si-mk) button{grid-template-columns:minmax(0,1fr) auto auto;gap:2px 10px;padding:5px 9px}.si-dt .si-con:not(.si-mk) b{font-size:13.5px}.si-dt .si-con button>span:nth-child(2){font-size:12.5px;text-align:right}.si-dt .si-con i{font-size:15px}
+  .si-dt .si-mk .chips button{display:inline-flex;align-items:center;width:auto;min-height:30px;margin:0;padding:4px 9px}
+  .si-dd{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 24px;border-top:1px solid var(--line2)}.si-dd .si-det{margin:0}.si-dd .si-det[open]{flex-basis:100%}
+}
 @media(max-width:700px){
   .si-schede button{flex:1}
   .si-var small{display:none}.si-var b{font-size:14px;text-align:center}.si-var button{padding:10px 4px}
