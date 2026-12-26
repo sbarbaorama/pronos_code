@@ -51,14 +51,14 @@ test("Escono insieme: i tre pronostici possono uscire tutti e il favorevole e' a
   assert.ok(x.voto > 0.1);
 });
 
-test("Con copertura: la coppia si sceglie fra gol e punteggi, un pronostico affidabile e uno a quota alta", () => {
+test("Con copertura: un pronostico affidabile sui gol e un multi esiti a quota alta", () => {
   const { ids: [a, b], voto } = proponiCoppia(M);
   assert.ok(M.es[a].p >= 0.5 && M.es[a].q >= 1.5 && M.es[b].p >= 0.15 && M.es[b].q >= 3.5);
-  assert.ok(![a, b].some((id) => SEGNI.includes(id)));
+  assert.ok(![...SEGNI, "O3.5"].includes(a) && a[0] !== "M" && b[0] === "M");
   vicino(voto, p((i, j) => vince(a, i, j) && vince(b, i, j)) * (M.es[a].q + M.es[b].q));
   // nessun'altra coppia ammessa ha un voto migliore
   for (const [x, ex] of Object.entries(M.es)) for (const [y, ey] of Object.entries(M.es)) {
-    if (x === y || SEGNI.includes(x) || SEGNI.includes(y) || ex.p * ex.q > 1.25 || ey.p * ey.q > 1.25 || !(ex.p >= 0.5 && ex.q >= 1.5 && ey.p >= 0.15 && ey.q >= 3.5)) continue;
+    if (SEGNI.includes(x) || x[0] === "M" || x === "O3.5" || y[0] !== "M" || (x[0] === "U" && y === "M5|0-0 / 1-0 / 0-1") || ex.p * ex.q > 1.25 || ey.p * ey.q > 1.25 || !(ex.p >= 0.5 && ex.q >= 1.5 && ey.p >= 0.15 && ey.q >= 3.5)) continue;
     assert.ok(p((i, j) => vince(x, i, j) && vince(y, i, j)) * (ex.q + ey.q) <= voto + 1e-9);
   }
   assert.ok(M.es[a].p * M.es[a].q <= 1.25 && M.es[b].p * M.es[b].q <= 1.25); // stime troppo lontane dalla quota escluse
@@ -103,6 +103,23 @@ test("suggerisci: la copertura ripaga la partita e salva una parte vera dei casi
   }
   assert.deepEqual(suggerisci(M, []), []);
   assert.deepEqual(suggerisci(M, ["GG", "NG"]), []); // niente da coprire
+});
+
+test("mai la stessa scommessa due volte: Over 2.5 non va con Over 3.5, ne' Under 2.5 con l'Under 1.5 scritto come multi esiti", () => {
+  const alto = partiteSistema(feed(riga("Aperta", { "O2.5": "55", "Q.O2.5": "2.2", "O3.5": "31", "Q.O3.5": "4" })))[0];
+  assert.equal(proponiCoppia(alto).ids[1][0], "M");
+  const basso = partiteSistema(feed(riga("Chiusa", { "xG H": "0.8", "xG A": "0.7", "O1.5": "45", "O2.5": "21", "O3.5": "8", "GG %": "30", "Q.U2.5": "1.55", "Q.U1.5": "2.2", "Q.NG": "", "Q.GG": "", "Q.U3.5": "" })))[0];
+  assert.equal(proponiCoppia(basso)?.ids[0], "U2.5");
+  assert.notEqual(proponiCoppia(basso).ids[1], "M5|0-0 / 1-0 / 0-1");
+});
+
+test("la copertura prende il risultato scoperto piu' probabile quando si puo'", () => {
+  const ids = ["O2.5", "M4|2-2 / 2-3 / 3-2 / 3-3"], s = suggerisci(M, ids);
+  // con meno di tre gol il piu' probabile e' l'1-1
+  assert.ok(s.length && s.every((x) => vince(x.id, 1, 1)));
+  // se nessuna copertura che ripaga lo prende, restano le altre
+  const senza = { ...M, es: Object.fromEntries(Object.entries(M.es).filter(([id]) => ids.includes(id) || !vince(id, 1, 1))) };
+  assert.ok(suggerisci(senza, ids).length);
 });
 
 test("mai tutti i risultati in perdita: con 1X e 1 il 2 a quota bassa non e' una copertura", () => {

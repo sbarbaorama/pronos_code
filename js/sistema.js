@@ -12,7 +12,9 @@ export const COPERTURE = ["Equilibrata", "Copre di più", "Quota più alta"];
 export const MIN_SISTEMA = 2; // euro, minimo di Sisal per un sistema (guida scommesse, dicembre 2026)
 export const MAX_COLONNA = 10000; // euro, vincita massima di Sisal per ogni biglietto di un sistema
 // Con copertura: il primo pronostico e' quello affidabile, il secondo quello a quota alta (probabilita' e quota minime)
+// L'Over 3.5 non fa da pronostico affidabile: su 36 partite di dicembre 2026 era dato al 58% ed e' uscito nel 44%
 const AFFIDABILE = { p: 0.5, q: 1.5 }, ALTA = { p: 0.15, q: 3.5 };
+const UNDER_15 = "M5|0-0 / 1-0 / 0-1"; // un Under 1.5 scritto come multi esiti
 // Oltre questo valore (probabilita' x quota) la stima dell'app e' quasi sempre sbagliata, non la quota: su 407 partite di dicembre 2026
 // i pronostici sopra 1,40 erano dati al 32% e sono usciti il 17% delle volte. Non si propongono; a mano si possono scegliere.
 const VALORE_MAX = 1.25;
@@ -85,13 +87,14 @@ export function proponiInsieme(m) {
   }
   return best;
 }
-// "Con copertura": fra i pronostici su gol e punteggi (niente segni), la coppia affidabile + quota alta con il voto migliore = probabilita' che escano insieme x somma
+// "Con copertura": un pronostico sui gol (affidabile) e un gruppo multi esiti (quota alta), mai due linee della stessa scala come Over 2.5
+// e Over 3.5, che sono la stessa scommessa fatta due volte. Vince la coppia con il voto migliore = probabilita' che escano insieme x somma
 // delle due quote, cioe' quanto rende in media il colpo doppio. Non si chiede che le quote battano quelle eque. La copertura la sceglie suggerisci().
 export function proponiCoppia(m) {
-  const adatti = (min) => Object.keys(m.es).filter((id) => !SEGNI.has(id) && m.es[id].p >= min.p && m.es[id].q >= min.q && credibile(m.es[id])), alte = adatti(ALTA);
+  const adatti = (min, tipo) => Object.keys(m.es).filter((id) => tipo(id) && m.es[id].p >= min.p && m.es[id].q >= min.q && credibile(m.es[id])), alte = adatti(ALTA, (id) => id[0] === "M");
   let best = null;
-  for (const a of adatti(AFFIDABILE)) for (const b of alte) {
-    if (a === b) continue;
+  for (const a of adatti(AFFIDABILE, (id) => id[0] !== "M" && !SEGNI.has(id) && id !== "O3.5")) for (const b of alte) {
+    if (a[0] === "U" && b === UNDER_15) continue;
     const voto = somma(m.g, (i, j) => vince(a, i, j) && vince(b, i, j)) * (m.es[a].q + m.es[b].q);
     if (voto > 0 && (!best || voto > best.voto)) best = { ids: [a, b], voto };
   }
@@ -125,16 +128,18 @@ export function proposta(lista, partite, modo, n, f, forma, tipo) {
 // Una copertura vale solo se, uscendo da sola, ridà almeno i soldi messi sulla partita: con k esiti la sua quota e' almeno k. Senza questo
 // limite si finisce per giocare tutti i risultati in perdita. Se i pronostici sono sui gol, anche la copertura lo e'.
 //   Equilibrata: parte salvata x quota piu' alta; Copre di piu': chi salva di piu'; Quota piu' alta: la quota piu' alta.
-// Su 395 partite di dicembre 2026 si e' incassato almeno quanto giocato sulla partita nel 38% dei casi, contro il 24% della regola di prima.
 export function suggerisci(m, ids) {
   if (!ids.length) return [];
   const persi = [];
   let pp = 0;
   m.g.forEach((r, i) => r.forEach((p, j) => { if (!ids.some((id) => vince(id, i, j))) { persi.push([i, j, p]); pp += p; } }));
   if (pp < 0.02) return [];
+  // il risultato scoperto piu' probabile (spesso l'1-1) ha la precedenza: si guarda prima chi lo copre
+  const [ti, tj] = persi.reduce((a, b) => (b[2] > a[2] ? b : a));
   const segni = ids.some((id) => SEGNI.has(id));
-  const c = Object.entries(m.es).filter(([id, e]) => e.q >= ids.length + 1 && credibile(e) && !ids.includes(id) && (segni || !SEGNI.has(id)))
+  const tutte = Object.entries(m.es).filter(([id, e]) => e.q >= ids.length + 1 && credibile(e) && !ids.includes(id) && (segni || !SEGNI.has(id)))
     .map(([id, e]) => ({ id, q: e.q, s: persi.reduce((a, [i, j, p]) => a + (vince(id, i, j) ? p : 0), 0) / pp })).filter((x) => x.s >= 0.3);
+  const col = tutte.filter((x) => vince(x.id, ti, tj)), c = col.length ? col : tutte;
   const top = (f) => [...c].sort(f)[0], visti = new Set();
   // a parita' di casi salvati (al 2%) vale la quota
   return [top((a, b) => b.s * b.q - a.s * a.q), top((a, b) => Math.round(b.s * 50) - Math.round(a.s * 50) || b.q - a.q), top((a, b) => b.q - a.q || b.s - a.s)]

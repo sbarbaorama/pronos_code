@@ -5,7 +5,7 @@ import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisci, copertura, tuttiGliIds, analisi, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
 
-const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol e punteggi, più quello che ti salva"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
+const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol, punteggi e il pronostico che ti salva"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
 const FORME = { insieme: [["2", "2 per partita"], ["misto", "Misto 3 e 2"], ["3", "3 per partita"]], copertura: [["2", "1 più copertura"], ["misto", "Misto"], ["3", "2 più copertura"]] };
 const PARTITE = [4, 5, 6, 7, 8], MAX_FISSE = 4;
 const TANTE = 500; // colonne oltre le quali si suggerisce una fissa in piu'
