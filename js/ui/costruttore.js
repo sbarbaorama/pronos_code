@@ -1,5 +1,5 @@
 // Crea bolletta: filtri su tutte le scelte, bolletta automatica e aggiunta alla multipla.
-import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, nomeLega, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, fmtQuando, quandoHtml, clsV, plur, ICONE } from "./base.js";
+import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, nomeLega, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, fmtQuando, quandoHtml, clsV, plur, chipInCorso, ICONE } from "./base.js";
 import { applyFilters, defaultFilters, facets, descrizioneFiltri, migliorePerPartita, esportaScelte, csvExcel, gambaDa } from "../builder.js";
 import { METRICHE } from "../dati.js";
 import { formatCell, iniziata, isoGiorno, nomeGiorno } from "../model.js";
@@ -103,7 +103,7 @@ export function renderRisultati() {
   $("cos-attivi").textContent = n.length ? plur(n.length, "attivo", "attivi") : "";
   const r = riepilogo(state.legs);
   const box = $("cos-ris"), sy = box.querySelector(".tabella-box")?.scrollTop || 0, aperto = $("cos-colonne")?.open;
-  box.innerHTML = `<div class="intestazione"><h2>Scelte trovate</h2><span class="conteggio">${plur(rows.length, "scelta", "scelte")} · ${plur(partite, "partita", "partite")}</span><span class="grow"></span>
+  box.innerHTML = `<div class="intestazione"><h2>Scelte trovate</h2><span class="conteggio">${plur(rows.length, "scelta", "scelte")} · ${plur(partite, "partita", "partite")}</span>${chipInCorso(state.nInCorsoViste)}<span class="grow"></span>
       <span class="muted no-tel">${state.legs.length ? `In multipla: ${state.legs.length}, quota ${r.quota ? fmtN(r.quota) : "da completare"}` : ""}</span>
       <details class="pop no-tel" id="cos-colonne"><summary>Colonne</summary><div class="pop-box">${haLarghezze("costruttore") ? '<div class="azioni"><button type="button" class="piccolo" data-az="cos-larghezze">Larghezze originali</button></div>' : ""}<span class="aiuto">Trascina il bordo destro di un'intestazione per allargarla.</span>${METRICHE.map((x) => `<label><input type="checkbox" data-cambia="cos-colonna" data-k="${x.k}" ${state.colCos.includes(x.k) ? "checked" : ""}> ${esc(x.titolo)}</label>`).join("")}</div></details>
       <button type="button" class="no-tel" data-az="cos-esporta" ${rows.length ? "" : "disabled"}>Esporta CSV</button>

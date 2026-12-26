@@ -7,8 +7,11 @@ state.colExtra = load("pronos.colextra", {});
 // Data, lega e partita sono gia' nelle colonne fisse.
 const GIA = /^(date|data|league|league_name|lega|campionato|partita|match|evento)$/i;
 
-export const disponibili = (sec) => sec.colonne.filter((c) => !GIA.test(c));
-export const extraDi = (sec) => (state.colExtra[sec.id] || []).filter((c) => sec.colonne.includes(c));
+// Dati gia' nelle colonne fisse (Partita, Scelta, Prob., Pos.), tolti dall'elenco sezione per sezione.
+const RIPETUTE = { calcio_multigol: ["Home", "Away", "Pos. casa", "Pos. ospite", "Scelta", "Prob %"] };
+
+export const disponibili = (sec) => sec.colonne.filter((c) => !GIA.test(c) && !RIPETUTE[sec.id]?.includes(c));
+export const extraDi = (sec) => { const d = disponibili(sec); return (state.colExtra[sec.id] || []).filter((c) => d.includes(c)); };
 export const chiaveExtra = (c) => `x:${c}`;
 export const eExtra = (k) => String(k).startsWith("x:");
 
