@@ -128,7 +128,8 @@ export function squadreSenzaPosizione(sections, mappa, extra = {}, alias = new M
 // Una competizione a gironi ("Champions League · Pool A") vale come la competizione: la squadra si trova nel suo girone,
 // anche con un abbinamento salvato sul nome della competizione o sul girone di un'altra stagione.
 // Prima l'abbinamento (a mano o automatico) per quel campionato, poi la classifica con lo stesso nome del campionato
-// della partita, e solo se manca la prima classifica che contiene la squadra (una squadra puo' stare anche in coppa).
+// della partita, e solo se manca (campionato rinominato: "PlusLiga" e "TAURON Liga") la prima classifica di campionato che
+// contiene la squadra, mai quella di una coppa in cui gioca anche.
 // Per le partite di coppa niente ripiego: o la classifica della coppa, o nessuna.
 export function rigaSquadraGen(leghe, sport, lega, squadra, alias = new Map()) {
   const trova = (l, nome) => { const i = l.colonne.indexOf("Squadra"), r = l.righe.find((x) => norm(x[i]) === norm(nome)); return r ? { lega: l, riga: r } : null; };
@@ -142,7 +143,7 @@ export function rigaSquadraGen(leghe, sport, lega, squadra, alias = new Map()) {
   const nomi = varianti(lega);
   for (const l of gironi) if (nomi.includes(norm(competizione(l.lega)))) { const x = trova(l, squadra); if (x) return x; }
   if (coppa(lega)) return null;
-  for (const l of leghe) { const x = trova(l, squadra); if (x) return x; }
+  for (const l of leghe) if (!coppa(l.lega)) { const x = trova(l, squadra); if (x) return x; }
   return null;
 }
 
@@ -156,7 +157,7 @@ export function parseClassificheGen(sec) {
     if (!per.has(id)) { const l = { id, paese, lega, aggiornata: r[idx("Aggiornata")] || "", colonne: tieni.map((i) => col[i]), righe: [] }; per.set(id, l); leghe.push(l); }
     per.get(id).righe.push(tieni.map((i) => r[i] ?? ""));
   }
-  // squadra -> posizione, tolte le squadre con lo stesso nome in piu' leghe (non si sa quale sia)
+  // squadra -> posizione in campionato (le coppe non contano), tolte le squadre con lo stesso nome in piu' campionati
   const mappa = new Map(), dubbie = new Set();
   const pi = col.indexOf("Pos"), qi = col.indexOf("Squadra");
   for (const l of leghe) for (const r of l.righe) {
@@ -167,6 +168,7 @@ export function parseClassificheGen(sec) {
     mappa.set(`${norm(l.lega)}|${k}`, pos);
     const comp = `${norm(competizione(l.lega))}|${k}`;  // girone: vale anche col solo nome della competizione
     if (!mappa.has(comp)) mappa.set(comp, pos);
+    if (coppa(l.lega)) continue;              // il solo nome della squadra porta al campionato, non alla coppa
     if (mappa.has(k)) dubbie.add(k); else mappa.set(k, pos);
   }
   for (const k of dubbie) mappa.delete(k);
