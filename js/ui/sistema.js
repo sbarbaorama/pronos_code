@@ -4,6 +4,7 @@ import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, li
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
+import { buildUrl, sistemaParams } from "../bankbet.js";
 import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisciPartita, suggerisci, copertura, tuttiGliIds, analisi, alternative, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
 
 const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol, punteggi e il pronostico che ti salva"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
@@ -195,7 +196,8 @@ export function htmlRiepilogo() {
     <p class="muted">${g.map((x) => x.ids.length).join(" × ")} = ${plur(c.colonne, "colonna", "colonne")}${fisse ? `, ${plur(fisse, "fissa", "fisse")}` : ""}</p>${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
     <h3>Quanto è probabile</h3>${barra("Vincere almeno una colonna", c.vincere)}${barra("Riprendere la spesa", c.riprendere)}${barra("Incassare 10 volte la spesa", c.dieci)}
     <div class="si-max"><span>Incasso massimo<small>${c.pMax === null ? "" : pct(c.pMax)}</small></span><b class="${c.max !== null && c.max < c.spesa ? "neg" : "pos"}">${euro(c.max)}</b></div>
-    <button type="button" class="primario" data-az="sis-copia">Copia le giocate</button>
+    <button type="button" class="primario" data-az="sis-invia" ${c.partite < 2 ? "disabled" : ""}>Invia a BankBet</button>
+    <button type="button" data-az="sis-copia">Copia le giocate</button>
     <p class="nota">${stimate ? "≈ quota di multi esiti e multigol stimata dalle quote Bet365. " : ""}Prima di giocare controlla le quote su Sisal.</p></div>`;
 }
 
@@ -404,6 +406,13 @@ cambi["sis-cent"] = (d, el) => {
   ridisegna();
 };
 scritture["sis-cerca"] = (d, el) => { cerca = el.value; const e = htmlElenco(); $("sis-altre").innerHTML = e.altre; $("sis-na").textContent = titoloAltre(e.n); };
+// Tutto il sistema in una scommessa sola, con ogni pronostico di ogni partita. Le partite gia' iniziate sono fuori da gambe().
+azioni["sis-invia"] = () => {
+  leggi(); // la pagina puo' essere aperta da ore
+  const g = gambe();
+  if (g.length < 2) { toast("Per un sistema servono almeno due partite ancora da giocare"); ridisegna(); return; }
+  window.open(buildUrl(sistemaParams(g, st.cent, { stimata, vincere: conti(g, st.cent).vincere })), "_blank", "noopener");
+};
 azioni["sis-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoGiocata(gambe())); toast("Giocate copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }
 };

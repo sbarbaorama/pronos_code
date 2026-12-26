@@ -1,4 +1,5 @@
 // Link "nuova scommessa" di BankBet: stesso formato di core/bankbet.py (url) e core/bolletta_mista.py.
+import { nomeEsito } from "./sistema.js";
 import { totalOdds, riepilogo, importo } from "./slip.js";
 
 export const DEFAULT_URL = "https://sbarbaorama.github.io/bankbet/";
@@ -43,5 +44,29 @@ export function slipParams(legs, now = new Date(), puntata = null) {
     tags: uno ? "singola app" : "multipla app",
     note,
     legs: uno ? "" : JSON.stringify(legs.map((l) => ({ e: l.e, m: l.m, s: l.s, o: Number(l.o) > 1 ? Math.round(l.o * 100) / 100 : 0 }))),
+  };
+}
+
+// Mercato e scelta di un pronostico del sistema con i nomi di BankBet, che dal risultato finale segna da solo gli esiti.
+function sceltaSistema(m, id) {
+  if (id[0] === "M") return { m: `Multi esiti ${id[1]}`, s: id.slice(3).replaceAll(" / ", "/") };
+  if (id[0] === "T") return { m: "Multigol", s: nomeEsito(m, id) };
+  if (id[0] === "C") return { m: "Corner", s: nomeEsito(m, id) };
+  if (id === "GG" || id === "NG") return { m: "Goal/No goal", s: nomeEsito(m, id) };
+  if (/^[OU]/.test(id)) return { m: "Over/Under", s: nomeEsito(m, id) };
+  return { m: id.length === 1 ? "1X2" : "Doppia chance", s: id }; // 1, X, 2, 1X, X2, 12
+}
+// Parametri per un sistema: gambe = [{m, ids, quote}], cent = euro a colonna, stimata(m, id) = quota non del bookmaker, vincere = probabilita' di
+// almeno una colonna. Una quota mancante parte come 0 e si scrive in BankBet.
+export function sistemaParams(gambe, cent, { stimata = () => false, vincere = null, now = new Date() } = {}) {
+  const giorno = gambe.map((g) => g.m.giorno).filter(Boolean).sort()[0] || `${now.getFullYear()}-${dd(now.getMonth() + 1)}-${dd(now.getDate())}`;
+  return {
+    src: "pronos", sport: "Calcio", book: "Sisal", mkt: "Sistema", tags: "sistema app", date: giorno,
+    ev: `Sistema ${giorno.slice(8, 10)}/${giorno.slice(5, 7)} (${gambe.length} partite)`,
+    comp: unici(gambe.map((g) => g.m.lega)).join(" + "),
+    note: vincere === null ? "" : `probabilità di almeno una colonna ${Math.round(vincere * 100)}%`,
+    col: String(cent),
+    sis: JSON.stringify(gambe.map(({ m, ids, quote: q }) => ({ e: m.partita, q: m.quando.slice(0, 16),
+      p: ids.map((id, k) => ({ ...sceltaSistema(m, id), o: q[k] > 1 ? q[k] : 0, ...(q[k] > 1 && stimata(m, id) ? { x: 1 } : {}) })) }))),
   };
 }
