@@ -6,6 +6,7 @@
 import { griglia, somma, gruppiMulti, MULTI_ESITI, num, righe, chiave, indice1x2 } from "./mercati.js";
 
 export const SEMPLICI = ["1", "X", "2", "1X", "X2", "12", "GG", "NG", "O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5"];
+const SEGNI = new Set(SEMPLICI.slice(0, 6));
 export const MODI = ["insieme", "copertura", "zero"];
 export const COPERTURE = ["Equilibrata", "Copre di più", "Quota più alta"];
 export const MIN_SISTEMA = 2; // euro, minimo di Sisal per un sistema (guida scommesse, dicembre 2026)
@@ -84,10 +85,10 @@ export function proponiInsieme(m) {
   }
   return best;
 }
-// "Con copertura": fra tutti i mercati, la coppia affidabile + quota alta con il voto migliore = probabilita' che escano insieme x somma
+// "Con copertura": fra i pronostici su gol e punteggi (niente segni), la coppia affidabile + quota alta con il voto migliore = probabilita' che escano insieme x somma
 // delle due quote, cioe' quanto rende in media il colpo doppio. Non si chiede che le quote battano quelle eque. La copertura la sceglie suggerisci().
 export function proponiCoppia(m) {
-  const adatti = (min) => Object.keys(m.es).filter((id) => m.es[id].p >= min.p && m.es[id].q >= min.q && credibile(m.es[id])), alte = adatti(ALTA);
+  const adatti = (min) => Object.keys(m.es).filter((id) => !SEGNI.has(id) && m.es[id].p >= min.p && m.es[id].q >= min.q && credibile(m.es[id])), alte = adatti(ALTA);
   let best = null;
   for (const a of adatti(AFFIDABILE)) for (const b of alte) {
     if (a === b) continue;
@@ -96,8 +97,8 @@ export function proponiCoppia(m) {
   }
   return best;
 }
-// La fissa di una partita: il pronostico piu' probabile fra quelli che pagano almeno 1,25 (senza multi esiti). null se non c'e'.
-export const migliorFissa = (m) => SEMPLICI.filter((id) => m.es[id].q >= FISSA.q && credibile(m.es[id])).sort((a, b) => m.es[b].p - m.es[a].p || m.es[b].q - m.es[a].q)[0] ?? null;
+// La fissa di una partita: il pronostico piu' probabile fra segni, doppie chance e gol, almeno al 65% e con quota da 1,25. null se non c'e'.
+export const migliorFissa = (m) => SEMPLICI.filter((id) => m.es[id].p >= FISSA.p && m.es[id].q >= FISSA.q && credibile(m.es[id])).sort((a, b) => m.es[b].p - m.es[a].p || m.es[b].q - m.es[a].q)[0] ?? null;
 
 // Le partite adatte a un modo, dalla migliore: [{m, ids, voto}].
 export const adatte = (partite, modo) => partite.map((m) => ({ m, ...(modo === "copertura" ? proponiCoppia(m) : proponiInsieme(m)) }))
@@ -115,26 +116,28 @@ export function iniziali(lista, modo, n, forma, tipo) {
 // La proposta completa: n partite, di cui f fisse. Le partite con piu' esiti sono le prime della lista, le fisse le piu' sicure fra le altre.
 export function proposta(lista, partite, modo, n, f, forma, tipo) {
   const s = iniziali(lista, modo, n - f, forma, tipo);
-  const fisse = partite.filter((m) => !s[m.ref]).map((m) => ({ m, id: migliorFissa(m) })).filter((x) => x.id && x.m.es[x.id].p >= FISSA.p)
+  const fisse = partite.filter((m) => !s[m.ref]).map((m) => ({ m, id: migliorFissa(m) })).filter((x) => x.id)
     .sort((a, b) => b.m.es[b.id].p - a.m.es[a.id].p).slice(0, f);
   return { ...s, ...Object.fromEntries(fisse.map(({ m, id }) => [m.ref, { ids: [id], cop: null, fissa: true }])) };
 }
 
-// Le coperture per i pronostici scelti: fra i risultati in cui perdono tutti, s e' la parte in cui esce la copertura.
-//   Equilibrata: la quota piu' alta fra chi salva almeno il 60% dei casi; Copre di piu': chi ne salva di piu';
-//   Quota piu' alta: la quota piu' alta fra chi ne salva almeno il 40%.
-// Su 197 partite di dicembre 2026 con Goal e 2-2/2-3/3-2/3-3 l'Equilibrata ha salvato 61 dei 70 casi persi, contro 64 attesi.
+// Le coperture per i pronostici scelti: fra i risultati in cui perdono tutti, s e' la parte in cui esce la copertura (almeno il 30%).
+// Una copertura vale solo se, uscendo da sola, ridà almeno i soldi messi sulla partita: con k esiti la sua quota e' almeno k. Senza questo
+// limite si finisce per giocare tutti i risultati in perdita. Se i pronostici sono sui gol, anche la copertura lo e'.
+//   Equilibrata: parte salvata x quota piu' alta; Copre di piu': chi salva di piu'; Quota piu' alta: la quota piu' alta.
+// Su 395 partite di dicembre 2026 si e' incassato almeno quanto giocato sulla partita nel 38% dei casi, contro il 24% della regola di prima.
 export function suggerisci(m, ids) {
   if (!ids.length) return [];
   const persi = [];
   let pp = 0;
   m.g.forEach((r, i) => r.forEach((p, j) => { if (!ids.some((id) => vince(id, i, j))) { persi.push([i, j, p]); pp += p; } }));
   if (pp < 0.02) return [];
-  const c = Object.entries(m.es).filter(([id, e]) => e.q >= 1.3 && !ids.includes(id))
-    .map(([id, e]) => ({ id, q: e.q, s: persi.reduce((a, [i, j, p]) => a + (vince(id, i, j) ? p : 0), 0) / pp })).filter((x) => x.s >= 0.4);
-  const top = (l, f) => [...l].sort(f)[0], perQuota = (a, b) => b.q - a.q || b.s - a.s, visti = new Set();
+  const segni = ids.some((id) => SEGNI.has(id));
+  const c = Object.entries(m.es).filter(([id, e]) => e.q >= ids.length + 1 && credibile(e) && !ids.includes(id) && (segni || !SEGNI.has(id)))
+    .map(([id, e]) => ({ id, q: e.q, s: persi.reduce((a, [i, j, p]) => a + (vince(id, i, j) ? p : 0), 0) / pp })).filter((x) => x.s >= 0.3);
+  const top = (f) => [...c].sort(f)[0], visti = new Set();
   // a parita' di casi salvati (al 2%) vale la quota
-  return [top(c.filter((x) => x.s >= 0.6), perQuota), top(c, (a, b) => Math.round(b.s * 50) - Math.round(a.s * 50) || b.q - a.q), top(c, perQuota)]
+  return [top((a, b) => b.s * b.q - a.s * a.q), top((a, b) => Math.round(b.s * 50) - Math.round(a.s * 50) || b.q - a.q), top((a, b) => b.q - a.q || b.s - a.s)]
     .map((x, k) => x && { ...x, tipo: COPERTURE[k] }).filter((x) => x && !visti.has(x.id) && visti.add(x.id));
 }
 // La copertura attiva di una scelta {ids, cop}: quella del tipo chiesto o, se coincide con un'altra, la prima. null se non serve.
@@ -146,17 +149,18 @@ export function copertura(m, scelta) {
 export const tuttiGliIds = (m, scelta) => { const c = copertura(m, scelta); return c ? [...scelta.ids, c] : scelta.ids; };
 
 // Cosa coprono i pronostici di una partita: probabilita' che ne esca almeno uno e che escano tutti, con i risultati piu' probabili
-// scoperti e pieni, e quanti pronostici escono per ogni risultato da 0-0 a 4-4.
-export function analisi(m, ids) {
-  let nessuno = 0, tutti = 0;
+// scoperti e pieni, quante volte si incassa almeno quanto giocato sulla partita (ripaga, null se manca una quota) e quanti pronostici escono per ogni risultato da 0-0 a 4-4.
+export function analisi(m, ids, quote = []) {
+  let nessuno = 0, tutti = 0, ripaga = 0;
   const buchi = [], pieni = [];
   m.g.forEach((r, i) => r.forEach((p, j) => {
     const h = ids.filter((id) => vince(id, i, j)).length;
+    if (h && ids.reduce((a, id, k) => a + (vince(id, i, j) ? quote[k] : 0), 0) >= ids.length) ripaga += p;
     if (!h) { nessuno += p; buchi.push([p, `${i}-${j}`]); }
     if (h && h === ids.length) { tutti += p; pieni.push([p, `${i}-${j}`]); }
   }));
   const primi = (l) => l.sort((a, b) => b[0] - a[0]).slice(0, 4).map((x) => x[1]);
-  return { almenoUno: 1 - nessuno, tutti, buchi: primi(buchi), altriBuchi: buchi.length > 4, pieni: primi(pieni),
+  return { almenoUno: 1 - nessuno, tutti, ripaga: ids.length && ids.every((_, k) => quote[k] > 1) ? ripaga : null, buchi: primi(buchi), altriBuchi: buchi.length > 4, pieni: primi(pieni),
     presi: [0, 1, 2, 3, 4].map((i) => [0, 1, 2, 3, 4].map((j) => ids.filter((id) => vince(id, i, j)).length)) };
 }
 

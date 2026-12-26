@@ -5,7 +5,7 @@ import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisci, copertura, tuttiGliIds, analisi, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
 
-const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "due pronostici e quello che ti salva"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
+const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol e punteggi, più quello che ti salva"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
 const FORME = { insieme: [["2", "2 per partita"], ["misto", "Misto 3 e 2"], ["3", "3 per partita"]], copertura: [["2", "1 più copertura"], ["misto", "Misto"], ["3", "2 più copertura"]] };
 const PARTITE = [4, 5, 6, 7, 8], MAX_FISSE = 4;
 const TANTE = 500; // colonne oltre le quali si suggerisce una fissa in piu'
@@ -77,15 +77,17 @@ function griglia(m, a) {
 }
 function htmlAnalisi(m, ids, cop) {
   // la copertura esce quando gli altri perdono: il colpo pieno si conta sui pronostici principali
-  const a = analisi(m, ids), princ = ids.filter((id) => id !== cop), t = cop ? analisi(m, princ) : a, coperto = 1 - a.almenoUno < 0.005;
+  const a = analisi(m, ids, ids.map((id) => quota(m, id))), princ = ids.filter((id) => id !== cop), t = cop ? analisi(m, princ) : a, coperto = 1 - a.almenoUno < 0.005;
   return `<div class="si-pie"><div class="si-t"><p>Almeno uno esce nel <b class="pos">${Math.round(a.almenoUno * 100)}%</b> dei casi.</p>
+    ${ids.length > 1 && a.ripaga !== null ? `<p>Incassi almeno quanto giochi sulla partita nel <b class="${a.ripaga < 0.3 ? "neg" : "pos"}">${Math.round(a.ripaga * 100)}%</b> dei casi.</p>` : ""}
+    ${a.almenoUno > 0.97 && a.ripaga !== null && a.ripaga < 0.9 && ids.length > 1 ? '<div class="giallo">Così giochi quasi tutti i risultati, ma spesso l\'incasso è più basso della puntata. Meglio togliere un pronostico.</div>' : ""}
     <p>${coperto ? "Nessun risultato probabile resta scoperto." : `Restano scoperti <b class="neg">${a.buchi.join(", ")}</b>${a.altriBuchi ? " e altri" : ""}.`}</p>
     ${princ.length > 1 ? `<p>${t.tutti > 0.005 ? `${princ.length === 2 ? "I due pronostici escono insieme" : "Escono tutti"} con <b class="pos">${t.pieni.join(", ")}</b> (${Math.round(t.tutti * 100)}%).` : "Non possono uscire tutti insieme."}</p>` : ""}</div>${griglia(m, a)}</div>`;
 }
 function htmlCoperture(m, scelta) {
   if (scelta.fissa) return "";
   const s = suggerisci(m, scelta.ids), on = copertura(m, scelta), k = scelta.ids.length + 1;
-  if (!s.length) return "";
+  if (!s.length) return scelta.ids.length && analisi(m, scelta.ids).almenoUno < 0.98 ? '<div class="si-con"><h4>Nessuna copertura conviene: quelle possibili pagano meno di quanto giochi sulla partita, o salvano pochi casi.</h4></div>' : "";
   return `<div class="si-con"><h4>Se ${scelta.ids.length === 1 ? "perde" : "perdono"} ${scelta.ids.map((id) => `<b>${punti(nomeEsito(m, id))}</b>`).join(" e ")}, puoi coprirti con:</h4>
     ${s.map((x) => `<button type="button" class="${x.id === on ? "on" : ""}" aria-pressed="${x.id === on}" data-az="sis-cop" data-ref="${esc(m.ref)}" data-t="${esc(x.tipo)}"><span><small>${esc(x.tipo)}${x.id[0] === "M" ? ` · ${mercatoEsito(x.id)}` : ""}</small><b>${punti(nomeEsito(m, x.id))}</b></span>
       <span>ti salva nel <b>${Math.round(x.s * 100)}%</b> di quei casi<small>se esce solo lei riprendi ${fmtEuro(quota(m, x.id) / k)} per ogni euro</small></span><i>${quotaTesto(m, x.id)}</i></button>`).join("")}</div>`;
@@ -221,15 +223,15 @@ azioni["sis-esito"] = (d, el) => {
   scrivi({ ...s, [d.ref]: nuova });
   ridisegna(el);
 };
-// Fissa: resta il pronostico piu' probabile fra quelli scelti (o il migliore della partita); spenta, tornano quelli di prima.
+// Fissa: il pronostico piu' probabile fra quelli scelti; con la copertura, il piu' sicuro della partita fra tutti i mercati, segni compresi; spenta, tornano quelli di prima.
 azioni["sis-fissa"] = (d, el) => {
   const s = scelte(), m = trova(d.ref), x = s[d.ref];
   if (!m || !x) return;
   let nuova;
   if (x.fissa) nuova = x.prima ?? (st.modo === "zero" ? null : unaPartita(d.ref)) ?? { ids: x.ids, cop: null };
   else {
-    const id = [...x.ids].sort((a, b) => m.es[b].p - m.es[a].p)[0] ?? migliorFissa(m);
-    if (!id) { toast("Scegli prima un pronostico"); return; }
+    const id = (st.modo === "copertura" && migliorFissa(m)) || ([...x.ids].sort((a, b) => m.es[b].p - m.es[a].p)[0] ?? migliorFissa(m));
+    if (!id) { toast("Qui non c'è un pronostico abbastanza sicuro: sceglilo tu"); return; }
     nuova = { ids: [id], cop: null, fissa: true, prima: { ids: x.ids, cop: x.cop } };
   }
   scrivi({ ...s, [d.ref]: nuova });
