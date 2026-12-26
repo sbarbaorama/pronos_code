@@ -344,7 +344,7 @@ document.addEventListener("keydown", (e) => {
 // un clic fuori chiude la scheda della partita e il report
 for (const id of ["dlg-partita", "dlg-classifica", "dlg-report"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).close(); });
 $("dlg-report").addEventListener("close", () => { $("rep-frame").srcdoc = ""; });
-matchMedia("(max-width:700px)").addEventListener("change", render);
+matchMedia("(max-width:700px)").addEventListener("change", () => { render.calcolato = null; render(); }); // anche Crea bolletta cambia forma, non solo i risultati
 matchMedia("(min-width:1200px)").addEventListener("change", () => { document.body.classList.remove("pannello-aperto"); render(); });
 
 // Con la pagina nascosta non si legge niente (tranne le richieste aperte, piu' di rado).
