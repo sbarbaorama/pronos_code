@@ -10,6 +10,7 @@ const num = (v) => {
 import { posizioniSquadre } from "./classifiche.js";
 import { sameLeg, legFromRow } from "./slip.js";
 import { dateColumn } from "./model.js";
+import { OVER_UNDER } from "./mercati.js";
 import { METRICHE, chiaveDati, quotaDati } from "./dati.js";
 
 // Scelte come oggetti, dalle colonne della sezione (lette per nome).
@@ -191,6 +192,8 @@ const ADATTATORI = {
   calcio_multigol: ["Multigol", "Calcio", (g, r) => [calcolata(g, r, "Multigol")]],
   calcio_under: ["Under", "Calcio", (g, r) => [calcolata(g, r, "Over/Under")]],
   calcio_over: ["Over 2.5 / 3.5", "Calcio", (g, r) => [calcolata(g, r, "Over/Under")]],
+  // vista unica di over e under (mercati.js): le sue scelte arrivano nel pool dalle tre sezioni di origine
+  [OVER_UNDER]: ["Over / Under", "Calcio", (g, r) => [calcolata(g, r, "Over/Under")]],
   calcio_primo_tempo: ["Primo tempo", "Calcio", (g, r) => [calcolata(g, r, "Primo tempo")]],
   calcio_esatto: ["Risultato esatto", "Calcio", (g, r) => [calcolata(g, r, "Risultato esatto")]],
   calcio_corner: ["Corner", "Calcio", (g, r) => ["Over", "Under"].filter((k) => g(r, k)).map((k) => ({ ...luogo(g, r), mercato: "Corner", selezione: g(r, k),
@@ -274,7 +277,7 @@ export function buildPool(sections, mappa = new Map(), extra = {}, alias = new M
       for (const r of poolFromSection(sec)) aggiungi({ ...r, fonti: [r.candidata ? "Candidate 10:30" : "Altre scelte 10:30"] });
       continue;
     }
-    if (!ADATTATORI[sec.id]) continue;
+    if (!ADATTATORI[sec.id] || sec.id === OVER_UNDER) continue;
     for (const riga of sec.righe) for (const r of scelteDaAdattatore(sec, riga)) aggiungi(r);
   }
   const out = [...uniche.values()];

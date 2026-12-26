@@ -74,6 +74,18 @@ export function nascondiFinite(sec, adesso = new Date()) {
   return { ...sec, righe: sec.righe.filter((r) => !finita(r[di], adesso)) };
 }
 
+// Partite in corso di una sezione (di solito nascoste): conta quelle del giorno scelto e, se nascondi, le toglie.
+// Le bollette (piu' partite in una riga), le classifiche e le sezioni senza data restano come sono.
+export function separaInCorso(sec, nascondi, adesso = new Date()) {
+  const di = dateColumn(sec.colonne || []);
+  if (di < 0 || sec.gambe || String(sec.id).startsWith("classifiche")) return sec;
+  const via = sec.righe.map((r) => inCorso(r[di], adesso)), giorniInCorso = sec.righe.filter((_, i) => via[i]).map((r) => String(r[di]).slice(0, 10));
+  if (!nascondi || !giorniInCorso.length) return { ...sec, giorniInCorso };
+  const resta = (_, i) => !via[i];
+  return { ...sec, giorniInCorso, righe: sec.righe.filter(resta), ...(sec.tutte ? { tutte: sec.tutte.filter(resta) } : {}) };
+}
+export const quanteInCorso = (sec, day = "") => (sec.giorniInCorso || []).filter((g) => !day || g === day).length;
+
 const spostato = (d, n) => isoGiorno(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
 
 export function nomeGiorno(giorno, adesso = new Date()) {
@@ -235,6 +247,7 @@ export function sortOptions(colonne, hidden = []) {
 // Nota sotto la tabella di una sezione.
 export function notaSezione(id, sport) {
   if (id === "calcio_prime_ultime") return "Il risultato dell'ultima partita giocata è quello più a sinistra.";
+  if (id === "calcio_ou") return "Over 1.5: solo le partite oltre la soglia dei report della VM (80%). Over 2.5 / 3.5 e Under: una scelta per partita, la linea con almeno il 65%, altrimenti Over 2.5 e l'Under più probabile. Le probabilità sono quelle dei modelli della VM; la quota è Bet365 dove Betwin l'ha scaricata. Gli esiti sono nello Storico.";
   if (["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_over", "calcio_primo_tempo", "calcio_esatto"].includes(id))
     return "Calcolata dall'app dagli xG di «Dati delle partite» (gol con Poisson e correzione Dixon-Coles; il primo tempo vale il 45% degli xG) e dall'1-X-2 dei modelli. Doppia chance, under, over, primo tempo e risultato esatto hanno la quota Bet365 dove Betwin l'ha scaricata; il multigol ha la quota equa (100 / probabilità), non del bookmaker. Gli esiti sono nello Storico.";
   if (id === "volley_set") return "Calcolata dall'app dalla probabilità di vittoria di «Tutte le partite»: la probabilità di vincere un set che la rende, poi 3-0, 3-1, 3-2 e i mercati sui set. La quota è equa, non del bookmaker. Gli esiti sono nello Storico.";

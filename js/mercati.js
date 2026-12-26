@@ -104,10 +104,11 @@ export function sezioniCalcio(sections) {
       dc.push([...base, pc(c[0][1]), pc(c[1][1]), pc(c[2][1]), b[0], pc(b[1]), quotaBook(d[`Q.${b[0]}`]), equa(pc(b[1]))]);
     }
     if (g) {
-      // multigol: la fascia di tre risultati di gol consecutivi piu' probabile (0-2, 1-3, 2-4, 3-5)
+      // multigol: la fascia di tre risultati di gol consecutivi piu' probabile (0-2, 1-3, 2-4, 3-5); 1-4 e 2-5 sono piu'
+      // larghe, quindi vincerebbero sempre: si mostrano come probabilita' ma non fanno da scelta
       const f = [[0, 2], [1, 3], [2, 4], [3, 5]].map(([a, z]) => [`${a}-${z}`, somma(g, (i, j) => i + j >= a && i + j <= z)]);
       const b = f.reduce(piu);
-      mg.push([...base, ...f.map((x) => pc(x[1])), pc(somma(g, (i, j) => i + j >= 1 && i + j <= 4)), `Multigol ${b[0]}`, pc(b[1]), equa(pc(b[1]))]);
+      mg.push([...base, ...f.map((x) => pc(x[1])), pc(somma(g, (i, j) => i + j >= 1 && i + j <= 4)), pc(somma(g, (i, j) => i + j >= 2 && i + j <= 5)), `Multigol ${b[0]}`, pc(b[1]), equa(pc(b[1]))]);
       // primo tempo: nel calcio circa il 45% dei gol arriva nel primo tempo
       const h = griglia(xgC * 0.45, xgO * 0.45);
       const ht = [["1 1T", somma(h, (i, j) => i > j)], ["X 1T", somma(h, (i, j) => i === j)], ["2 1T", somma(h, (i, j) => i < j)],
@@ -135,13 +136,37 @@ export function sezioniCalcio(sections) {
   }
   return [
     sezione("calcio_doppia", "Calcio: doppia chance", "calcio", [...BASE, "Prob. 1X %", "Prob. X2 %", "Prob. 12 %", "Scelta", "Prob %", "Quota", "Quota equa"], dc),
-    sezione("calcio_multigol", "Calcio: multigol", "calcio", [...BASE, "Prob. 0-2 %", "Prob. 1-3 %", "Prob. 2-4 %", "Prob. 3-5 %", "Prob. 1-4 %", "Scelta", "Prob %", "Quota equa"], mg),
+    sezione("calcio_multigol", "Calcio: multigol", "calcio", [...BASE, "Prob. 0-2 %", "Prob. 1-3 %", "Prob. 2-4 %", "Prob. 3-5 %", "Prob. 1-4 %", "Prob. 2-5 %", "Scelta", "Prob %", "Quota equa"], mg),
     sezione("calcio_under", "Calcio: under", "calcio", [...BASE, "Prob. U1.5 %", "Prob. U2.5 %", "Prob. U3.5 %", "Scelta", "Prob %", "Quota", "Quota equa"], un),
     sezione("calcio_over", "Calcio: over 2.5 / 3.5", "calcio", [...BASE, "Prob. O2.5 %", "Prob. O3.5 %", "Scelta", "Prob %", "Quota", "Quota equa"], ovr),
     sezione("calcio_primo_tempo", "Calcio: primo tempo", "calcio", [...BASE, "Prob. 1 1T %", "Prob. X 1T %", "Prob. 2 1T %", "Prob. O0.5 1T %", "Prob. U1.5 1T %", "Scelta", "Prob %", "Quota equa"], pt),
     sezione("calcio_esatto", "Calcio: risultato esatto", "calcio", [...BASE, "Scelta", "Prob %", "Quota equa", "Secondo", "Terzo"], es),
   ].filter((s) => s.righe.length);
 }
+
+// Le tre sezioni sui gol totali in una sola voce: Over 1.5 della VM, Over 2.5 / 3.5 e Under dell'app. Una riga per scelta,
+// le scelte della stessa partita vicine, con le probabilita' di tutte le linee. E' solo una vista: le tre sezioni restano
+// nell'elenco (nascoste nel menu) perche' il pool, l'accordo tra sezioni e i consigli contano le origini una per una.
+export const OVER_UNDER = "calcio_ou";
+export const UNITE = ["calcio_over15", "calcio_over", "calcio_under"];
+export function conOverUnder(sections) {
+  const parti = UNITE.map((id) => sections.find((s) => s.id === id));
+  if (!parti.some((s) => s?.righe.length)) return sections;
+  const dati = new Map(righe(sections.find((s) => s.id === "calcio_dati")).map((d) => [chiave(d.Date, d.Home, d.Away), d]));
+  const out = parti.flatMap((s, i) => righe(s).map((r) => {
+    const d = dati.get(chiave(r.Date, r.Home, r.Away)) || {}, v = (k) => r[k] || d[k] || "";
+    const over = ["1.5", "2.5", "3.5"].map((l) => num(v(`O${l}`))), sc = i ? r.Scelta : "Over 1.5", prob = i ? r["Prob %"] : num(r["O1.5"]);
+    return [r.Date, d.League || r.League, r.Home, r.Away, ...over.map((o) => o ?? ""), ...over.map((o) => (o === null ? "" : pc((100 - o) / 100))),
+      sc, prob ?? "", i ? r.Quota : quotaBook(v("Q.O1.5")), i ? r["Quota equa"] : equa(prob) ?? "", v("gph"), v("gpa"), v("Pl_H"), v("Pl_A"), r.Modo || ""];
+  })).filter((r) => r[11] !== "");
+  const k = (r) => `${r[0]}|${r[2]}|${r[3]}`;
+  out.sort((a, b) => k(a).localeCompare(k(b))); // l'ordinamento e' stabile: in ogni partita prima gli Over, poi l'Under
+  const sec = sezione(OVER_UNDER, "Calcio: over / under", "calcio", [...BASE, "Prob. O1.5 %", "Prob. O2.5 %", "Prob. O3.5 %", "Prob. U1.5 %", "Prob. U2.5 %", "Prob. U3.5 %",
+    "Scelta", "Prob %", "Quota", "Quota equa", "gph", "gpa", "Pl_H", "Pl_A", "Modo"], out);
+  return [...sections, { ...sec, html: parti[0]?.html || null }];
+}
+// Filtro della voce unica: "" = tutto, "Over" o "Under" = un lato, "Over 2.5" = una linea.
+export const sceltaOu = (sel, f) => !f || sel === f || (!/\d/.test(f) && String(sel).startsWith(`${f} `));
 
 export function sezioniVolley(sections) {
   const out = [];

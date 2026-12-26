@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nascondiFinite, iniziata, finita, inCorso } from "../js/model.js";
+import { nascondiFinite, separaInCorso, quanteInCorso, iniziata, finita, inCorso } from "../js/model.js";
 
 const ADESSO = new Date(2026, 10, 28, 17, 15);
 const sec = (colonne, righe, extra = {}) => ({ id: "calcio_favorita", sport: "calcio", colonne, righe, gambe: null, ...extra });
@@ -34,4 +34,15 @@ test("in corso: dall'inizio a 2 ore dopo, anche oltre la mezzanotte; senza ora n
   assert.equal(finita("2026-11-28 23:00", new Date(2026, 10, 29, 1, 0)), true);
   assert.equal(inCorso("2026-11-28", ADESSO), false);
   assert.equal(iniziata("2026-11-28 16:00", ADESSO), true); // per la multipla conta l'inizio
+});
+
+test("separaInCorso conta le partite in corso e le toglie solo se richiesto, anche da Tutte le partite", () => {
+  const righe = [["2026-11-28 17:30", "Futura"], ["2026-11-28 16:00", "In corso"], ["2026-11-29 15:00", "Domani"]];
+  const s = sec(["Date", "Home"], righe, { tutte: ["f", "c", "d"] });
+  const via = separaInCorso(s, true, ADESSO), tutte = separaInCorso(s, false, ADESSO);
+  assert.deepEqual([via.righe.map((r) => r[1]), via.tutte], [["Futura", "Domani"], ["f", "d"]]);
+  assert.equal(tutte.righe.length, 3);
+  assert.deepEqual([quanteInCorso(via), quanteInCorso(tutte), quanteInCorso(via, "2026-11-28"), quanteInCorso(via, "2026-11-29")], [1, 1, 1, 0]);
+  const bol = sec(["Data", "x"], [["2026-11-28 16:00", "a"]], { gambe: [[]] });
+  assert.equal(separaInCorso(bol, true, ADESSO), bol);
 });

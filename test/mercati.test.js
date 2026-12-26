@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { griglia, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket } from "../js/mercati.js";
-import { buildPool } from "../js/builder.js";
+import { griglia, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, sceltaOu, OVER_UNDER } from "../js/mercati.js";
+import { buildPool, sceltaDaRiga } from "../js/builder.js";
 
 const sec = (id, colonne, righe) => ({ id, sport: id.split("_")[0], colonne, righe });
 const vicino = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) <= e, `${a} invece di ${b}`);
@@ -154,4 +154,34 @@ test("calcio: over 2.5 / 3.5, Over 3.5 solo dal 65%, con la quota Bet365 e nel p
   assert.deepEqual([riga(1).Scelta, riga(1)["Prob %"], riga(1).Quota], ["Over 3.5", 66, 1.75]);
   const pool = buildPool([s]);
   assert.deepEqual(pool.map((r) => [r.mercato, r.selezione, r.quota]), [["Over/Under", "Over 2.5", 1.7], ["Over/Under", "Over 3.5", 1.75]]);
+});
+
+test("multigol: probabilita' 2-5 nelle colonne, senza entrare nella scelta", () => {
+  const s = sezioniCalcio([DATI]).find((x) => x.id === "calcio_multigol"), g = griglia(2.2, 0.6);
+  let p = 0;
+  g.forEach((r, i) => r.forEach((q, j) => { if (i + j >= 2 && i + j <= 5) p += q; }));
+  vicino(s.righe[0][s.colonne.indexOf("Prob. 2-5 %")], p * 100, 0.05);
+  assert.ok(s.righe.every((r) => r.length === s.colonne.length && !/2-5|1-4/.test(r[s.colonne.indexOf("Scelta")])));
+});
+
+test("over / under: una voce sola con le scelte delle tre sezioni, senza cambiare il pool", () => {
+  const ov = sec("calcio_over15", ["Date", "Country", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "Modo", "Q.O1.5"], [["2026-12-12 15:00", "Italy", "Serie A", "Inter", "Lecce", "85", "62", "38", "Mix", "1.2"]]);
+  const prima = [DATI, { ...ov, html: "over.html" }, ...sezioniCalcio([DATI])], dopo = conOverUnder(prima), s = dopo.find((x) => x.id === OVER_UNDER);
+  const v = (c) => s.righe.map((r) => r[s.colonne.indexOf(c)]);
+  assert.deepEqual(v("Home"), ["Inter", "Inter", "Inter", "Torino", "Torino"]);
+  assert.deepEqual(v("Scelta"), ["Over 1.5", "Over 2.5", "Under 3.5", "Over 2.5", "Under 3.5"]);
+  assert.deepEqual(v("Prob %"), [85, 62, 62, 40, 80]);
+  assert.deepEqual(v("Prob. U1.5 %"), [15, 15, 15, 30, 30]);
+  assert.equal(v("Quota")[0], 1.2);
+  assert.equal(s.html, "over.html");
+  assert.ok(s.righe.every((r) => r.length === s.colonne.length));
+  assert.deepEqual(buildPool(dopo), buildPool(prima));
+  const r = sceltaDaRiga(s, s.righe[2]);
+  assert.deepEqual([r.partita, r.mercato, r.selezione, r.prob], ["Inter - Lecce", "Over/Under", "Under 3.5", 62]);
+  assert.deepEqual(conOverUnder([FAV]), [FAV]);
+});
+
+test("over / under: filtro per lato o per linea", () => {
+  assert.deepEqual(["", "Over", "Under", "Over 2.5"].map((f) => sceltaOu("Over 2.5", f)), [true, true, false, true]);
+  assert.equal(sceltaOu("Over 1.5", "Over 2.5"), false);
 });

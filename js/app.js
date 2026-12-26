@@ -1,13 +1,13 @@
 // Avvio dell'app: lettura dei dati, navigazione, ricerca, impostazioni e smistamento degli eventi.
 import { $, esc, ico, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, quandoHtml, plur } from "./ui/base.js";
-import { buildSections, nascondiFinite, inCorso as giocaOra, statoDati, leghePartite, nomeLega } from "./model.js";
+import { buildSections, nascondiFinite, separaInCorso, inCorso as giocaOra, statoDati, leghePartite, nomeLega } from "./model.js";
 import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
 import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaPosizione } from "./classifiche.js";
 import { abbinaTutte } from "./abbina.js";
 import { decoraLeghe, indicePaesi, legaClassifica } from "./bandiere.js";
 import { tuttePartite } from "./tutte.js";
-import { conMercati } from "./mercati.js";
+import { conMercati, conOverUnder } from "./mercati.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
@@ -44,7 +44,7 @@ function ricalcola() {
   // mercati calcolati dall'app (doppia chance, multigol, under, primo tempo, esatto, set, handicap) dai numeri della VM
   const costruite = conMercati(vm);
   // calcio: il campionato con bandiera e sigla del paese, come nelle scelte
-  const intere = decoraLeghe(costruite, indicePaesi(parseClassifiche(costruite.find((s) => s.id === "classifiche"))));
+  const intere = conOverUnder(decoraLeghe(costruite, indicePaesi(parseClassifiche(costruite.find((s) => s.id === "classifiche")))));
   state.leghe = leghePartite(intere);
   state.grezze = intere.map((s) => nascondiFinite(s, adesso));
   state.class = parseClassifiche(state.grezze.find((s) => s.id === "classifiche"));
@@ -70,7 +70,10 @@ function ricalcola() {
   // "Tutte le partite" di ogni sport, prima voce del suo gruppo nel menu
   const cl = { calcio: state.class, basket: state.class2.basket, volley: state.class2.volley, alias: state.aliasEff };
   const tutte = ["calcio", "basket", "volley"].map((sp) => sezioneTutte(sp, tuttePartite(sp, state.sections, state.partite, cl))).filter((x) => x.tutte.length);
-  state.sections = [...tutte, ...state.sections];
+  // partite in corso: contate sempre, tolte da sezioni, scelte e partite se il filtro e' acceso (scheda e multipla no)
+  state.sections = [...tutte, ...state.sections].map((s) => separaInCorso(s, state.senzaInCorso, adesso));
+  state.nInCorsoViste = state.partite.filter((p) => giocaOra(p.quando, adesso)).length;
+  if (state.senzaInCorso) [state.pool, state.partite] = [state.pool, state.partite].map((l) => l.filter((x) => !giocaOra(x.quando, adesso)));
   state.indiceEsiti = tuttiGliEsiti();
   state.fasce = fasce(state.pron);
   state.reg.clear();
@@ -240,6 +243,7 @@ azioni.menu = () => { document.body.classList.remove("pannello-aperto"); documen
 azioni["chiudi-veli"] = () => { document.body.classList.remove("lato-aperto", "pannello-aperto"); renderNav(); };
 azioni["sez-apri"] = () => { $("dlg-sez").showModal(); $("dlg-sez").querySelector(".sz-voce.on")?.scrollIntoView({ block: "center" }); };
 $("dlg-sez").addEventListener("click", (e) => { if (e.target === $("dlg-sez")) $("dlg-sez").close(); });
+azioni["in-corso"] = () => { state.senzaInCorso = !state.senzaInCorso; save("pronos.senzaInCorso", state.senzaInCorso); state.proposte = null; disegna.ricalcola(); };
 azioni.aggiorna = () => refresh(true);
 
 // --- ricerca globale ---------------------------------------------------------------------------
