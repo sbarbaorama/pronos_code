@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { griglia, risultatiEsatti, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, conSegni, sceltaOu, OVER_UNDER, MULTI, MULTI_ESITI, gruppiMulti, leggiGruppo } from "../js/mercati.js";
+import { griglia, risultatiEsatti, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, conSegni, sceltaOu, OVER_UNDER, MULTI, MULTI_ESITI, gruppiMulti, soloMulti, leggiGruppo } from "../js/mercati.js";
 import { buildPool, sceltaDaRiga } from "../js/builder.js";
 
 const sec = (id, colonne, righe) => ({ id, sport: id.split("_")[0], colonne, righe });
@@ -81,6 +81,18 @@ test("multi esiti: cinque righe per partita con il gruppo più probabile, tutti 
   assert.deepEqual(pool.map((r) => r.mercato), [1, 2, 3, 4, 5].map((n) => `Multi esiti ${n}`));
   assert.ok(pool.every((r) => r.quota === null && r.equa > 1 && r.sport === "Calcio"));
   assert.equal(sceltaDaRiga(s, inter[3], pool), pool[3]);
+});
+
+test("multi esiti: una riga per partita con il multi esiti scelto, anche nel conto delle partite in corso", () => {
+  const s = sezioniCalcio([DATI, FAV]).find((x) => x.id === MULTI), i = s.colonne.indexOf("Multi esiti");
+  const v = soloMulti({ ...s, giorniInCorso: Array(10).fill("2026-12-12") }, 4);
+  assert.deepEqual(v.righe.map((r) => [r[2], r[i]]), [["Inter", 4], ["Torino", 4]]);
+  assert.equal(v.giorniInCorso.length, 2);
+  assert.equal(s.righe.length, 10);
+  // 0: per ogni partita il multi esiti col gruppo più probabile
+  const m = soloMulti(s, 0), p = s.colonne.indexOf("Prob %");
+  assert.deepEqual(m.righe.map((r) => r[2]), ["Inter", "Torino"]);
+  for (const r of m.righe) assert.equal(r[p], Math.max(...s.righe.filter((x) => x[2] === r[2]).map((x) => x[p])));
 });
 
 test("pallavolo: handicap e totale set per partita, in scelte del pool", () => {

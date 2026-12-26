@@ -2,7 +2,7 @@
 import { $, esc, state, save, load, chipCoppe, chipInCorso, soloInCorso, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE } from "./base.js";
 import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
-import { OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
+import { OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
 import { barra, attiva } from "./strategia.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
 import { toggleLeg, sameLeg } from "../slip.js";
@@ -26,8 +26,12 @@ export const GRUPPI_SEZIONI = {
 const ORDINE_SEZIONI = Object.keys(GRUPPI_SEZIONI);
 const posSezione = (id) => { const i = ORDINE_SEZIONI.indexOf(id); return i < 0 ? 999 : i; };
 export const gruppoSezione = (s) => GRUPPI_SEZIONI[s.id] || "Altre";
-export const lista = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"))
+// Multi esiti: in elenco una riga per partita, la migliore dei cinque (0, all'apertura) o il multi
+// esiti scelto con i pulsanti (1-5).
+state.multi = 0;
+const elenco = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"))
   .map((s, i) => [s, i]).sort(([a, i], [b, j]) => posSezione(a.id) - posSezione(b.id) || i - j).map(([s]) => s);
+export const lista = () => elenco().map((s) => (s.id === MULTI ? soloMulti(s, state.multi) : s));
 export const sezione = () => lista().find((s) => s.id === state.sec) || lista().find((s) => s.righe.length) || lista()[0] || null;
 
 // Gambe di una bolletta della VM, con orario e, se la stessa scelta e' nel pool, probabilita', sport e lega.
@@ -117,20 +121,17 @@ const titoloRiga = (sec, riga) => (sec.id === OVER_UNDER ? `${sec.titolo} (${rig
 // Per la scheda della partita: le righe delle sezioni su quella partita, ognuna con tutti i suoi dati.
 export function righeDellaPartita(ref) {
   const out = [];
-  for (const sec of lista()) {
+  for (const sec of elenco()) {
     if (sec.tutte || sec.gambe) continue;
     for (const riga of sec.righe) if (sceltaDaRiga(sec, riga, state.indice).ref === ref) out.push({ titolo: titoloRiga(sec, riga), html: dettaglioRiga(sec, riga) });
   }
   return out;
 }
 
-// Righe della sezione con i filtri della pagina: giorno, ricerca, coppe e, in Over / Under, il lato o la linea scelta; in
-// Risultato esatto multi esiti, uno dei cinque (0 = tutti).
+// Righe della sezione con i filtri della pagina: giorno, ricerca, coppe e, in Over / Under, il lato o la linea scelta.
 state.ou = "";
-state.multi = 0;
 function visibili(sec) {
   const rows = filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }), i = sec.colonne.indexOf("Scelta");
-  if (sec.id === MULTI && state.multi) return rows.filter(({ riga }) => riga[sec.colonne.indexOf("Multi esiti")] === state.multi);
   return sec.id === OVER_UNDER ? rows.filter(({ riga }) => sceltaOu(riga[i], state.ou)) : rows;
 }
 function chipOu(sec) {
@@ -141,7 +142,7 @@ function chipOu(sec) {
 }
 
 const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou" role="group" aria-label="Quale multi esiti">${[0, ...MULTI_ESITI.map((_, k) => k + 1)].map((n) =>
-  `<button type="button" class="chip ${state.multi === n ? "on" : ""}" aria-pressed="${state.multi === n}" data-az="multi" data-v="${n}">${n ? `Multi esiti ${n}` : "Tutti e cinque"}</button>`).join("")}</div>`);
+  `<button type="button" class="chip ${state.multi === n ? "on" : ""}" aria-pressed="${state.multi === n}" data-az="multi" data-v="${n}">${n ? `Multi esiti ${n}` : "Il migliore"}</button>`).join("")}</div>`);
 
 export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
@@ -176,7 +177,7 @@ export function renderSezione() {
 
 azioni.giorno = (d) => { state.day = d.g; renderSezione(); };
 azioni.ou = (d) => { state.ou = d.v || ""; renderSezione(); };
-azioni.multi = (d) => { state.multi = Number(d.v) || 0; renderSezione(); };
+azioni.multi = (d) => { state.multi = Number(d.v); state.aperte.clear(); disegna.vista(); disegna.nav?.(); };
 azioni.coppe = () => { state.senzaCoppe = !state.senzaCoppe; save("pronos.senzaCoppe", state.senzaCoppe); renderSezione(); };
 // Primo clic: ordine naturale della colonna (numeri dal piu' alto), secondo clic al contrario, terzo: ordine della sezione.
 azioni.ordina = (d) => {
