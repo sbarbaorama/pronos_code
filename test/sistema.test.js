@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, migliorFissa, proposta, adatte, iniziali, suggerisci, copertura, alternative, cornerPartita, nomeEsito, mercatoEsito, analisi, conti, testoGiocata } from "../js/sistema.js";
+import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, migliorFissa, suggerisciPartita, proposta, adatte, iniziali, suggerisci, copertura, alternative, cornerPartita, nomeEsito, mercatoEsito, analisi, conti, testoGiocata } from "../js/sistema.js";
 
 const COL = ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "GG %", "xG H", "xG A", "Q.1", "Q.X", "Q.2", "Q.1X", "Q.X2", "Q.12", "Q.O1.5", "Q.U1.5", "Q.O2.5", "Q.U2.5", "Q.O3.5", "Q.U3.5", "Q.GG", "Q.NG", "Q.altre"];
 const ESATTI = "E0-0=13;E1-0=9;E0-1=13;E1-1=7;E2-0=11;E0-2=19;E2-1=8.5;E1-2=12;E2-2=13;E3-0=19;E0-3=41;E3-1=15;E1-3=26;E3-2=23;E2-3=29;E3-3=41;E4-0=41;E4-1=34;E4-2=51;E0-4=101;T+0.5=1.3";
@@ -66,6 +66,29 @@ test("Con copertura: un pronostico affidabile sui gol e un multi esiti a quota a
   const [C] = partiteSistema(feed(riga("Chiusa", { "xG H": "0.9", "xG A": "0.7", "GG %": "38", "O1.5": "50", "O2.5": "25", "O3.5": "9", "Q.U1.5": "2.4", "Q.U2.5": "1.5", "Q.NG": "1.6", "Q.GG": "2.3" })));
   assert.notDeepEqual(proponiCoppia(C).ids, [a, b]);
   assert.equal(proponiCoppia(partiteSistema(feed(riga("Senza quote", Object.fromEntries(COL.filter((c) => c[0] === "Q").map((c) => [c, ""])))))[0]), null);
+});
+
+test("Da zero, pronostici suggeriti: 2 o 3, con la copertura compresa o senza", () => {
+  const P = partiteSistema(feed(riga("A"), riga("B", { "GG %": "70" }), riga("C", { "GG %": "40", "xG H": "1", "xG A": "0.8", "O1.5": "60", "O2.5": "35" }), riga("D", { "xG H": "2.4", "xG A": "0.7", "Q.1": "1.5" })));
+  let terzi = 0;
+  for (const m of P) {
+    const coppia = proponiCoppia(m).ids;
+    assert.deepEqual(suggerisciPartita(m, 2, null), { ids: coppia, cop: null });
+    assert.deepEqual(suggerisciPartita(m, 3, "Equilibrata"), { ids: coppia, cop: "Equilibrata" });
+    assert.deepEqual(suggerisciPartita(m, 2, "Equilibrata"), { ids: coppia.slice(0, 1), cop: "Equilibrata" });
+    const { ids } = suggerisciPartita(m, 3, null);
+    assert.deepEqual(ids.slice(0, 2), coppia);
+    if (ids.length < 3) continue;
+    terzi++;
+    assert.ok(analisi(m, ids).tutti > 0 && m.es[ids[2]].p >= 0.5 && m.es[ids[2]].q >= 1.25);
+    // mai la stessa scommessa due volte: due linee dei gol, o un pronostico compreso nell'altro
+    assert.ok(!(/^[OUT]/.test(ids[0]) && /^[OUT]/.test(ids[2])));
+    const solo = (x, y) => m.g.some((r, i) => r.some((_, j) => vince(x, i, j) && !vince(y, i, j)));
+    assert.ok(solo(ids[0], ids[2]) && solo(ids[2], ids[0]));
+  }
+  assert.ok(terzi > 0);
+  const [vuota] = partiteSistema(feed(riga("Senza quote", Object.fromEntries(COL.filter((c) => c[0] === "Q").map((c) => [c, ""])))));
+  assert.equal(suggerisciPartita(vuota, 3, null), null);
 });
 
 test("iniziali: con la copertura uno degli esiti e' lei", () => {
