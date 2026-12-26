@@ -23,6 +23,8 @@ const UNDER_15 = "M5|0-0 / 1-0 / 0-1"; // un Under 1.5 scritto come multi esiti
 // Oltre questo valore (probabilita' x quota) la stima dell'app e' quasi sempre sbagliata, non la quota: su 407 partite di dicembre 2026
 // i pronostici sopra 1,40 erano dati al 32% e sono usciti il 17% delle volte. Non si propongono; a mano si possono scegliere.
 const VALORE_MAX = 1.25;
+// Parte dei casi che deve restare scoperta in ogni proposta: giocare tutti i risultati (Goal e No Goal, Under 2.5 e Over 2.5) e' una perdita sicura.
+const SCOPERTO_MIN = 0.1;
 const credibile = (e) => e.p * e.q <= VALORE_MAX;
 // Una fissa sbagliata fa perdere tutto il sistema: si propone solo da questa probabilita' in su
 const FISSA = { p: 0.65, q: 1.25 };
@@ -134,6 +136,7 @@ export function proponiInsieme(m) {
   for (const gol of ["GG", "NG", "O2.5"]) {
     if (!(m.es[gol].q >= 1.5)) continue;
     for (const gr of gruppi) {
+      if (somma(m.g, (i, j) => !vince(gr, i, j) && !vince(base, i, j) && !vince(gol, i, j)) < SCOPERTO_MIN) continue;
       const voto = somma(m.g, (i, j) => vince(gr, i, j) && vince(base, i, j) && vince(gol, i, j));
       if (voto > 0 && (!best || voto > best.voto)) best = { ids: [base, gol, gr], voto };
     }
@@ -171,6 +174,7 @@ function proponiTerzo(m, [a, b]) {
     if (id === a || !(e.p >= AFFIDABILE.p && e.q >= FISSA.q) || !credibile(e) || (suiGol(a) && suiGol(id))) continue;
     // uno compreso nell'altro (Goal e Over 1.5) e' la stessa scommessa fatta due volte
     if (!somma(m.g, (i, j) => vince(a, i, j) && !vince(id, i, j)) || !somma(m.g, (i, j) => vince(id, i, j) && !vince(a, i, j))) continue;
+    if (somma(m.g, (i, j) => !vince(a, i, j) && !vince(b, i, j) && !vince(id, i, j)) < SCOPERTO_MIN) continue;
     const voto = somma(m.g, (i, j) => vince(a, i, j) && vince(b, i, j) && vince(id, i, j)) * (m.es[a].q + m.es[b].q + e.q);
     if (voto > 0 && (!best || voto > best.voto)) best = { id, voto };
   }
@@ -209,13 +213,13 @@ export function suggerisci(m, ids) {
   const persi = [];
   let pp = 0;
   ogniCaso(m, ids, (i, j, p, c) => { if (!ids.some((id) => vince(id, i, j, c))) { persi.push([i, j, p, c]); pp += p; } });
-  if (pp < 0.02) return [];
+  if (pp < SCOPERTO_MIN) return [];
   // il risultato scoperto piu' probabile (spesso l'1-1) ha la precedenza: si guarda prima chi lo copre
   const [ti, tj] = persi.reduce((a, b) => (b[2] > a[2] ? b : a));
   // i segni coprono solo se c'e' gia' un segno, i corner solo se si giocano soltanto corner
   const segni = ids.some((id) => SEGNI.has(id)), angoli = ids.every(corner);
   const tutte = Object.entries(m.es).filter(([id, e]) => e.q >= ids.length + 1 && credibile(e) && !ids.includes(id) && (segni || !SEGNI.has(id)) && (angoli || !corner(id)))
-    .map(([id, e]) => ({ id, q: e.q, s: persi.reduce((a, [i, j, p, c]) => a + (vince(id, i, j, c) ? p : 0), 0) / pp })).filter((x) => x.s >= 0.3);
+    .map(([id, e]) => ({ id, q: e.q, s: persi.reduce((a, [i, j, p, c]) => a + (vince(id, i, j, c) ? p : 0), 0) / pp })).filter((x) => x.s >= 0.3 && pp * (1 - x.s) >= SCOPERTO_MIN);
   const col = tutte.filter((x) => corner(x.id) || vince(x.id, ti, tj)), c = col.length ? col : tutte;
   const top = (f) => [...c].sort(f)[0], visti = new Set();
   // a parita' di casi salvati (al 2%) vale la quota
