@@ -26,7 +26,9 @@ const RIPETUTE = {
 
 // "Tutte le partite" mostra gia' tutto: li' non c'e' niente da aggiungere.
 export const disponibili = (sec) => (sec.tutte ? [] : sec.colonne.filter((c) => !GIA.test(c) && !SQUADRE.test(c) && !RIPETUTE[sec.id]?.includes(c)));
-export const extraDi = (sec) => { const d = disponibili(sec); return (state.colExtra[sec.id] || []).filter((c) => d.includes(c)); };
+// Colonne accese di partenza, finche' non si tocca il menu: nei multi esiti la quota equa, da confrontare con quella di Sisal.
+const INIZIALI = { [MULTI]: ["Quota equa"] };
+export const extraDi = (sec) => { const d = disponibili(sec); return (state.colExtra[sec.id] || INIZIALI[sec.id] || []).filter((c) => d.includes(c)); };
 export const chiaveExtra = (c) => `x:${c}`;
 export const eExtra = (k) => String(k).startsWith("x:");
 
@@ -68,7 +70,7 @@ export function cambiaExtra(sec, c) {
   state.colExtra[sec.id] = cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c];
   save("pronos.colextra", state.colExtra);
 }
-export function nessunaExtra(sec) { delete state.colExtra[sec.id]; save("pronos.colextra", state.colExtra); }
+export function nessunaExtra(sec) { if (INIZIALI[sec.id]) state.colExtra[sec.id] = []; else delete state.colExtra[sec.id]; save("pronos.colextra", state.colExtra); }
 
 // I riquadri a comparsa (Colonne) si aprono dal lato dove c'e' spazio: il bottone puo' stare a destra o, se l'intestazione
 // va a capo, a sinistra.

@@ -26,8 +26,9 @@ export const GRUPPI_SEZIONI = {
 const ORDINE_SEZIONI = Object.keys(GRUPPI_SEZIONI);
 const posSezione = (id) => { const i = ORDINE_SEZIONI.indexOf(id); return i < 0 ? 999 : i; };
 export const gruppoSezione = (s) => GRUPPI_SEZIONI[s.id] || "Altre";
-// Multi esiti: in elenco una riga per partita, per il multi esiti scelto con i pulsanti (1-5).
-state.multi = load("pronos.multi", 1);
+// Multi esiti: in elenco una riga per partita, la migliore dei cinque (0, all'apertura) o il multi
+// esiti scelto con i pulsanti (1-5).
+state.multi = 0;
 const elenco = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"))
   .map((s, i) => [s, i]).sort(([a, i], [b, j]) => posSezione(a.id) - posSezione(b.id) || i - j).map(([s]) => s);
 export const lista = () => elenco().map((s) => (s.id === MULTI ? soloMulti(s, state.multi) : s));
@@ -140,8 +141,8 @@ function chipOu(sec) {
   return `<div class="chips chips-ou" role="group" aria-label="Over o under">${voci.map((v) => `<button type="button" class="chip ${state.ou === v ? "on" : ""}" aria-pressed="${state.ou === v}" data-az="ou" data-v="${v}">${v || "Over e under"} <small>${rows.filter((x) => sceltaOu(x, v)).length}</small></button>`).join("")}</div>`;
 }
 
-const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou" role="group" aria-label="Quale multi esiti">${MULTI_ESITI.map((_, k) => k + 1).map((n) =>
-  `<button type="button" class="chip ${state.multi === n ? "on" : ""}" aria-pressed="${state.multi === n}" data-az="multi" data-v="${n}">Multi esiti ${n}</button>`).join("")}</div>`);
+const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou" role="group" aria-label="Quale multi esiti">${[0, ...MULTI_ESITI.map((_, k) => k + 1)].map((n) =>
+  `<button type="button" class="chip ${state.multi === n ? "on" : ""}" aria-pressed="${state.multi === n}" data-az="multi" data-v="${n}">${n ? `Multi esiti ${n}` : "Il migliore"}</button>`).join("")}</div>`);
 
 export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
@@ -176,7 +177,7 @@ export function renderSezione() {
 
 azioni.giorno = (d) => { state.day = d.g; renderSezione(); };
 azioni.ou = (d) => { state.ou = d.v || ""; renderSezione(); };
-azioni.multi = (d) => { state.multi = Number(d.v); save("pronos.multi", state.multi); state.aperte.clear(); disegna.vista(); disegna.nav?.(); };
+azioni.multi = (d) => { state.multi = Number(d.v); state.aperte.clear(); disegna.vista(); disegna.nav?.(); };
 azioni.coppe = () => { state.senzaCoppe = !state.senzaCoppe; save("pronos.senzaCoppe", state.senzaCoppe); renderSezione(); };
 // Primo clic: ordine naturale della colonna (numeri dal piu' alto), secondo clic al contrario, terzo: ordine della sezione.
 azioni.ordina = (d) => {

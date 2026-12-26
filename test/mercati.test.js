@@ -89,6 +89,10 @@ test("multi esiti: una riga per partita con il multi esiti scelto, anche nel con
   assert.deepEqual(v.righe.map((r) => [r[2], r[i]]), [["Inter", 4], ["Torino", 4]]);
   assert.equal(v.giorniInCorso.length, 2);
   assert.equal(s.righe.length, 10);
+  // 0: per ogni partita il multi esiti col gruppo più probabile
+  const m = soloMulti(s, 0), p = s.colonne.indexOf("Prob %");
+  assert.deepEqual(m.righe.map((r) => r[2]), ["Inter", "Torino"]);
+  for (const r of m.righe) assert.equal(r[p], Math.max(...s.righe.filter((x) => x[2] === r[2]).map((x) => x[p])));
 });
 
 test("pallavolo: handicap e totale set per partita, in scelte del pool", () => {

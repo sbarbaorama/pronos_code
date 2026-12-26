@@ -124,11 +124,12 @@ function righeMulti(g, base) {
   });
 }
 
-// La sezione con un solo multi esiti (n = 1-5): una riga per partita. La sezione completa ha cinque righe di fila per partita e
+// La sezione con una riga per partita: il multi esiti n (1-5) o, con n = 0, quello dei cinque col gruppo piu' probabile. La sezione completa ha cinque righe di fila per partita e
 // serve al pool, allo Storico e alla scheda della partita.
 export function soloMulti(sec, n) {
-  const i = sec.colonne.indexOf("Multi esiti");
-  return { ...sec, righe: sec.righe.filter((r) => r[i] === n),
+  const i = sec.colonne.indexOf("Multi esiti"), p = sec.colonne.indexOf("Prob %"), migliori = new Map();
+  if (!n) for (const r of sec.righe) { const k = r.slice(0, 4).join("|"); if (!migliori.has(k) || r[p] > migliori.get(k)[p]) migliori.set(k, r); }
+  return { ...sec, righe: sec.righe.filter((r) => (n ? r[i] === n : migliori.get(r.slice(0, 4).join("|")) === r)),
     ...(sec.giorniInCorso ? { giorniInCorso: sec.giorniInCorso.filter((_, k) => k % MULTI_ESITI.length === 0) } : {}) };
 }
 

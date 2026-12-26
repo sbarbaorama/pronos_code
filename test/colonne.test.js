@@ -18,5 +18,9 @@ test("menu Colonne: niente campi gia' in tabella, in ogni sezione", () => {
 
 test("una colonna scelta in passato e ora tolta dal menu non resta in tabella", () => {
   state.colExtra = { calcio_esatto: ["Home", "Scelta", "Secondo"] };
+  const multi = { id: "calcio_multi_esiti", colonne: ["Home", "Scelta", "Quota equa", "Secondo", "Gruppo 1"] };
+  assert.deepEqual(extraDi(multi), ["Quota equa"]); // accesa di partenza
+  state.colExtra.calcio_multi_esiti = [];
+  assert.deepEqual(extraDi(multi), []);
   assert.deepEqual(extraDi({ id: "calcio_esatto", colonne: ["Home", "Scelta", "Secondo"] }), ["Secondo"]);
 });
