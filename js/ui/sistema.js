@@ -4,17 +4,18 @@ import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, li
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
-import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisci, copertura, tuttiGliIds, analisi, alternative, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
+import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisciPartita, suggerisci, copertura, tuttiGliIds, analisi, alternative, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
 
 const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol, punteggi e il pronostico che ti salva"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
 const FORME = { insieme: [["2", "2 per partita"], ["misto", "Misto 3 e 2"], ["3", "3 per partita"]], copertura: [["2", "1 più copertura"], ["misto", "Misto"], ["3", "2 più copertura"]] };
+const ZERO_COP = [["con", "Con copertura"], ["senza", "Senza copertura"]];
 const PARTITE = [4, 5, 6, 7, 8], MAX_FISSE = 4;
 const TANTE = 500; // colonne oltre le quali si suggerisce una fissa in piu'
 const MAX_GRUPPI = 6; // gruppi mostrati per ogni multi esiti, dal piu' probabile
 
 // Quello che si ricorda nel browser. "zero" e "quote" (quelle di Sisal, per partita e pronostico) sono scritti a mano; nei due modi
 // automatici le scelte si rifanno dai dati finche' non si tocca qualcosa (scelte = null).
-const st = { modo: "insieme", n: 5, f: 0, forma: "misto", formaCop: "3", tipo: COPERTURE[0], cent: 0.05, giorno: null, zero: {}, quote: {}, scelte: null, ...load("pronos.sistema", {}) };
+const st = { modo: "insieme", n: 5, f: 0, forma: "misto", formaCop: "3", tipo: COPERTURE[0], cent: 0.05, giorno: null, zero: {}, zeroN: "3", zeroCop: "con", quote: {}, scelte: null, ...load("pronos.sistema", {}) };
 const salva = () => save("pronos.sistema", st);
 let cerca = "", partite = [], calcolate = -1, primaScheda = null, aperta = null; // aperta: la partita con i dettagli aperti nella tabella
 const aperte = new Set();
@@ -161,11 +162,14 @@ function riga(m, scelta, proposti) {
 }
 const rigaAltra = (m, proposti) => `<label class="si-al">${spuntaPartita(m, false)}${oraPartita(m)}<span class="tronca"><b>${esc(m.partita)}</b> <small>${esc(nomeLega(m.lega))}</small></span><span class="tronca muted">${(st.modo === "zero" ? [] : proposti || []).map((id) => `${punti(nomeEsito(m, id))} <i>${quotaTesto(m, id)}</i>`).join(" + ")}</span></label>`;
 const tabella = (righe) => `<div class="si-tb"><div class="si-tg si-th"><span></span><span>Ora</span><span>Partita</span><div class="si-tv">${TITOLI[st.modo].map((t) => `<span>${t}</span>`).join("")}</div><span title="Probabilità che esca almeno uno dei pronostici">Ne esce uno</span><span></span><span></span></div>${righe}</div>`;
+// "Da zero": quanti pronostici per partita (copertura compresa) e il pulsante che li propone per le partite spuntate.
+const ZERO_N = [["2", "2"], ["3", "3"]];
+const SUGGERISCI = '<button type="button" class="primario" data-az="sis-suggerisci">Suggerisci i pronostici</button>';
 // I comandi in una riga sola: il modo e i menu a tendina con le stesse scelte del telefono. "chiaro": il valore si capisce da solo, il nome del menu resta per i lettori di schermo.
 function htmlComandi(g) {
   const menu = (t, az, l, v, chiaro = false) => `<label title="${t}"><span class="${chiaro ? "sr" : ""}">${t}</span><select data-cambia="sis-menu" data-a="${az}">${l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
   return `<div class="si-cm"><div class="si-md" role="group" aria-label="Come scegliere i pronostici">${MODI.map(([k, t, d]) => `<button type="button" class="${st.modo === k ? "on" : ""}" aria-pressed="${st.modo === k}" title="${esc(d)}" data-az="sis-modo" data-v="${k}">${t}</button>`).join("")}</div>
-    ${g.length > 1 ? menu("Giorno", "sis-giorno", sceltaGiorni(g), giornoAttivo(), true) : ""}${st.modo === "zero" ? "" : menu("Partite", "sis-n", sceltaPartite(), String(st.n)) + menu("Fisse", "sis-f", sceltaFisse().map(([k]) => [k, k]), String(nFisse())) + menu("Esiti da giocare", "sis-forma", FORME[st.modo], formaAttiva(), true)}${st.modo === "copertura" ? menu("Copertura", "sis-tipo", COPERTURE.map((t) => [t, t]), st.tipo) : ""}
+    ${g.length > 1 ? menu("Giorno", "sis-giorno", sceltaGiorni(g), giornoAttivo(), true) : ""}${st.modo === "zero" ? "" : menu("Partite", "sis-n", sceltaPartite(), String(st.n)) + menu("Fisse", "sis-f", sceltaFisse().map(([k]) => [k, k]), String(nFisse())) + menu("Esiti da giocare", "sis-forma", FORME[st.modo], formaAttiva(), true)}${st.modo === "copertura" ? menu("Copertura", "sis-tipo", COPERTURE.map((t) => [t, t]), st.tipo) : ""}${st.modo === "zero" ? menu("Copertura", "sis-zero-cop", ZERO_COP, st.zeroCop, true) + menu(st.zeroCop === "con" ? "Pronostici, copertura compresa" : "Pronostici per partita", "sis-zero-n", ZERO_N, st.zeroN) + SUGGERISCI : ""}
     ${st.modo !== "zero" && st.scelte ? '<button type="button" class="si-rf" data-az="sis-rifai">Torna alla proposta</button>' : ""}</div>`;
 }
 
@@ -223,6 +227,7 @@ export function renderSistema(forza = false) {
     <div class="si-com">${g.length > 1 ? campo("Giorno", chips(sceltaGiorni(g), giornoAttivo(), "sis-giorno")) : ""}
       ${zero ? "" : campo("Partite", chips(sceltaPartite(), String(st.n), "sis-n")) + campo("Di cui fisse", chips(sceltaFisse(), String(nFisse()), "sis-f")) + campo("Esiti da giocare", chips(FORME[st.modo], formaAttiva(), "sis-forma"))}
       ${st.modo === "copertura" ? campo("Copertura", chips(COPERTURE.map((t) => [t, t]), st.tipo, "sis-tipo")) : ""}
+      ${zero ? campo("Copertura", chips(ZERO_COP, st.zeroCop, "sis-zero-cop")) + campo(`Pronostici per partita${st.zeroCop === "con" ? ", copertura compresa" : ""}`, chips(ZERO_N, st.zeroN, "sis-zero-n")) + campo("Per le partite che hai spuntato", SUGGERISCI) : ""}
       ${!zero && st.scelte ? campo("Hai cambiato la proposta", '<button type="button" class="chip" data-az="sis-rifai">Torna alla proposta</button>') : ""}</div>
     ${Object.keys(scelte()).length ? '<p class="si-leg"><span>Pronostici che escono per ogni risultato (casa in verticale, ospite in orizzontale):</span><span><i class="h0"></i>nessuno</span><span><i class="h1"></i>1</span><span><i class="h2"></i>2</span><span><i class="h3"></i>3 o più</span></p>' : ""}
     <div id="sis-dentro">${e.dentro}</div><div id="sis-tel" class="si-tel">${htmlRiepilogo()}</div>
@@ -266,6 +271,32 @@ azioni["sis-n"] = (d, el) => { st.n = Number(d.v); rifai(); ridisegna(el); };
 azioni["sis-f"] = (d, el) => { st.f = Number(d.v); rifai(); ridisegna(el); };
 azioni["sis-forma"] = (d, el) => { st[st.modo === "copertura" ? "formaCop" : "forma"] = d.v; rifai(); ridisegna(el); };
 azioni["sis-tipo"] = (d, el) => { st.tipo = d.v; rifai(); ridisegna(el); };
+azioni["sis-zero-n"] = (d, el) => { st.zeroN = d.v; ridisegna(el); };
+azioni["sis-zero-cop"] = (d, el) => { st.zeroCop = d.v; ridisegna(el); };
+// Riempie le partite spuntate ancora vuote e rifa' quelle gia' suggerite (auto); quelle scelte a mano e le fisse restano come sono.
+azioni["sis-suggerisci"] = (d, el) => {
+  const s = scelte(), tutte = Object.keys(s), n = Number(st.zeroN), con = st.zeroCop === "con";
+  if (!tutte.length) { toast("Spunta prima le partite, poi l'app ti suggerisce i pronostici"); return; }
+  const da = tutte.filter((ref) => !s[ref].fissa && (s[ref].auto || !s[ref].ids.length)), nuove = {}, senza = [];
+  let corte = 0;
+  for (const ref of da) {
+    const m = trova(ref), x = suggerisciPartita(m, n, con ? COPERTURE[0] : null);
+    if (!x) { senza.push(m.partita); continue; }
+    if (tuttiGliIds(m, x).length < n) corte++;
+    nuove[ref] = { ...x, auto: true };
+    // l'elenco dei pronostici, aperto per scegliere a mano, si richiude
+    aperte.delete(`m|${ref}`);
+    $("cos-sistema").querySelector(`details[data-g="${CSS.escape(`m|${ref}`)}"]`)?.removeAttribute("open");
+    if (aperta === ref) aperta = null;
+  }
+  scrivi({ ...s, ...nuove });
+  ridisegna(el);
+  const fatte = Object.keys(nuove).length, tenute = tutte.length - da.length;
+  toast([fatte && `Pronostici suggeriti per ${plur(fatte, "partita", "partite")}`,
+    corte && (con ? `in ${corte} nessuna copertura conviene` : `in ${corte} non c'è un terzo pronostico adatto`),
+    senza.length && `nessun pronostico adatto per ${senza.length > 2 ? `${senza.length} partite` : senza.join(" e ")}`,
+    tenute && `${plur(tenute, "partita scelta da te resta com'è", "partite scelte da te restano come sono")}`].filter(Boolean).join("; ").replace(/^./, (c) => c.toUpperCase()));
+};
 cambi["sis-menu"] = (d, el) => azioni[d.a]({ v: el.value }, el);
 azioni["sis-apri"] = (d, el) => { aperta = aperta === d.ref ? null : d.ref; ridisegna(el); };
 azioni["sis-rifai"] = (d, el) => { rifai(); ridisegna(el); };
@@ -274,7 +305,7 @@ azioni["sis-giu"] = () => $("sis-tel")?.scrollIntoView({ behavior: matchMedia("(
 azioni["sis-esito"] = (d, el) => {
   const s = scelte(), m = trova(d.ref);
   if (!m) return;
-  const x = s[d.ref] || { ids: [], cop: null };
+  const { auto: _, ...x } = s[d.ref] || { ids: [], cop: null }; // toccata a mano, non e' piu' un suggerimento
   let nuova;
   if (x.fissa) nuova = { ...x, ids: [d.id] }; // una fissa ha sempre un solo pronostico: quello toccato prende il suo posto
   else if (d.id === copertura(m, x)) nuova = { ...x, cop: null };
@@ -292,7 +323,7 @@ azioni["sis-fissa"] = (d, el) => {
   else {
     const id = (st.modo === "copertura" && migliorFissa(m)) || ([...x.ids].sort((a, b) => m.es[b].p - m.es[a].p)[0] ?? migliorFissa(m));
     if (!id) { toast("Qui non c'è un pronostico abbastanza sicuro: sceglilo tu"); return; }
-    nuova = { ids: [id], cop: null, fissa: true, prima: { ids: x.ids, cop: x.cop } };
+    nuova = { ids: [id], cop: null, fissa: true, prima: { ids: x.ids, cop: x.cop, ...(x.auto && { auto: true }) } };
   }
   scrivi({ ...s, [d.ref]: nuova });
   ridisegna(el);
@@ -304,8 +335,8 @@ azioni["sis-alt"] = (d, el) => {
   ridisegna(el);
 };
 azioni["sis-cop"] = (d, el) => {
-  const s = scelte(), m = trova(d.ref), x = s[d.ref];
-  if (!m || !x) return;
+  const s = scelte(), m = trova(d.ref), { auto: _, ...x } = s[d.ref] || {};
+  if (!m || !x.ids) return;
   const id = suggerisci(m, x.ids).find((y) => y.tipo === d.t)?.id;
   scrivi({ ...s, [d.ref]: { ...x, cop: id && id === copertura(m, x) ? null : d.t } });
   ridisegna(el);

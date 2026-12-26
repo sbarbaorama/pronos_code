@@ -153,6 +153,29 @@ export function proponiCoppia(m) {
   }
   return best;
 }
+// "Da zero", su richiesta: n pronostici per una partita gia' scelta, null se non ce ne sono di adatti. Con la copertura n la comprende e gli altri
+// sono quelli di proponiCoppia(); senza, il terzo e' un pronostico semplice che puo' uscire insieme alla coppia e non ripete la stessa scommessa.
+// Se manca un terzo adatto o nessuna copertura conviene, i pronostici sono meno di n.
+export function suggerisciPartita(m, n, cop) {
+  const coppia = proponiCoppia(m)?.ids;
+  if (!coppia) return null;
+  if (cop) return { ids: coppia.slice(0, n - 1), cop };
+  const terzo = n > 2 ? proponiTerzo(m, coppia) : null;
+  return { ids: terzo ? [...coppia, terzo] : coppia, cop: null };
+}
+const suiGol = (id) => /^[OUT]/.test(id); // over, under e multigol: la stessa scala, il totale dei gol
+function proponiTerzo(m, [a, b]) {
+  let best = null;
+  for (const id of SEMPLICI) {
+    const e = m.es[id];
+    if (id === a || !(e.p >= AFFIDABILE.p && e.q >= FISSA.q) || !credibile(e) || (suiGol(a) && suiGol(id))) continue;
+    // uno compreso nell'altro (Goal e Over 1.5) e' la stessa scommessa fatta due volte
+    if (!somma(m.g, (i, j) => vince(a, i, j) && !vince(id, i, j)) || !somma(m.g, (i, j) => vince(id, i, j) && !vince(a, i, j))) continue;
+    const voto = somma(m.g, (i, j) => vince(a, i, j) && vince(b, i, j) && vince(id, i, j)) * (m.es[a].q + m.es[b].q + e.q);
+    if (voto > 0 && (!best || voto > best.voto)) best = { id, voto };
+  }
+  return best?.id ?? null;
+}
 // La fissa di una partita: il pronostico piu' probabile fra segni, doppie chance, gol e corner, almeno al 65% e con quota da 1,25. null se non c'e'.
 export const migliorFissa = (m) => Object.keys(m.es).filter((id) => id[0] !== "M" && m.es[id].p >= FISSA.p && m.es[id].q >= FISSA.q && credibile(m.es[id])).sort((a, b) => m.es[b].p - m.es[a].p || m.es[b].q - m.es[a].q)[0] ?? null;
 
