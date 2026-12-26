@@ -1,0 +1,164 @@
+// Bolletta a sistema (doppie integrali): piu' pronostici per ogni partita, una colonna per ogni combinazione.
+// Funzioni pure, usate da js/ui/sistema.js. Un pronostico e' un codice: "1", "X", "2", "1X", "X2", "12", "GG", "NG",
+// "O2.5", "U1.5" oppure "M4|2-2 / 2-3 / 3-2 / 3-3" (gruppo del multi esiti 4).
+// Le probabilita' combinate vengono dalla griglia dei risultati (xG), le quote sono Bet365 (sezione calcio_dati). La quota di un
+// gruppo multi esiti e' stimata dalle quote dei suoi risultati esatti, 1 / somma(1 / quota): quella di Sisal si scrive a mano.
+import { griglia, somma, gruppiMulti, MULTI_ESITI, num, righe, chiave, indice1x2 } from "./mercati.js";
+
+export const SEMPLICI = ["1", "X", "2", "1X", "X2", "12", "GG", "NG", "O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5"];
+export const MODI = ["insieme", "copertura", "zero"];
+export const COPERTURE = ["Equilibrata", "Copre di più", "Quota più alta"];
+export const MIN_SISTEMA = 2; // euro, minimo di Sisal per un sistema (guida scommesse, dicembre 2026)
+export const MAX_COLONNA = 10000; // euro, vincita massima di Sisal per ogni biglietto di un sistema
+// Con copertura: Goal e il gruppo dei risultati ricchi di gol, sulle partite con Goal almeno a questa probabilita'
+const GRUPPO_GOL = "M4|2-2 / 2-3 / 3-2 / 3-3";
+const GOL_MIN = 0.55;
+
+// Il pronostico id esce con il risultato i-j?
+export function vince(id, i, j) {
+  if (id[0] === "M") {
+    const g = id.slice(3).split(" / ");
+    return g.includes(`${i}-${j}`) || (g.includes("Altro") && Math.max(i, j) >= 5);
+  }
+  if (id[0] === "O") return i + j > Number(id.slice(1));
+  if (id[0] === "U") return i + j < Number(id.slice(1));
+  return { 1: i > j, X: i === j, 2: i < j, "1X": i >= j, X2: i <= j, 12: i !== j, GG: i > 0 && j > 0, NG: !(i && j) }[id] ?? false;
+}
+
+// Quote dei risultati esatti dalla cella Q.altre ("E1-0=7;T+0.5=1.33;..."): {"1-0": 7}.
+export function quoteEsatti(cella) {
+  const m = {};
+  for (const p of String(cella ?? "").split(";")) { const x = /^E(\d+-\d+)=([\d.]+)$/.exec(p.trim()); if (x && Number(x[2]) > 1) m[x[1]] = Number(x[2]); }
+  return m;
+}
+// Quota stimata di un gruppo; null con "Altro" o se manca la quota di un risultato.
+export function quotaGruppo(gruppo, esatti) {
+  let t = 0;
+  for (const s of gruppo.split(" / ")) { if (!(esatti[s] > 1)) return null; t += 1 / esatti[s]; }
+  return Math.round(100 / t) / 100;
+}
+
+// Le partite del calcio con griglia, probabilita' e quote di ogni pronostico: es = {codice: {p, q}} (q null se manca).
+export function partiteSistema(sections) {
+  const m1x2 = indice1x2(sections), out = [];
+  for (const d of righe(sections.find((s) => s.id === "calcio_dati"))) {
+    const g = griglia(num(d["xG H"]), num(d["xG A"]));
+    if (!g) continue;
+    const quando = String(d.Date ?? "").replace("T", " "), partita = `${d.Home} - ${d.Away}`, es = {};
+    const [p1, px, p2] = m1x2.get(chiave(d.Date, d.Home, d.Away)) || [somma(g, (i, j) => i > j), somma(g, (i, j) => i === j), somma(g, (i, j) => i < j)];
+    const p = { 1: p1, X: px, 2: p2, "1X": p1 + px, X2: px + p2, 12: p1 + p2 };
+    for (const [sel, col] of [["GG", "GG %"], ["O1.5", "O1.5"], ["O2.5", "O2.5"], ["O3.5", "O3.5"]]) {
+      const v = num(d[col]);
+      p[sel] = v === null ? somma(g, (i, j) => vince(sel, i, j)) : v / 100;
+      p[sel === "GG" ? "NG" : sel.replace("O", "U")] = 1 - p[sel];
+    }
+    for (const id of SEMPLICI) { const q = num(d[`Q.${id}`]); es[id] = { p: p[id], q: q > 1 ? q : null }; }
+    const esatti = quoteEsatti(d["Q.altre"]);
+    MULTI_ESITI.forEach((_, k) => { for (const [s, x] of gruppiMulti(g, k + 1)) es[`M${k + 1}|${s}`] = { p: x, q: quotaGruppo(s, esatti) }; });
+    out.push({ ref: `calcio|${quando.slice(0, 10)}|${partita}`.toLowerCase(), partita, casa: d.Home, osp: d.Away, quando, giorno: quando.slice(0, 10), lega: d.League || "", g, es });
+  }
+  return out;
+}
+
+export const nomeEsito = (m, id) => (id[0] === "M" ? id.slice(3) : { 1: m.casa, 2: m.osp, GG: "Goal", NG: "No Goal" }[id] ?? id.replace(/^O/, "Over ").replace(/^U/, "Under "));
+export const mercatoEsito = (id) => (id[0] === "M" ? `Multi esiti ${id[1]}` : /^(GG|NG|O|U)/.test(id) ? "Gol" : "Esito");
+
+// "Escono insieme": il segno o la doppia chance piu' probabile (almeno 60%, quota da 1,25), poi fra Goal, No Goal e Over 2.5 e i gruppi
+// multi esiti la coppia che ha piu' probabilita' di uscire tutta insieme a lui. {ids, voto} o null.
+export function proponiInsieme(m) {
+  const base = ["1", "2", "1X", "X2"].filter((id) => m.es[id].q >= 1.25 && m.es[id].p >= 0.6).sort((a, b) => m.es[b].p - m.es[a].p)[0];
+  if (!base) return null;
+  let best = null;
+  const gruppi = Object.keys(m.es).filter((id) => id[0] === "M" && m.es[id].q >= 2.5 && m.es[id].p >= 0.15);
+  for (const gol of ["GG", "NG", "O2.5"]) {
+    if (!(m.es[gol].q >= 1.5)) continue;
+    for (const gr of gruppi) {
+      const voto = somma(m.g, (i, j) => vince(gr, i, j) && vince(base, i, j) && vince(gol, i, j));
+      if (voto > 0 && (!best || voto > best.voto)) best = { ids: [base, gol, gr], voto };
+    }
+  }
+  return best;
+}
+// "Con copertura": i due pronostici principali di una partita da gol; la copertura la sceglie suggerisci().
+export const proponiGol = (m) => (m.es.GG.p >= GOL_MIN && m.es.GG.q && m.es[GRUPPO_GOL].q ? { ids: ["GG", GRUPPO_GOL], voto: m.es.GG.p } : null);
+
+// Le partite adatte a un modo, dalla migliore: [{m, ids, voto}].
+export const adatte = (partite, modo) => partite.map((m) => ({ m, ...(modo === "copertura" ? proponiGol(m) : proponiInsieme(m)) }))
+  .filter((x) => x.ids).sort((a, b) => b.voto - a.voto);
+
+// I pronostici di partenza: n partite; forma "2" = due esiti, "3" = tre, "misto" = tre sulle prime tre partite.
+// Con la copertura uno degli esiti e' lei: {ref: {ids, cop}}, cop = tipo di copertura o null.
+export function iniziali(lista, modo, n, forma, tipo) {
+  return Object.fromEntries(lista.slice(0, n).map(({ m, ids }, k) => {
+    const tre = forma === "3" || (forma === "misto" && k < 3), cop = modo === "copertura" ? tipo : null;
+    return [m.ref, { ids: ids.slice(0, (tre ? 3 : 2) - (cop ? 1 : 0)), cop }];
+  }));
+}
+
+// Le coperture per i pronostici scelti: fra i risultati in cui perdono tutti, s e' la parte in cui esce la copertura.
+//   Equilibrata: la quota piu' alta fra chi salva almeno il 60% dei casi; Copre di piu': chi ne salva di piu';
+//   Quota piu' alta: la quota piu' alta fra chi ne salva almeno il 40%.
+// Su 197 partite di dicembre 2026 con Goal e 2-2/2-3/3-2/3-3 l'Equilibrata ha salvato 61 dei 70 casi persi, contro 64 attesi.
+export function suggerisci(m, ids) {
+  if (!ids.length) return [];
+  const persi = [];
+  let pp = 0;
+  m.g.forEach((r, i) => r.forEach((p, j) => { if (!ids.some((id) => vince(id, i, j))) { persi.push([i, j, p]); pp += p; } }));
+  if (pp < 0.02) return [];
+  const c = Object.entries(m.es).filter(([id, e]) => e.q >= 1.3 && !ids.includes(id))
+    .map(([id, e]) => ({ id, q: e.q, s: persi.reduce((a, [i, j, p]) => a + (vince(id, i, j) ? p : 0), 0) / pp })).filter((x) => x.s >= 0.4);
+  const top = (l, f) => [...l].sort(f)[0], perQuota = (a, b) => b.q - a.q || b.s - a.s, visti = new Set();
+  // a parita' di casi salvati (al 2%) vale la quota
+  return [top(c.filter((x) => x.s >= 0.6), perQuota), top(c, (a, b) => Math.round(b.s * 50) - Math.round(a.s * 50) || b.q - a.q), top(c, perQuota)]
+    .map((x, k) => x && { ...x, tipo: COPERTURE[k] }).filter((x) => x && !visti.has(x.id) && visti.add(x.id));
+}
+// La copertura attiva di una scelta {ids, cop}: quella del tipo chiesto o, se coincide con un'altra, la prima. null se non serve.
+export function copertura(m, scelta) {
+  if (!scelta?.cop) return null;
+  const s = suggerisci(m, scelta.ids);
+  return (s.find((x) => x.tipo === scelta.cop) || s[0])?.id ?? null;
+}
+export const tuttiGliIds = (m, scelta) => { const c = copertura(m, scelta); return c ? [...scelta.ids, c] : scelta.ids; };
+
+// Cosa coprono i pronostici di una partita: probabilita' che ne esca almeno uno e che escano tutti, con i risultati piu' probabili
+// scoperti e pieni, e quanti pronostici escono per ogni risultato da 0-0 a 4-4.
+export function analisi(m, ids) {
+  let nessuno = 0, tutti = 0;
+  const buchi = [], pieni = [];
+  m.g.forEach((r, i) => r.forEach((p, j) => {
+    const h = ids.filter((id) => vince(id, i, j)).length;
+    if (!h) { nessuno += p; buchi.push([p, `${i}-${j}`]); }
+    if (h && h === ids.length) { tutti += p; pieni.push([p, `${i}-${j}`]); }
+  }));
+  const primi = (l) => l.sort((a, b) => b[0] - a[0]).slice(0, 4).map((x) => x[1]);
+  return { almenoUno: 1 - nessuno, tutti, buchi: primi(buchi), altriBuchi: buchi.length > 4, pieni: primi(pieni),
+    presi: [0, 1, 2, 3, 4].map((i) => [0, 1, 2, 3, 4].map((j) => ids.filter((id) => vince(id, i, j)).length)) };
+}
+
+// I conti del sistema. gambe = [{m, ids, quote: [..]}] (quota null = manca), cent = euro a colonna. Se manca una quota gli incassi e le
+// probabilita' che ne dipendono sono null. Partite indipendenti tra loro; dentro una partita conta il risultato.
+const MAX_VALORI = 3000;
+export function conti(gambe, cent) {
+  const colonne = gambe.length ? gambe.reduce((a, x) => a * x.ids.length, 1) : 0, spesa = colonne * cent;
+  const mancano = gambe.reduce((a, x) => a + x.quote.filter((q) => !(q > 1)).length, 0);
+  let vincere = colonne ? 1 : 0, max = 1, pMax = 1, colonnaMax = 1, dist = new Map([[1, 1]]);
+  for (const { m, ids, quote } of gambe) {
+    vincere *= analisi(m, ids).almenoUno;
+    if (mancano) continue;
+    const d = new Map();
+    m.g.forEach((r, i) => r.forEach((p, j) => { const v = ids.reduce((a, id, k) => a + (vince(id, i, j) ? quote[k] : 0), 0); d.set(v, (d.get(v) || 0) + p); }));
+    const alto = Math.max(...d.keys());
+    max *= alto; pMax *= d.get(alto); colonnaMax *= Math.max(...quote);
+    // con tante partite i valori possibili diventano milioni: oltre MAX_VALORI si arrotonda a tre cifre
+    const cifre = dist.size * d.size > MAX_VALORI ? 3 : 9, nuova = new Map();
+    for (const [a, pa] of dist) for (const [b, pb] of d) { const v = Number((a * b).toPrecision(cifre)); nuova.set(v, (nuova.get(v) || 0) + pa * pb); }
+    dist = nuova;
+  }
+  const almeno = (x) => { let s = 0; for (const [v, p] of dist) if (v >= x * (1 - 1e-9)) s += p; return Math.min(1, s); };
+  const noto = colonne > 0 && !mancano;
+  return { partite: gambe.length, colonne, spesa, mancano, vincere, max: noto ? max * cent : null, pMax: noto ? pMax : null,
+    riprendere: noto ? almeno(colonne) : null, dieci: noto ? almeno(10 * colonne) : null, colonnaMax: noto ? colonnaMax * cent : null };
+}
+
+// Testo da copiare per giocare il sistema: una riga per partita.
+export const testoGiocata = (gambe) => gambe.map(({ m, ids }) => `${m.partita}: ${ids.map((id) => (id[0] === "M" ? `${mercatoEsito(id)} ${nomeEsito(m, id).replaceAll(" / ", "/")}` : nomeEsito(m, id))).join(" | ")}`).join("\n");

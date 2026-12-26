@@ -7,14 +7,14 @@
 // Quote del bookmaker solo per doppia chance e under (le scarica gia' Betwin); per gli altri si mostra la quota equa
 // (100 / probabilita'), calcolata.
 
-const num = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return v === null || v === undefined || v === "" || !Number.isFinite(n) ? null : n; };
+export const num = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return v === null || v === undefined || v === "" || !Number.isFinite(n) ? null : n; };
 const r1 = (x) => Math.round(x * 10) / 10;
 const pc = (x) => r1(x * 100);
 const equa = (p) => (p > 0 ? Math.round(10000 / p) / 100 : null);
 const norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-const chiave = (quando, casa, osp) => `${String(quando ?? "").slice(0, 10)}|${norm(casa)}|${norm(osp)}`;
+export const chiave = (quando, casa, osp) => `${String(quando ?? "").slice(0, 10)}|${norm(casa)}|${norm(osp)}`;
 
-function righe(sec) {
+export function righe(sec) {
   const c = sec?.colonne || [];
   return (sec?.righe || []).map((r) => Object.fromEntries(c.map((k, i) => [k, r[i]])));
 }
@@ -43,7 +43,7 @@ export function griglia(xgC, xgO, { rho = -0.13, max = 10 } = {}) {
   }
   return g.map((r) => r.map((p) => p / tot));
 }
-const somma = (g, f) => { let s = 0; g.forEach((r, i) => r.forEach((p, j) => { if (f(i, j)) s += p; })); return s; };
+export const somma = (g, f) => { let s = 0; g.forEach((r, i) => r.forEach((p, j) => { if (f(i, j)) s += p; })); return s; };
 
 // I primi n risultati esatti [punteggio, probabilita'], il primo e' il pronostico. Il punteggio piu' probabile in assoluto
 // e' quasi sempre 1-1 (64% dei pronostici contro il 12% dei finali, su 477 partite di novembre e dicembre 2026) anche dove
@@ -141,9 +141,9 @@ const piu = (a, b) => (b[1] > a[1] ? b : a);
 const quotaBook = (v) => { const q = num(v); return q > 1 ? q : ""; };
 
 // 1X2 del modello della VM (favorita multi-modello o segno 1), dove c'e'; altrimenti dagli xG.
-function indice1x2(sections) {
+export function indice1x2(sections) {
   const m = new Map();
-  for (const [id, c] of [["calcio_favorita", ["Ens 1%", "Ens X%", "Ens 2%"]], ["calcio_segno1", ["1 %", "X %", "2 %"]]]) {
+  for (const [id, c] of [["calcio_favorita", ["Ens 1%", "Ens X%", "Ens 2%"]], ["calcio_segno1", ["1 %", "X %", "2 %"]], ["calcio_segno2", ["1 %", "X %", "2 %"]]]) {
     for (const r of righe(sections.find((s) => s.id === id))) {
       const p = c.map((k) => num(r[k]));
       const k = chiave(r.Date, r.Home, r.Away);
