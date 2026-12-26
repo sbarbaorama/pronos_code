@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { griglia, risultatiEsatti, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, conSegni, sceltaOu, OVER_UNDER } from "../js/mercati.js";
+import { griglia, risultatiEsatti, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, conSegni, sceltaOu, OVER_UNDER, MULTI, MULTI_ESITI, gruppiMulti, leggiGruppo } from "../js/mercati.js";
 import { buildPool, sceltaDaRiga } from "../js/builder.js";
 
 const sec = (id, colonne, righe) => ({ id, sport: id.split("_")[0], colonne, righe });
@@ -50,6 +50,37 @@ test("risultato esatto: segue il segno previsto, 1-1 solo se la partita è equil
   assert.equal(primo(0.38, 0.27, 0.35), "1-1");
   assert.equal(primo(0.36, 0.38, 0.26), "1-1");
   assert.equal(primo(0.4, 0.27, 0.33), "2-1");
+});
+
+test("multi esiti: gruppi di Sisal, ogni punteggio in un gruppo solo e probabilità con somma 1", () => {
+  assert.deepEqual(MULTI_ESITI.map((m) => m.length), [9, 12, 12, 7, 7]);
+  const tutti = [...Array(25).keys()].map((k) => `${Math.floor(k / 5)}-${k % 5}`).concat("Altro").sort(), g = griglia(2.2, 0.6);
+  MULTI_ESITI.forEach((m, k) => {
+    assert.deepEqual(m.flat().sort(), tutti);
+    vicino(gruppiMulti(g, k + 1).reduce((a, x) => a + x[1], 0), 1, 1e-9);
+  });
+  const uno = Object.fromEntries(gruppiMulti(g, 1));
+  vicino(uno["1-0 / 2-0 / 2-1"], g[1][0] + g[2][0] + g[2][1], 1e-12);
+  let altro = g[4][0] + g[0][4];
+  g.forEach((r, i) => r.forEach((p, j) => { if (Math.max(i, j) > 4) altro += p; }));
+  vicino(uno["4-0 / 0-4 / Altro"], altro, 1e-12);
+});
+
+test("multi esiti: cinque righe per partita con il gruppo più probabile, tutti i gruppi e le scelte nel pool", () => {
+  const s = sezioniCalcio([DATI, FAV]).find((x) => x.id === MULTI), c = (r, k) => r[s.colonne.indexOf(k)];
+  const inter = s.righe.filter((r) => c(r, "Home") === "Inter");
+  // stessi valori nel test di betting_max (tests/test_mercati.py)
+  assert.deepEqual(inter.map((r) => [String(c(r, "Multi esiti")), c(r, "Scelta"), c(r, "Prob %")]), [
+    ["1", "1-0 / 2-0 / 2-1", 35.9], ["2", "2-0 / 3-0", 25.5], ["3", "1-0 / 2-0", 27.1], ["4", "2-0 / 2-1 / 3-0 / 3-1", 40.8], ["5", "2-0 / 3-0 / 4-0", 31.4]]);
+  assert.ok(s.righe.every((r) => r.length === s.colonne.length));
+  assert.match(c(inter[0], "Gruppo 3"), /^1-0 \/ 2-0 \/ 2-1: [\d,]+%, quota equa [\d,]+$/);
+  assert.equal(leggiGruppo(c(inter[0], "Gruppo 3"))[0], "1-0 / 2-0 / 2-1");
+  assert.equal(leggiGruppo(""), null);
+  assert.deepEqual([c(inter[0], "Gruppo 9") !== "", c(inter[0], "Gruppo 10"), c(inter[1], "Gruppo 12") !== ""], [true, "", true]);
+  const pool = buildPool([s]).filter((r) => r.partita === "Inter - Lecce");
+  assert.deepEqual(pool.map((r) => r.mercato), [1, 2, 3, 4, 5].map((n) => `Multi esiti ${n}`));
+  assert.ok(pool.every((r) => r.quota === null && r.equa > 1 && r.sport === "Calcio"));
+  assert.equal(sceltaDaRiga(s, inter[3], pool), pool[3]);
 });
 
 test("pallavolo: handicap e totale set per partita, in scelte del pool", () => {

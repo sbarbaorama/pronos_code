@@ -1,7 +1,7 @@
 // Mercati calcolati dall'app con i numeri che la VM pubblica gia' (nessun dato nuovo, nessuna chiamata a pagamento).
 // Ogni funzione restituisce una sezione nel formato del feed ({id, titolo, sport, colonne, righe, calcolata}), cosi'
 // le nuove scelte passano dagli stessi adattatori, filtri, multipla e scheda partita delle sezioni della VM.
-//   calcio:    doppia chance, multigol, under, over 2.5 / 3.5, primo tempo, risultato esatto  (dagli xG e dal modello 1X2 della VM)
+//   calcio:    doppia chance, multigol, under, over 2.5 / 3.5, primo tempo, risultato esatto anche multi esiti  (dagli xG e dal modello 1X2 della VM)
 //   pallavolo: risultato in set, handicap set, totale set                      (dalla probabilita' di vittoria)
 //   basket:    handicap e punti di squadra                                     (da scarto e punti previsti)
 // Quote del bookmaker solo per doppia chance e under (le scarica gia' Betwin); per gli altri si mostra la quota equa
@@ -83,6 +83,47 @@ export function pSet(pMatch) {
   return (lo + hi) / 2;
 }
 
+// --- risultato esatto multi esiti (Sisal) --------------------------------------------------------
+// I cinque mercati "Risultato esatto multi esiti" di Sisal: i gruppi di punteggi, nell'ordine del bookmaker. In ognuno i
+// punteggi da 0-0 a 4-4 compaiono una volta sola; "Altro" sono tutti quelli con almeno 5 gol di una squadra.
+// Stessi gruppi di betting_max/core/mercati.py.
+const ALTRO = "Altro";
+export const MULTI_ESITI = [
+  "0-0 1-1|2-2 3-3 4-4|1-0 2-0 2-1|0-1 0-2 1-2|3-0 3-1 3-2|0-3 1-3 2-3|4-1 4-2 4-3|1-4 2-4 3-4|4-0 0-4 Altro",
+  "0-0 1-0|2-0 3-0|1-1 2-1|3-1 3-2 2-2|4-0 4-1|4-2 4-3|0-1 0-2|1-2 0-3|1-3 2-3|0-4 1-4|2-4 3-4|3-3 4-4 Altro",
+  "0-0 0-1|0-2 0-3|1-1 1-2|1-3 2-3 2-2|0-4 3-4|1-4 2-4|1-0 2-0|3-0 2-1|3-1 3-2|4-0 4-3|4-1 4-2|3-3 4-4 Altro",
+  "0-0 1-1 0-1 1-0|2-0 2-1 3-0 3-1|0-2 1-2 0-3 1-3|2-2 2-3 3-2 3-3|4-0 4-1 4-2 4-3|0-4 1-4 2-4 3-4|4-4 Altro",
+  "0-0 1-0 0-1|2-0 3-0 4-0|0-2 0-3 0-4|1-1 2-1 1-2 2-2|3-1 3-2 4-1 4-2|1-3 2-3 1-4 2-4|3-3 4-3 3-4 4-4 Altro",
+].map((m) => m.split("|").map((g) => g.split(" ")));
+export const MULTI = "calcio_multi_esiti";
+export const mercatoMulti = (n) => `Multi esiti ${n}`;
+
+// I gruppi del multi esiti n (1-5) come [["1-0 / 2-0 / 2-1", probabilita'], ...], nell'ordine di Sisal.
+export function gruppiMulti(g, n) {
+  const gruppi = MULTI_ESITI[n - 1], dove = new Map(gruppi.flatMap((gr, k) => gr.map((s) => [s, k])));
+  const p = gruppi.map(() => 0);
+  g.forEach((r, i) => r.forEach((q, j) => { p[dove.get(`${i}-${j}`) ?? dove.get(ALTRO)] += q; }));
+  return gruppi.map((gr, k) => [gr.join(" / "), p[k]]);
+}
+
+// Una riga per partita e multi esiti: il gruppo piu' probabile, i due successivi e poi tutti i gruppi con probabilita' e quota
+// equa, da confrontare con le quote del bookmaker. I multi esiti hanno da 7 a 12 gruppi: le colonne in piu' restano vuote.
+const MAX_GRUPPI = Math.max(...MULTI_ESITI.map((m) => m.length));
+export const COLONNE_GRUPPI = Array.from({ length: MAX_GRUPPI }, (_, k) => `Gruppo ${k + 1}`);
+// Il testo di una colonna Gruppo, e la sua lettura per la tabella di «Dettagli»: [gruppo, probabilita', quota equa].
+const it = (x) => String(x).replace(".", ",");
+const scriviGruppo = ([sel, q]) => `${sel}: ${it(pc(q))}%${pc(q) > 0 ? `, quota equa ${it(equa(pc(q)))}` : ""}`;
+export const leggiGruppo = (t) => { const m = /^(.*): ([\d,]+%)(?:, quota equa ([\d,]+))?$/.exec(t); return m ? [m[1], m[2], m[3] ?? ""] : null; };
+const COLONNE_MULTI = ["Date", "League", "Home", "Away", "Multi esiti", "Scelta", "Prob %", "Quota equa", "Secondo", "Terzo", ...COLONNE_GRUPPI];
+function righeMulti(g, base) {
+  const breve = ([sel, q]) => `${sel} (${it(pc(q))}%)`;
+  return MULTI_ESITI.map((_, k) => {
+    const gruppi = gruppiMulti(g, k + 1), [a, b, c] = [...gruppi].sort((x, y) => y[1] - x[1]);
+    const tutti = gruppi.map(scriviGruppo);
+    return [...base, k + 1, a[0], pc(a[1]), equa(pc(a[1])), breve(b), breve(c), ...COLONNE_GRUPPI.map((_, i) => tutti[i] ?? "")];
+  });
+}
+
 // --- sezioni -----------------------------------------------------------------------------------
 const BASE = ["Date", "League", "Home", "Away"];
 const sezione = (id, titolo, sport, colonne, righe) => ({ id, titolo, sport, colonne, righe, calcolata: true });
@@ -107,7 +148,7 @@ export function sezioniCalcio(sections) {
   const dati = righe(sections.find((s) => s.id === "calcio_dati"));
   if (!dati.length) return [];
   const m1x2 = indice1x2(sections);
-  const dc = [], mg = [], un = [], ovr = [], pt = [], es = [];
+  const dc = [], mg = [], un = [], ovr = [], pt = [], es = [], me = [];
   for (const d of dati) {
     const xgC = num(d["xG H"]), xgO = num(d["xG A"]), base = [d.Date, d.League, d.Home, d.Away];
     const g = griglia(xgC, xgO);
@@ -132,6 +173,7 @@ export function sezioniCalcio(sections) {
       // risultato esatto: quello del segno previsto e gli altri due piu' probabili
       const ris = risultatiEsatti(g, p);
       es.push([...base, ris[0][0], pc(ris[0][1]), equa(pc(ris[0][1])), `${ris[1][0]} (${pc(ris[1][1])}%)`, `${ris[2][0]} (${pc(ris[2][1])}%)`]);
+      me.push(...righeMulti(g, base));
     }
     // under: dalle probabilita' over del modello della VM (le stesse delle sezioni Over); la linea piu' bassa al 65%,
     // altrimenti la piu' probabile
@@ -153,6 +195,7 @@ export function sezioniCalcio(sections) {
     sezione("calcio_over", "Calcio: over 2.5 / 3.5", "calcio", [...BASE, "Prob. O2.5 %", "Prob. O3.5 %", "Scelta", "Prob %", "Quota", "Quota equa"], ovr),
     sezione("calcio_primo_tempo", "Calcio: primo tempo", "calcio", [...BASE, "Prob. 1 1T %", "Prob. X 1T %", "Prob. 2 1T %", "Prob. O0.5 1T %", "Prob. U1.5 1T %", "Scelta", "Prob %", "Quota equa"], pt),
     sezione("calcio_esatto", "Calcio: risultato esatto", "calcio", [...BASE, "Scelta", "Prob %", "Quota equa", "Secondo", "Terzo"], es),
+    sezione(MULTI, "Calcio: risultato esatto multi esiti", "calcio", COLONNE_MULTI, me),
   ].filter((s) => s.righe.length);
 }
 

@@ -1,6 +1,7 @@
 // Colonne in piu' nelle tabelle delle sezioni e di "Tutte le partite": le colonne fisse restano, dal bottone
 // «Colonne» si aggiungono gli altri dati della VM (in fondo, ordinabili). La scelta vale per sezione.
 import { esc, state, save, load, maniglia, haLarghezze } from "./base.js";
+import { MULTI, COLONNE_GRUPPI } from "../mercati.js";
 import { formatCell, label } from "../model.js";
 
 state.colExtra = load("pronos.colextra", {});
@@ -17,6 +18,8 @@ const RIPETUTE = {
   calcio_prime_ultime: ["H Rk", "A Rk"], calcio_quote_basse: ["Pick", "Squadra", "Quota"],
   calcio_doppia: ["Scelta", "Quota"], calcio_ou: ["Scelta", "Quota"], calcio_multigol: ["Scelta", "Prob %"],
   calcio_goal: ["Pick", "Prob %", "Q.Bet365", "Valore %"], calcio_primo_tempo: ["Scelta", "Prob %"], calcio_esatto: ["Scelta", "Prob %"],
+  // i gruppi cambiano da un multi esiti all'altro: come colonne non si leggerebbero, sono in «Dettagli»
+  [MULTI]: ["Multi esiti", "Scelta", "Prob %", ...COLONNE_GRUPPI],
   calcio_candidate: CANDIDATE, basket_candidate: CANDIDATE, volley_candidate: CANDIDATE,
   basket_favorite: ["favorite", "favorite_team", "favorite_prob"], volley_giocate: ["game", "market", "pick", "p", "odds"],
 };

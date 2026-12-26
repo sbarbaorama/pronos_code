@@ -519,6 +519,8 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 .pron-t>span{min-width:0}.tutte-tab .pron-t small{overflow-wrap:anywhere}
 .chip-coppe{align-self:center;white-space:nowrap}.chip-coppe small{opacity:.75;margin-left:2px}
 .chips-ou{margin:0 0 10px}.chips-ou small{opacity:.75;margin-left:2px}
+.gruppi{margin-top:12px;width:auto;border-collapse:collapse}.gruppi th,.gruppi td{padding:5px 12px;white-space:nowrap}.gruppi td{border-top:1px solid var(--line2)}
+@media (max-width:700px){.gruppi{width:100%}.gruppi th,.gruppi td{padding:5px 6px}.gruppi td:nth-child(2){white-space:normal}}
 /* scheda partita: riquadri delle squadre, una riga per dato */
 .squadra-box{align-items:stretch}.squadra-box h4{margin:0;overflow-wrap:anywhere;line-height:1.2}
 .sq-pos{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.sq-pos>span{min-width:0;overflow-wrap:anywhere}

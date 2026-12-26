@@ -2,7 +2,7 @@
 import { $, esc, state, save, load, chipCoppe, chipInCorso, soloInCorso, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE } from "./base.js";
 import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
-import { OVER_UNDER, UNITE, sceltaOu } from "../mercati.js";
+import { OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
 import { barra, attiva } from "./strategia.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
 import { toggleLeg, sameLeg } from "../slip.js";
@@ -18,7 +18,7 @@ if (UNITE.includes(state.secSport?.calcio)) state.secSport = { ...state.secSport
 // Ordine e gruppo delle sezioni nel menu, sport per sport. Una sezione nuova della VM va in fondo al suo sport, in "Altre".
 export const GRUPPI_SEZIONI = {
   tutte_calcio: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_segno2: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
-  [OVER_UNDER]: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol",
+  [OVER_UNDER]: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol", [MULTI]: "Gol",
   calcio_corner: "Corner", calcio_candidate: "Bollette",
   tutte_basket: "Partite", basket_favorite: "Esito", basket_handicap: "Punti", basket_linee_alt: "Punti", basket_candidate: "Bollette",
   tutte_volley: "Partite", volley_giocate: "Esito", volley_quote_basse: "Esito", volley_set: "Set", volley_candidate: "Bollette",
@@ -72,9 +72,17 @@ function ordina(sec, rows, { col, dir }) {
   });
 }
 
+// Multi esiti: tutti i gruppi del mercato, nell'ordine di Sisal, con il pronostico in evidenza.
+function tabellaGruppi(sec, riga) {
+  if (sec.id !== MULTI) return "";
+  const v = (c) => riga[sec.colonne.indexOf(c)], righe = COLONNE_GRUPPI.map((c) => leggiGruppo(v(c))).filter(Boolean);
+  return `<table class="gruppi"><thead><tr><th class="num">Esito</th><th>Risultati</th><th class="num">Prob.</th><th class="num">Quota equa</th></tr></thead><tbody>${righe.map(([g, p, q], i) =>
+    `<tr><td class="num">${i + 1}</td><td${g === v("Scelta") ? ' class="forte pick"' : ""}>${esc(g)}</td><td class="num">${esc(p)}</td><td class="num">${esc(q || "–")}</td></tr>`).join("")}</tbody></table>`;
+}
+
 function dettaglioRiga(sec, riga) {
-  return `<div class="numeri">${sec.colonne.map((c, i) => [c, i]).filter(([, i]) => String(riga[i] ?? "") !== "")
-    .map(([c, i]) => `<div><span>${esc(label(c))}</span><b>${cellaHtml(formatCell(c, riga[i]))}</b></div>`).join("")}</div>`;
+  return `<div class="numeri">${sec.colonne.map((c, i) => [c, i]).filter(([c, i]) => String(riga[i] ?? "") !== "" && !(sec.id === MULTI && COLONNE_GRUPPI.includes(c)))
+    .map(([c, i]) => `<div><span>${esc(label(c))}</span><b>${cellaHtml(formatCell(c, riga[i]))}</b></div>`).join("")}</div>${tabellaGruppi(sec, riga)}`;
 }
 
 function tabella(sec, rows, sort) {
@@ -104,20 +112,25 @@ function tabella(sec, rows, sort) {
 // Sul telefono: una riga corta per scelta; i dati della riga sono nella scheda della partita.
 const schede = (sec, rows) => `<div class="schede">${rows.map(({ r }) => cardScelta(r)).join("")}</div>`;
 
+const titoloRiga = (sec, riga) => (sec.id === OVER_UNDER ? `${sec.titolo} (${riga[sec.colonne.indexOf("Scelta")]})`
+  : sec.id === MULTI ? `${sec.titolo} ${riga[sec.colonne.indexOf("Multi esiti")]}` : sec.titolo);
 // Per la scheda della partita: le righe delle sezioni su quella partita, ognuna con tutti i suoi dati.
 export function righeDellaPartita(ref) {
   const out = [];
   for (const sec of lista()) {
     if (sec.tutte || sec.gambe) continue;
-    for (const riga of sec.righe) if (sceltaDaRiga(sec, riga, state.indice).ref === ref) out.push({ titolo: sec.id === OVER_UNDER ? `${sec.titolo} (${riga[sec.colonne.indexOf("Scelta")]})` : sec.titolo, html: dettaglioRiga(sec, riga) });
+    for (const riga of sec.righe) if (sceltaDaRiga(sec, riga, state.indice).ref === ref) out.push({ titolo: titoloRiga(sec, riga), html: dettaglioRiga(sec, riga) });
   }
   return out;
 }
 
-// Righe della sezione con i filtri della pagina: giorno, ricerca, coppe e, in Over / Under, il lato o la linea scelta.
+// Righe della sezione con i filtri della pagina: giorno, ricerca, coppe e, in Over / Under, il lato o la linea scelta; in
+// Risultato esatto multi esiti, uno dei cinque (0 = tutti).
 state.ou = "";
+state.multi = 0;
 function visibili(sec) {
   const rows = filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }), i = sec.colonne.indexOf("Scelta");
+  if (sec.id === MULTI && state.multi) return rows.filter(({ riga }) => riga[sec.colonne.indexOf("Multi esiti")] === state.multi);
   return sec.id === OVER_UNDER ? rows.filter(({ riga }) => sceltaOu(riga[i], state.ou)) : rows;
 }
 function chipOu(sec) {
@@ -126,6 +139,9 @@ function chipOu(sec) {
   const voci = ["", "Over", "Under", ...["Over 1.5", "Over 2.5", "Over 3.5", "Under 1.5", "Under 2.5", "Under 3.5"]];
   return `<div class="chips chips-ou" role="group" aria-label="Over o under">${voci.map((v) => `<button type="button" class="chip ${state.ou === v ? "on" : ""}" aria-pressed="${state.ou === v}" data-az="ou" data-v="${v}">${v || "Over e under"} <small>${rows.filter((x) => sceltaOu(x, v)).length}</small></button>`).join("")}</div>`;
 }
+
+const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou" role="group" aria-label="Quale multi esiti">${[0, ...MULTI_ESITI.map((_, k) => k + 1)].map((n) =>
+  `<button type="button" class="chip ${state.multi === n ? "on" : ""}" aria-pressed="${state.multi === n}" data-az="multi" data-v="${n}">${n ? `Multi esiti ${n}` : "Tutti e cinque"}</button>`).join("")}</div>`);
 
 export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
@@ -148,7 +164,7 @@ export function renderSezione() {
     <span class="grow"></span>
     ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per" title="Ordina per"><option value="">Ordina…</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
     ${sec.gambe ? "" : popColonne(sec)}
-    ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>${chipOu(sec)}
+    ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>${chipOu(sec)}${chipMulti(sec)}
     ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : state.ou && sec.id === OVER_UNDER ? `Nessun «${esc(state.ou)}» in questa sezione.` : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita ancora da giocare in questa sezione.")
     : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows) : tabella(sec, rows, sort)}
     <p class="nota">${notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " Per tutti i dati del modello apri «Dettagli» sulla riga."}</p>`;
@@ -160,6 +176,7 @@ export function renderSezione() {
 
 azioni.giorno = (d) => { state.day = d.g; renderSezione(); };
 azioni.ou = (d) => { state.ou = d.v || ""; renderSezione(); };
+azioni.multi = (d) => { state.multi = Number(d.v) || 0; renderSezione(); };
 azioni.coppe = () => { state.senzaCoppe = !state.senzaCoppe; save("pronos.senzaCoppe", state.senzaCoppe); renderSezione(); };
 // Primo clic: ordine naturale della colonna (numeri dal piu' alto), secondo clic al contrario, terzo: ordine della sezione.
 azioni.ordina = (d) => {
