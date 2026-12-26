@@ -41,7 +41,9 @@ nel `localStorage` del browser.
 - **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.
 - **Crea bolletta**: tipi di scommessa per sport (per esempio solo 1X2 nel calcio e testa a testa nella pallavolo), filtri (salvabili con un nome) su tutte le scelte e **Bolletta automatica** a partire da una quota.
 - **Crea bolletta, scheda «Sistema»**: più pronostici per ogni partita di calcio, una colonna per combinazione. «Escono insieme» e «Con copertura» partono da una proposta, «Da zero» lascia scegliere
-  partite e pronostici; per i pronostici scelti l'app suggerisce la copertura che salva più casi persi. Le quote dei multi esiti sono stimate dai risultati esatti Bet365: quelle di Sisal si scrivono nella partita.
+  partite e pronostici; per i pronostici scelti l'app suggerisce la copertura che salva più casi persi.
+  «Con copertura» sceglie partita per partita, fra tutti i mercati, un pronostico affidabile (almeno 50%, quota da 1,50) e uno a quota alta (almeno 15%, quota da 3,50): vince la coppia con il valore più alto di probabilità che escano insieme × somma delle quote. Restano fuori i pronostici con probabilità × quota sopra 1,25, dove la stima è quasi sempre troppo ottimista.
+  Da 4 a 8 partite, fino a 4 delle quali fisse: un solo pronostico, il più probabile da 1,25 in su (almeno 65%). Le quote dei multi esiti sono stimate dai risultati esatti Bet365: quelle di Sisal si scrivono nella partita.
 - **Multipla** (colonna a destra): quote modificabili, puntata, probabilità combinata, valore, vincita e avvisi.
   BankBet riceve una singola se c'è un evento solo e legge al massimo 20 eventi.
 - **Storico**: rendimento dei progetti, probabilità prevista e reale, bilancio delle bollette inviate. Gli esiti sono automatici

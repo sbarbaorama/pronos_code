@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, adatte, iniziali, suggerisci, copertura, analisi, conti, testoGiocata, COPERTURE } from "../js/sistema.js";
+import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, migliorFissa, proposta, adatte, iniziali, suggerisci, copertura, analisi, conti, testoGiocata, COPERTURE } from "../js/sistema.js";
 
 const COL = ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "GG %", "xG H", "xG A", "Q.1", "Q.X", "Q.2", "Q.1X", "Q.X2", "Q.12", "Q.O1.5", "Q.U1.5", "Q.O2.5", "Q.U2.5", "Q.O3.5", "Q.U3.5", "Q.GG", "Q.NG", "Q.altre"];
 const ESATTI = "E0-0=13;E1-0=9;E0-1=13;E1-1=7;E2-0=11;E0-2=19;E2-1=8.5;E1-2=12;E2-2=13;E3-0=19;E0-3=41;E3-1=15;E1-3=26;E3-2=23;E2-3=29;E3-3=41;E4-0=41;E4-1=34;E4-2=51;E0-4=101;T+0.5=1.3";
@@ -50,14 +50,41 @@ test("Escono insieme: i tre pronostici possono uscire tutti e il favorevole e' a
   assert.ok(x.voto > 0.1);
 });
 
-test("Con copertura: solo le partite da gol, e uno degli esiti e' la copertura", () => {
+test("Con copertura: la coppia si sceglie fra tutti i mercati, un pronostico affidabile e uno a quota alta", () => {
+  const { ids: [a, b], voto } = proponiCoppia(M);
+  assert.ok(M.es[a].p >= 0.5 && M.es[a].q >= 1.5 && M.es[b].p >= 0.15 && M.es[b].q >= 3.5);
+  vicino(voto, p((i, j) => vince(a, i, j) && vince(b, i, j)) * (M.es[a].q + M.es[b].q));
+  // nessun'altra coppia ammessa ha un voto migliore
+  for (const [x, ex] of Object.entries(M.es)) for (const [y, ey] of Object.entries(M.es)) {
+    if (x === y || ex.p * ex.q > 1.25 || ey.p * ey.q > 1.25 || !(ex.p >= 0.5 && ex.q >= 1.5 && ey.p >= 0.15 && ey.q >= 3.5)) continue;
+    assert.ok(p((i, j) => vince(x, i, j) && vince(y, i, j)) * (ex.q + ey.q) <= voto + 1e-9);
+  }
+  assert.ok(M.es[a].p * M.es[a].q <= 1.25 && M.es[b].p * M.es[b].q <= 1.25); // stime troppo lontane dalla quota escluse
+  // una partita chiusa e una aperta non ricevono gli stessi pronostici
+  const [C] = partiteSistema(feed(riga("Chiusa", { "xG H": "0.9", "xG A": "0.7", "GG %": "38", "O1.5": "50", "O2.5": "25", "O3.5": "9", "Q.U1.5": "2.4", "Q.U2.5": "1.5", "Q.NG": "1.6", "Q.GG": "2.3" })));
+  assert.notDeepEqual(proponiCoppia(C).ids, [a, b]);
+  assert.equal(proponiCoppia(partiteSistema(feed(riga("Senza quote", Object.fromEntries(COL.filter((c) => c[0] === "Q").map((c) => [c, ""])))))[0]), null);
+});
+
+test("iniziali: con la copertura uno degli esiti e' lei", () => {
   const P = partiteSistema(feed(riga("A"), riga("B", { "GG %": "70" }), riga("C", { "GG %": "40" }), riga("D"), riga("E"), riga("F")));
-  const l = adatte(P, "copertura");
-  assert.deepEqual(l.map((x) => x.m.casa), ["B", "A", "D", "E", "F"]);
-  const s = iniziali(l, "copertura", 5, "misto", "Equilibrata");
+  const s = iniziali(adatte(P, "copertura"), "copertura", 5, "misto", "Equilibrata");
   assert.deepEqual(Object.values(s).map((x) => x.ids.length), [2, 2, 2, 1, 1]);
   assert.ok(Object.values(s).every((x) => x.cop === "Equilibrata"));
   assert.deepEqual(Object.values(iniziali(adatte(P, "insieme"), "insieme", 4, "misto", "x")).map((x) => [x.ids.length, x.cop]), [[3, null], [3, null], [3, null], [2, null]]);
+});
+
+test("fisse: il pronostico piu' sicuro da 1,25 in su, su partite diverse da quelle con piu' esiti", () => {
+  const P = partiteSistema(feed(...["A", "B", "C", "D", "E", "F", "G", "H", "I"].map((c, k) => riga(c, { "O1.5": String(70 + k), "Q.O1.5": "1.3" }))));
+  const id = migliorFissa(P[8]);
+  assert.equal(id, "O1.5");
+  assert.ok(Object.entries(P[8].es).every(([x, e]) => x[0] === "M" || !(e.q >= 1.25) || e.p <= P[8].es[id].p));
+  const s = proposta(adatte(P, "copertura"), P, "copertura", 8, 3, "3", "Equilibrata"), v = Object.values(s);
+  assert.equal(v.length, 8);
+  assert.deepEqual(v.map((x) => [x.ids.length, !!x.fissa]), [...Array(5).fill([2, false]), ...Array(3).fill([1, true])]);
+  // sotto il 65% nessuna fissa: meglio una partita in meno
+  const deboli = partiteSistema(feed(...["A", "B"].map((c) => riga(c, { "Q.O1.5": "", "Q.1X": "", "Q.12": "", "Q.U3.5": "" }))));
+  assert.equal(Object.keys(proposta(adatte(deboli, "copertura"), deboli, "copertura", 2, 1, "3", "Equilibrata")).length, 1);
 });
 
 test("suggerisci: la parte dei casi persi che ogni copertura salva", () => {
@@ -109,4 +136,5 @@ test("conti: con molte partite resta veloce e le probabilita' restano giuste", (
 
 test("testoGiocata: una riga per partita con il nome del mercato multi esiti", () => {
   assert.equal(testoGiocata([{ m: M, ids: ["1X", "GG", G4] }]), "Casa - Ospite: 1X | Goal | Multi esiti 4 2-2/2-3/3-2/3-3");
+  assert.equal(testoGiocata([{ m: M, ids: ["1X"] }]), "Casa - Ospite: 1X (fissa)");
 });
