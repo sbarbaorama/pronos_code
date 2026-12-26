@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { griglia, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, sceltaOu, OVER_UNDER } from "../js/mercati.js";
+import { griglia, risultatiEsatti, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, sceltaOu, OVER_UNDER } from "../js/mercati.js";
 import { buildPool, sceltaDaRiga } from "../js/builder.js";
 
 const sec = (id, colonne, righe) => ({ id, sport: id.split("_")[0], colonne, righe });
@@ -38,6 +38,18 @@ test("calcio: doppia chance dal modello 1X2 della VM, under dalla VM, multigol /
   assert.match(riga("calcio_multigol", 0).Scelta, /^Multigol \d-\d$/);
   assert.equal(riga("calcio_esatto", 0).Scelta, "2-0");
   assert.ok(riga("calcio_primo_tempo", 1)["Prob. X 1T %"] > 40);
+});
+
+test("risultato esatto: segue il segno previsto, 1-1 solo se la partita è equilibrata", () => {
+  const g = griglia(1.6, 1.1), primo = (...p) => risultatiEsatti(g, p)[0][0];
+  assert.equal(Math.max(...g.flat()), g[1][1]); // il più probabile in assoluto resta 1-1
+  assert.deepEqual(risultatiEsatti(g, [0.5, 0.26, 0.24]).slice(0, 2).map((x) => x[0]), ["2-1", "1-1"]);
+  assert.equal(new Set(risultatiEsatti(g, [0.5, 0.26, 0.24]).map((x) => x[0])).size, 3);
+  const [c, o] = primo(0.24, 0.26, 0.5).split("-").map(Number);
+  assert.ok(c < o);
+  assert.equal(primo(0.38, 0.27, 0.35), "1-1");
+  assert.equal(primo(0.36, 0.38, 0.26), "1-1");
+  assert.equal(primo(0.4, 0.27, 0.33), "2-1");
 });
 
 test("pallavolo: handicap e totale set per partita, in scelte del pool", () => {
