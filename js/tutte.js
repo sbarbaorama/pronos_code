@@ -105,7 +105,7 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
     const dati = per("calcio_dati");
     if (!dati) return [];
     const pool = new Map(partite.filter((p) => p.sport === "Calcio").map((p) => { const [c, o] = squadre(p.partita); return [chiave(p.quando, c, o), p]; }));
-    const fav = indice(per("calcio_favorita")), seg = indice(per("calcio_segno1")), o15 = indice(per("calcio_over15"));
+    const fav = indice(per("calcio_favorita")), seg = new Map([...indice(per("calcio_segno1")), ...indice(per("calcio_segno2"))]), o15 = indice(per("calcio_over15"));
     return [...indice(dati).entries()].map(([k, d]) => {
       const f = fav.get(k), s = seg.get(k), ov = o15.get(k), p = pool.get(k), v = {}, stima = new Set();
       v.posC = num(d["Pos. casa"]); v.posO = num(d["Pos. ospite"]);

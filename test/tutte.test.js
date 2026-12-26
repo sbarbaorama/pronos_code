@@ -36,6 +36,12 @@ test("tuttePartite calcio: modello dove c'e', stime segnate dove l'app calcola",
   assert.equal(roma.pron.sel, "Over 1.5");
 });
 
+test("tuttePartite calcio: le probabilita' anche dalla sezione Segno 2", () => {
+  const s2 = sec("calcio_segno2", ["Date", "Home", "Away", "Segno", "Q.Bet365", "1 %", "X %", "2 %"], [["2026-12-08 18:00", "Roma", "Como", "2", "1.55", "15", "20", "65"]]);
+  const roma = tuttePartite("calcio", [...SEZ, s2], POOL).find((r) => r.partita === "Roma - Como");
+  assert.deepEqual([roma.v.p1, roma.v.px, roma.v.p2, roma.v.q2], [15, 20, 65, 1.55]);
+});
+
 test("tuttePartite calcio: punti e partite giocate dalla classifica, anche via posizione", () => {
   const cl = { calcio: { leghe: [{ paese: "Italy", lega: "Serie A", righe: [
     { pos: 1, squadra: "Inter", pt: 30, g: 12, v: 9, n: 3, p: 0, gf: 25, gs: 6, casa: { v: 5, n: 1, p: 0 }, fuori: { v: 4, n: 2, p: 0 }, forma: "VVVNV" },

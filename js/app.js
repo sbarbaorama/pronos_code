@@ -7,7 +7,7 @@ import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaP
 import { abbinaTutte } from "./abbina.js";
 import { decoraLeghe, indicePaesi, legaClassifica } from "./bandiere.js";
 import { tuttePartite } from "./tutte.js";
-import { conMercati, conOverUnder } from "./mercati.js";
+import { conMercati, conOverUnder, conSegni } from "./mercati.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
@@ -42,7 +42,7 @@ function ricalcola() {
   const adesso = new Date(), extra = { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa };
   const vm = buildSections(state.feed, state.pron);
   // mercati calcolati dall'app (doppia chance, multigol, under, primo tempo, esatto, set, handicap) dai numeri della VM
-  const costruite = conMercati(vm);
+  const costruite = conSegni(conMercati(vm));
   // calcio: il campionato con bandiera e sigla del paese, come nelle scelte
   const intere = conOverUnder(decoraLeghe(costruite, indicePaesi(parseClassifiche(costruite.find((s) => s.id === "classifiche")))));
   state.leghe = leghePartite(intere);

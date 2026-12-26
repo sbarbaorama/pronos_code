@@ -33,7 +33,7 @@ nel `localStorage` del browser.
   l'andamento storico della stessa fascia di probabilità; a lato prossime partite, preferiti e contrasti. «Esporta CSV» scarica tutto.
 - **Sezioni** (colonna a sinistra): tabelle ordinabili su PC, con colonne ridimensionabili trascinando il bordo
   dell'intestazione (doppio clic: adatta al nome più lungo), schede su telefono. Le partite iniziate sono nascoste: «Senza in corso» le mostra, segnate «in corso», per 2 ore dall'inizio. «Over / Under» riunisce
-  Over 1.5, Over 2.5 / 3.5 e Under, con i pulsanti per vedere un solo lato o una sola linea. La Bolletta automatica non le usa.
+  Over 1.5, Over 2.5 / 3.5 e Under, più l'Over 3.5 dal 50%, con i pulsanti per vedere un solo lato o una sola linea. La Bolletta automatica non le usa.
   `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice
   (entrambe con probabilità di almeno il 50%, o senza probabilità).
 - **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.

@@ -229,6 +229,7 @@ export const toggleHidden = (hidden, name) => (hidden.includes(name) ? hidden.fi
 const NASCOSTE = {
   calcio_favorita: ["Margine", "Concordi", "Calo q. %", "Ens 1%", "Ens X%", "Ens 2%", "Q1", "QX", "Q2", "xG H", "xG A", "Best", "O2.5%", "GG%", "Modo"],
   calcio_segno1: ["Calo q. %", "1 %", "X %", "2 %", "xG H", "xG A", "Best", "Top 3 score", "O1.5", "O2.5", "O3.5", "Modo"],
+  calcio_segno2: ["Calo q. %", "1 %", "X %", "2 %", "xG H", "xG A", "Best", "Top 3 score", "O1.5", "O2.5", "O3.5", "Modo"],
   calcio_over15: ["Country", "Pl_H", "Pl_A", "O3.5", "Modo"],
   basket_favorite: ["fair_home", "fair_away", "margin", "sigma", "sigma_total"],
 };
@@ -247,7 +248,8 @@ export function sortOptions(colonne, hidden = []) {
 // Nota sotto la tabella di una sezione.
 export function notaSezione(id, sport) {
   if (id === "calcio_prime_ultime") return "Il risultato dell'ultima partita giocata è quello più a sinistra.";
-  if (id === "calcio_ou") return "Over 1.5: solo le partite oltre la soglia dei report della VM (80%). Over 2.5 / 3.5 e Under: una scelta per partita, la linea con almeno il 65%, altrimenti Over 2.5 e l'Under più probabile. Le probabilità sono quelle dei modelli della VM; la quota è Bet365 dove Betwin l'ha scaricata. Gli esiti sono nello Storico.";
+  if (id === "calcio_segno1" || id === "calcio_segno2") return `Partite in cui il modello dà alla vittoria ${id === "calcio_segno1" ? "della squadra di casa" : "della squadra in trasferta"} almeno la soglia dei report della VM (REPORT_MIN_PROB, di partenza 60%). Il segno 2 la supera di rado: in molti giorni l'elenco è vuoto.`;
+  if (id === "calcio_ou") return "Over 1.5: solo le partite oltre la soglia dei report della VM (80%). Over 2.5 / 3.5 e Under: una scelta per partita, la linea con almeno il 65%, altrimenti Over 2.5 e l'Under più probabile. In più, l'Over 3.5 di ogni partita che arriva almeno al 50%: è una scelta incerta, circa una su due. Le probabilità sono quelle dei modelli della VM; la quota è Bet365 dove Betwin l'ha scaricata. Gli esiti sono nello Storico.";
   if (["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_over", "calcio_primo_tempo", "calcio_esatto"].includes(id))
     return "Calcolata dall'app dagli xG di «Dati delle partite» (gol con Poisson e correzione Dixon-Coles; il primo tempo vale il 45% degli xG) e dall'1-X-2 dei modelli. Il risultato esatto è il punteggio più probabile per il segno previsto (un pareggio se 1 e 2 sono quasi alla pari); accanto, gli altri due più probabili. Doppia chance, under, over, primo tempo e risultato esatto hanno la quota Bet365 dove Betwin l'ha scaricata; il multigol ha la quota equa (100 / probabilità), non del bookmaker. Gli esiti sono nello Storico.";
   if (id === "volley_set") return "Calcolata dall'app dalla probabilità di vittoria di «Tutte le partite»: la probabilità di vincere un set che la rende, poi 3-0, 3-1, 3-2 e i mercati sui set. La quota è equa, non del bookmaker. Gli esiti sono nello Storico.";

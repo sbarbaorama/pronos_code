@@ -9,11 +9,11 @@ const GIA = /^(date|data|league|league_name|lega|campionato|partita|match|evento
 
 // Dati gia' nelle colonne fisse (Partita, Scelta, Prob., Quota, Valore, Pos.), tolti dall'elenco: restano in «Dettagli».
 // In Doppia chance e Over / Under "Prob %" resta: puo' essere diversa da quella in tabella, che viene dalle scelte delle 10:30.
-// Lo stesso per "Finale %" e "Valore %" in Favorita, se la partita e' anche in Segno 1 (la tabella mostra quelli di Segno 1).
+// Lo stesso per "Finale %" e "Valore %" in Favorita, se la partita e' anche in Segno 1 o 2 (la tabella mostra quelli di quella sezione).
 const SQUADRE = /^(home|away|home_team|away_team|casa|ospite|pos\. casa|pos\. ospite)$/i;
 const CANDIDATE = ["Mercato", "Selezione", "Quota", "Prob %", "Valore %"];
 const RIPETUTE = {
-  calcio_favorita: ["Segno", "Favorita", "Q.Bet365"], calcio_segno1: ["Segno", "Finale %", "Q.Bet365", "Valore %"],
+  calcio_favorita: ["Segno", "Favorita", "Q.Bet365"], calcio_segno1: ["Segno", "Finale %", "Q.Bet365", "Valore %"], calcio_segno2: ["Segno", "Finale %", "Q.Bet365", "Valore %"],
   calcio_prime_ultime: ["H Rk", "A Rk"], calcio_quote_basse: ["Pick", "Squadra", "Quota"],
   calcio_doppia: ["Scelta", "Quota"], calcio_ou: ["Scelta", "Quota"], calcio_multigol: ["Scelta", "Prob %"],
   calcio_goal: ["Pick", "Prob %", "Q.Bet365", "Valore %"], calcio_primo_tempo: ["Scelta", "Prob %"], calcio_esatto: ["Scelta", "Prob %"],

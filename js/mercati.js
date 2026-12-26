@@ -159,13 +159,20 @@ export function sezioniCalcio(sections) {
 // Le tre sezioni sui gol totali in una sola voce: Over 1.5 della VM, Over 2.5 / 3.5 e Under dell'app. Una riga per scelta,
 // le scelte della stessa partita vicine, con le probabilita' di tutte le linee. E' solo una vista: le tre sezioni restano
 // nell'elenco (nascoste nel menu) perche' il pool, l'accordo tra sezioni e i consigli contano le origini una per una.
+// In piu', solo qui, l'Over 3.5 di ogni partita che arriva almeno a OVER35_MIN: nella sezione "over 2.5 / 3.5" e' una scelta
+// solo dal 65%, che non si raggiunge quasi mai (18 partite su 1153 fra il 27/11 e il 26/12/2026).
 export const OVER_UNDER = "calcio_ou";
 export const UNITE = ["calcio_over15", "calcio_over", "calcio_under"];
+const OVER35_MIN = 50;
+const over35 = (dati, gia) => ({ colonne: [...BASE, "Scelta", "Prob %", "Quota", "Quota equa"], righe: [...dati]
+  .filter(([k, d]) => num(d["O3.5"]) >= OVER35_MIN && !gia.has(k))
+  .map(([, d]) => { const p = num(d["O3.5"]); return [d.Date, d.League, d.Home, d.Away, "Over 3.5", r1(p), quotaBook(d["Q.O3.5"]), equa(p)]; }) });
 export function conOverUnder(sections) {
   const parti = UNITE.map((id) => sections.find((s) => s.id === id));
   if (!parti.some((s) => s?.righe.length)) return sections;
   const dati = new Map(righe(sections.find((s) => s.id === "calcio_dati")).map((d) => [chiave(d.Date, d.Home, d.Away), d]));
-  const out = parti.flatMap((s, i) => righe(s).map((r) => {
+  const gia = new Set(righe(parti[1]).filter((r) => r.Scelta === "Over 3.5").map((r) => chiave(r.Date, r.Home, r.Away)));
+  const out = [parti[0], parti[1], over35(dati, gia), parti[2]].flatMap((s, i) => righe(s).map((r) => {
     const d = dati.get(chiave(r.Date, r.Home, r.Away)) || {}, v = (k) => r[k] || d[k] || "";
     const over = ["1.5", "2.5", "3.5"].map((l) => num(v(`O${l}`))), sc = i ? r.Scelta : "Over 1.5", prob = i ? r["Prob %"] : num(r["O1.5"]);
     return [r.Date, d.League || r.League, r.Home, r.Away, ...over.map((o) => o ?? ""), ...over.map((o) => (o === null ? "" : pc((100 - o) / 100))),
@@ -177,6 +184,15 @@ export function conOverUnder(sections) {
     "Scelta", "Prob %", "Quota", "Quota equa", "gph", "gpa", "Pl_H", "Pl_A", "Modo"], out);
   return [...sections, { ...sec, html: parti[0]?.html || null }];
 }
+
+// La VM mette in calcio_segno1 sia le vittorie in casa sia quelle in trasferta oltre la soglia (REPORT_SIGN = 1,2): qui
+// il segno 2 diventa una sezione sua, che resta in elenco anche vuota.
+export const conSegni = (sections) => sections.flatMap((s) => {
+  if (s.id !== "calcio_segno1") return [s];
+  const i = s.colonne.indexOf("Segno"), due = (r) => String(r[i]) === "2";
+  return [{ ...s, righe: s.righe.filter((r) => !due(r)) }, { ...s, id: "calcio_segno2", titolo: "Segno 2 oltre la soglia", righe: s.righe.filter(due) }];
+});
+
 // Filtro della voce unica: "" = tutto, "Over" o "Under" = un lato, "Over 2.5" = una linea.
 export const sceltaOu = (sel, f) => !f || sel === f || (!/\d/.test(f) && String(sel).startsWith(`${f} `));
 

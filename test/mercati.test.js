@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { griglia, risultatiEsatti, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, sceltaOu, OVER_UNDER } from "../js/mercati.js";
+import { griglia, risultatiEsatti, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, conSegni, sceltaOu, OVER_UNDER } from "../js/mercati.js";
 import { buildPool, sceltaDaRiga } from "../js/builder.js";
 
 const sec = (id, colonne, righe) => ({ id, sport: id.split("_")[0], colonne, righe });
@@ -196,4 +196,35 @@ test("over / under: una voce sola con le scelte delle tre sezioni, senza cambiar
 test("over / under: filtro per lato o per linea", () => {
   assert.deepEqual(["", "Over", "Under", "Over 2.5"].map((f) => sceltaOu("Over 2.5", f)), [true, true, false, true]);
   assert.equal(sceltaOu("Over 1.5", "Over 2.5"), false);
+});
+
+test("over / under: Over 3.5 in piu' dal 50%, una volta sola per partita e senza cambiare il pool", () => {
+  const dati = sec("calcio_dati", ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "xG H", "xG A", "Q.O3.5"], [
+    ["2026-12-12 15:00", "Serie A", "Inter", "Lecce", "85", "62", "49.9", "2.2", "0.6", "2.6"],
+    ["2026-12-12 15:00", "Serie A", "Milan", "Genoa", "90", "72", "50", "2.5", "1.2", "2.1"],
+    ["2026-12-12 15:00", "Serie A", "Roma", "Pisa", "95", "84", "66", "2.9", "1.4", "1.6"]]);
+  const prima = [dati, ...sezioniCalcio([dati])], dopo = conOverUnder(prima), s = dopo.find((x) => x.id === OVER_UNDER);
+  const r35 = s.righe.filter((r) => r[s.colonne.indexOf("Scelta")] === "Over 3.5").map((r) => ["Home", "League", "Prob %", "Quota", "Quota equa"].map((c) => r[s.colonne.indexOf(c)]));
+  assert.deepEqual(r35, [["Milan", "Serie A", 50, 2.1, 2], ["Roma", "Serie A", 66, 1.6, 1.52]]);
+  assert.deepEqual(s.righe.filter((r) => r[2] === "Milan").map((r) => r[s.colonne.indexOf("Scelta")]), ["Over 2.5", "Over 3.5", "Under 3.5"]);
+  assert.ok(s.righe.every((r) => r.length === s.colonne.length));
+  assert.deepEqual(buildPool(dopo), buildPool(prima));
+});
+
+test("segno 1 e segno 2 in due sezioni, ognuna con la sua origine", () => {
+  const s12 = { ...sec("calcio_segno1", ["Date", "League", "Home", "Away", "Segno", "Finale %", "Q.Bet365"], [
+    ["2026-12-12 15:00", "Serie A", "Inter", "Lecce", "1", "72", "1.4"], ["2026-12-12 18:00", "Serie A", "Pisa", "Napoli", "2", "66", "1.6"]]),
+    titolo: "Segno 1 oltre la soglia", html: "sign.html" };
+  const out = conSegni([FAV, s12, DATI]);
+  assert.deepEqual(out.map((s) => s.id), ["calcio_favorita", "calcio_segno1", "calcio_segno2", "calcio_dati"]);
+  assert.deepEqual(out.slice(1, 3).map((s) => [s.titolo, s.html, s.righe.map((r) => r[2])]),
+    [["Segno 1 oltre la soglia", "sign.html", ["Inter"]], ["Segno 2 oltre la soglia", "sign.html", ["Pisa"]]]);
+  assert.deepEqual(buildPool(out.slice(1, 3)).map((r) => [r.selezione, r.prob, r.quota, r.fonti]), [["Inter", 72, 1.4, ["Segno 1"]], ["Napoli", 66, 1.6, ["Segno 2"]]]);
+});
+
+test("segno 2: la sezione resta, vuota, nei giorni senza partite; senza segno 1 non cambia niente", () => {
+  const s1 = sec("calcio_segno1", ["Date", "Home", "Away", "Segno"], [["2026-12-12 15:00", "Inter", "Lecce", "1"]]);
+  assert.deepEqual(conSegni([s1]).map((s) => s.righe.length), [1, 0]);
+  assert.deepEqual(conSegni([{ ...s1, colonne: [], righe: [] }]).map((s) => s.id), ["calcio_segno1", "calcio_segno2"]);
+  assert.deepEqual(conSegni([FAV]), [FAV]);
 });
