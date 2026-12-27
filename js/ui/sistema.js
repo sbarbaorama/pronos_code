@@ -86,7 +86,7 @@ function htmlAnalisi(m, ids, cop) {
   // la copertura esce quando gli altri perdono: il colpo pieno si conta sui pronostici principali
   const a = analisi(m, ids, ids.map((id) => quota(m, id))), princ = ids.filter((id) => id !== cop), t = cop ? analisi(m, princ) : a, coperto = 1 - a.almenoUno < 0.005;
   const soloCorner = ids.every((id) => id[0] === "C"), conCorner = ids.some((id) => id[0] === "C");
-  return `<div class="si-pie"><div class="si-t"><p>Almeno uno esce nel <b class="pos">${Math.round(a.almenoUno * 100)}%</b> dei casi.</p>
+  return `<div class="si-pie"><div class="si-t"><p>Risultato esatto previsto: <b>${m.esatto[0]}</b> (${Math.round(m.esatto[1] * 100)}%).</p><p>Almeno uno esce nel <b class="pos">${Math.round(a.almenoUno * 100)}%</b> dei casi.</p>
     ${ids.length > 1 && a.ripaga !== null ? `<p>Incassi almeno quanto giochi sulla partita nel <b class="${a.ripaga < 0.3 ? "neg" : "pos"}">${Math.round(a.ripaga * 100)}%</b> dei casi.</p>` : ""}
     ${troppoCoperta(a, ids) ? TROPPO : ""}
     ${conCorner ? `<p>I corner non dipendono dal risultato${soloCorner ? "" : ": la tabella conta solo gli altri pronostici"}.</p>` : ""}
@@ -147,7 +147,7 @@ function htmlDettagli(m, scelta) {
   if (!ids.length) return `<div class="si-dt"><div class="si-dd">${htmlMercati(m, ids)}</div></div>`;
   const a = analisi(m, ids, ids.map((id) => quota(m, id))), princ = ids.filter((id) => id !== cop), t = cop ? analisi(m, princ) : a;
   const soloCorner = ids.every((id) => id[0] === "C"), conCorner = ids.some((id) => id[0] === "C"), nessuno = !a.buchi.length || 1 - a.almenoUno < 0.005;
-  const fatti = [["Ne esce almeno uno", `${Math.round(a.almenoUno * 100)}%`, "pos"],
+  const fatti = [["Risultato esatto previsto", m.esatto[0], "", `${Math.round(m.esatto[1] * 100)}%`], ["Ne esce almeno uno", `${Math.round(a.almenoUno * 100)}%`, "pos"],
     ids.length > 1 && a.ripaga !== null && ["Riprendi la puntata", `${Math.round(a.ripaga * 100)}%`, a.ripaga < 0.3 ? "neg" : "pos"],
     princ.length > 1 && [princ.length === 2 ? "Escono entrambi" : "Escono tutti", t.tutti > 0.005 ? `${Math.round(t.tutti * 100)}%` : "mai", "", t.tutti > 0.005 && !soloCorner ? t.pieni.join(", ") : ""],
     !soloCorner && ["Risultati scoperti", nessuno ? "nessuno" : `${a.buchi.join(", ")}${a.altriBuchi ? " e altri" : ""}`, nessuno ? "pos" : "neg"]].filter(Boolean);
