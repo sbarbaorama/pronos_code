@@ -98,7 +98,7 @@ export function htmlRiepilogoGirevole() {
     <div class="si-max"><span>In media torna<small>per ogni euro giocato</small></span><b class="${c.torna < 1 ? "neg" : "pos"}">${euro(c.torna)}</b></div>
     <div class="si-max"><span>Vincita di una bolletta</span><b>${euro(Math.min(...v))} – ${euro(Math.max(...v))}</b></div>
     <button type="button" class="primario" data-az="gir-copia">Copia le ${v.length} bollette</button>
-    <p class="nota">Le probabilità vengono dalle quote Bet365, tolto il margine. ≈ quota stimata (${st.versione === "originale" ? "pari" : st.alta === "M" ? "multigol e multi esiti" : "multigol"}): scrivi quella di Sisal nella partita.</p></div>`;
+    <p class="nota">Le probabilità sono la media fra i calcoli della VM e le quote Bet365 senza margine. ≈ quota stimata (${st.versione === "originale" ? "pari" : st.alta === "M" ? "multigol e multi esiti" : "multigol"}): scrivi quella di Sisal nella partita.</p></div>`;
 }
 const chips = (l, sel, az) => `<div class="chips">${l.map(([v, t]) => `<button type="button" class="chip ${sel === v ? "on" : ""}" aria-pressed="${sel === v}" data-az="${az}" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
 function htmlComandi() {

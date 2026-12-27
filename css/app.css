@@ -824,3 +824,5 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
   .rias[open]>summary{border-bottom:1px solid var(--line2)}.rias .si-com{padding:10px 12px 12px}
   .tipi th,.tipi td{padding:6px 5px}
 }
+/* telefoni stretti: spazio per la parola «Cerca» */
+@media (max-width:379px){.top{gap:4px;padding:0 8px}.stato{left:8px}.top .marchio h1{font-size:16px}.top .icona,.top .leghe-btn{padding-inline:7px;min-width:0}.cerca-box input{padding:6px 6px}}

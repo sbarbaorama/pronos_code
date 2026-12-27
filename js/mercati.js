@@ -59,6 +59,65 @@ export function risultatiEsatti(g, [p1, px, p2], n = 3) {
   return [primo, ...ris.filter((x) => x !== primo)].slice(0, n).map(([sel, q]) => [sel, q]);
 }
 
+// --- calcio: una sola fonte di probabilita' ------------------------------------------------------
+// La griglia g riportata a quello che dicono le quote Bet365 tolto il margine: segno, numero di gol e Goal / No Goal si aggiustano a
+// turno finche' tornano tutti. q(id) = quota di "1", "GG", "O2.5"...; null se ne manca una.
+const QUOTE_GRIGLIA = ["1", "X", "2", "GG", "NG", "O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5"];
+export function grigliaQuote(g, q) {
+  if (QUOTE_GRIGLIA.some((id) => !(q(id) > 1))) return null;
+  const quote = (...ids) => { const t = ids.reduce((a, id) => a + 1 / q(id), 0); return ids.map((id) => 1 / q(id) / t); };
+  const o1 = quote("O1.5", "U1.5")[0], o2 = Math.min(o1, quote("O2.5", "U2.5")[0]), o3 = Math.min(o2, quote("O3.5", "U3.5")[0]);
+  const vincoli = [[(i, j) => (i > j ? 0 : i === j ? 1 : 2), quote("1", "X", "2")], [(i, j) => Math.max(0, Math.min(3, i + j - 1)), [1 - o1, o1 - o2, o2 - o3, o3]], [(i, j) => (i && j ? 0 : 1), quote("GG", "NG")]];
+  for (let giro = 0; giro < 30; giro++) for (const [classe, voluta] of vincoli) {
+    const ora = voluta.map(() => 0);
+    g.forEach((r, i) => r.forEach((p, j) => { ora[classe(i, j)] += p; }));
+    g = g.map((r, i) => r.map((p, j) => { const k = classe(i, j); return ora[k] ? (p * voluta[k]) / ora[k] : 0; }));
+  }
+  const t = somma(g, () => true);
+  return g.map((r) => r.map((p) => p / t));
+}
+
+// Le probabilita' di una partita di calcio_dati, uguali in tutta l'app: {g, p: [p1, px, p2], gg, o: {"1.5", "2.5", "3.5"}, unica}.
+// Con xG e quote Bet365 (unica = true) la griglia e' la media fra quella dagli xG della VM e la stessa riportata alle quote, e tutto il resto si legge
+// da li': su 496 partite di dicembre 2026 sbaglia meno dei soli calcoli della VM su segno, Goal, Over e risultato esatto. Senza una quota restano i
+// numeri della VM (vm1x2 = 1-X-2 dei suoi modelli, se c'e'); null dove il dato manca. Stesse regole di betting_max/core/mercati.py.
+const segni = (g) => [somma(g, (i, j) => i > j), somma(g, (i, j) => i === j), somma(g, (i, j) => i < j)];
+export function modelloCalcio(d, vm1x2 = null) {
+  const vm = griglia(num(d["xG H"]), num(d["xG A"])), book = vm && grigliaQuote(vm, (id) => num(d[`Q.${id}`]));
+  if (book) {
+    const g = vm.map((r, i) => r.map((x, j) => (x + book[i][j]) / 2)), over = (l) => somma(g, (i, j) => i + j > l);
+    return { g, p: segni(g), gg: somma(g, (i, j) => i > 0 && j > 0), o: { "1.5": over(1.5), "2.5": over(2.5), "3.5": over(3.5) }, unica: true };
+  }
+  const v = (c) => { const x = num(d[c]); return x === null ? null : x / 100; };
+  return { g: vm, p: vm1x2 || (vm && segni(vm)), gg: v("GG %"), o: { "1.5": v("O1.5"), "2.5": v("O2.5"), "3.5": v("O3.5") }, unica: false };
+}
+
+// Le sezioni della VM che mostrano Over e Goal, con le probabilita' di modelloCalcio: calcio_dati, Over 1.5 e Goal / No Goal. Da chiamare subito
+// dopo buildSections. Non cambiano le favorite e i segni (la loro «Finale %» della VM e' gia' una media con le quote) ne' le scelte del piano.
+export function conProbabilitaUniche(sections) {
+  const modelli = new Map();
+  for (const d of righe(sections.find((s) => s.id === "calcio_dati"))) { const m = modelloCalcio(d); if (m.unica) modelli.set(chiave(d.Date, d.Home, d.Away), m); }
+  if (!modelli.size) return sections;
+  const over = (m) => ({ "O1.5": pc(m.o["1.5"]), "O2.5": pc(m.o["2.5"]), "O3.5": pc(m.o["3.5"]) });
+  const goal = (m, r) => {
+    // la sezione sceglie il lato piu' probabile: se cambia, la quota del bookmaker e' quella dell'altro lato
+    const pick = m.gg >= 0.5 ? "Goal" : "No Goal", p = pc(Math.max(m.gg, 1 - m.gg)), q = num(pick === r.Pick ? r["Q.Bet365"] : r[pick === "Goal" ? "Q.GG" : "Q.NG"]);
+    return { Pick: pick, "Prob %": p, "Q.fair": equa(p), "Q.Bet365": q ?? "", "Valore %": q > 1 ? r1(p * q - 100) : "" };
+  };
+  const NUOVE = { calcio_dati: (m) => ({ ...over(m), "GG %": pc(m.gg) }), calcio_over15: over, calcio_goal: goal };
+  const quote = new Map(righe(sections.find((s) => s.id === "calcio_dati")).map((d) => [chiave(d.Date, d.Home, d.Away), { "Q.GG": d["Q.GG"], "Q.NG": d["Q.NG"] }]));
+  return sections.map((s) => {
+    if (!NUOVE[s.id]) return s;
+    const dati = righe(s);
+    return { ...s, righe: s.righe.map((r, i) => {
+      const k = chiave(dati[i].Date, dati[i].Home, dati[i].Away), m = modelli.get(k);
+      if (!m) return r;
+      const n = NUOVE[s.id](m, { ...quote.get(k), ...dati[i] });
+      return s.colonne.map((c, j) => (c in n ? String(n[c]) : r[j]));
+    }) };
+  });
+}
+
 // Funzione di ripartizione della normale standard (Abramowitz-Stegun 7.1.26, errore < 1e-7) e la sua inversa.
 export function phi(z) {
   const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
@@ -159,10 +218,7 @@ export function sezioniCalcio(sections) {
   const m1x2 = indice1x2(sections);
   const dc = [], mg = [], un = [], ovr = [], pt = [], es = [], me = [];
   for (const d of dati) {
-    const xgC = num(d["xG H"]), xgO = num(d["xG A"]), base = [d.Date, d.League, d.Home, d.Away];
-    const g = griglia(xgC, xgO);
-    // doppia chance: dal modello 1X2 della VM se c'e', altrimenti dalla griglia
-    const p = m1x2.get(chiave(d.Date, d.Home, d.Away)) || (g && [somma(g, (i, j) => i > j), somma(g, (i, j) => i === j), somma(g, (i, j) => i < j)]);
+    const base = [d.Date, d.League, d.Home, d.Away], { g, p, o } = modelloCalcio(d, m1x2.get(chiave(d.Date, d.Home, d.Away)));
     if (p) {
       const [p1, px, p2] = p, c = [["1X", p1 + px], ["X2", px + p2], ["12", p1 + p2]], b = c.reduce(piu);
       dc.push([...base, pc(c[0][1]), pc(c[1][1]), pc(c[2][1]), b[0], pc(b[1]), quotaBook(d[`Q.${b[0]}`]), equa(pc(b[1]))]);
@@ -174,7 +230,8 @@ export function sezioniCalcio(sections) {
       const b = f.reduce(piu);
       mg.push([...base, ...f.map((x) => pc(x[1])), pc(somma(g, (i, j) => i + j >= 1 && i + j <= 4)), pc(somma(g, (i, j) => i + j >= 2 && i + j <= 5)), `Multigol ${b[0]}`, pc(b[1]), equa(pc(b[1]))]);
       // primo tempo: nel calcio circa il 45% dei gol arriva nel primo tempo
-      const h = griglia(xgC * 0.45, xgO * 0.45);
+      const media = (f) => g.reduce((a, r, i) => a + r.reduce((b, x, j) => b + x * f(i, j), 0), 0);
+      const h = griglia(media((i) => i) * 0.45, media((i, j) => j) * 0.45);
       const ht = [["1 1T", somma(h, (i, j) => i > j)], ["X 1T", somma(h, (i, j) => i === j)], ["2 1T", somma(h, (i, j) => i < j)],
         ["Over 0.5 1T", somma(h, (i, j) => i + j >= 1)], ["Under 1.5 1T", somma(h, (i, j) => i + j <= 1)]];
       const bh = ht.slice(3).reduce(piu);
@@ -184,17 +241,17 @@ export function sezioniCalcio(sections) {
       es.push([...base, ris[0][0], pc(ris[0][1]), equa(pc(ris[0][1])), `${ris[1][0]} (${pc(ris[1][1])}%)`, `${ris[2][0]} (${pc(ris[2][1])}%)`]);
       me.push(...righeMulti(g, base));
     }
-    // under: dalle probabilita' over del modello della VM (le stesse delle sezioni Over); la linea piu' bassa al 65%,
+    // under: dalle probabilita' over (le stesse delle sezioni Over); la linea piu' bassa al 65%,
     // altrimenti la piu' probabile
-    const ov = [["1.5", num(d["O1.5"])], ["2.5", num(d["O2.5"])], ["3.5", num(d["O3.5"])]];
-    if (ov.every(([, o]) => o !== null)) {
-      const u = ov.map(([l, o]) => [`Under ${l}`, (100 - o) / 100]);
+    const ov = Object.entries(o);
+    if (ov.every(([, x]) => x !== null)) {
+      const u = ov.map(([l, x]) => [`Under ${l}`, 1 - x]);
       const b = u.find((x) => x[1] >= 0.65) || u.reduce(piu);
       un.push([...base, ...u.map((x) => pc(x[1])), b[0], pc(b[1]), quotaBook(d[`Q.U${b[0].slice(6)}`]), equa(pc(b[1]))]);
       // over 2.5 / 3.5 (l'Over 1.5 ha la sua sezione): Over 3.5 se arriva al 65%, altrimenti Over 2.5
-      const o = ov.slice(1).map(([l, x]) => [`Over ${l}`, x / 100]);
-      const bo = o[1][1] >= 0.65 ? o[1] : o[0];
-      ovr.push([...base, pc(o[0][1]), pc(o[1][1]), bo[0], pc(bo[1]), quotaBook(d[`Q.O${bo[0].slice(5)}`]), equa(pc(bo[1]))]);
+      const alti = ov.slice(1).map(([l, x]) => [`Over ${l}`, x]);
+      const bo = alti[1][1] >= 0.65 ? alti[1] : alti[0];
+      ovr.push([...base, pc(alti[0][1]), pc(alti[1][1]), bo[0], pc(bo[1]), quotaBook(d[`Q.O${bo[0].slice(5)}`]), equa(pc(bo[1]))]);
     }
   }
   return [
