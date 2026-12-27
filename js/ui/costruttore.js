@@ -7,7 +7,8 @@ import { sameLeg, num, riepilogo } from "../slip.js";
 import { proponi } from "../auto.js";
 import { applica } from "../strategia.js";
 import { barra, attiva } from "./strategia.js";
-import { htmlSchede, renderSistema, sistemaAttivo } from "./sistema.js";
+import { htmlSchede, renderSistema, sistemaAttivo, girevoleAttivo } from "./sistema.js";
+import { renderGirevole } from "./girevole.js";
 
 const MAX_RIGHE = 400;
 // Probabilita', quota, valore, accordo e tipi di scommessa sono nella strategia; qui restano i filtri sulle partite.
@@ -96,7 +97,7 @@ function righeTabella(rows) {
 }
 
 export function renderRisultati() {
-  if (!$("cos-ris") || sistemaAttivo()) return;
+  if (!$("cos-ris") || sistemaAttivo() || girevoleAttivo()) return;
   const rows = filtrate(), n = attivi();
   state.cosRows = rows.slice(0, MAX_RIGHE);
   state.cosAttivi = n;
@@ -123,16 +124,18 @@ export function renderRisultati() {
 export function renderCostruttore() {
   const box = $("v-costruttore");
   if (!box.firstChild) {
-    box.innerHTML = `<div id="cos-schede"></div><div id="cos-sistema" class="cos-sistema" hidden></div><div id="cos-multipla" class="cos-multipla"><div id="cos-strat"></div>
+    box.innerHTML = `<div id="cos-schede"></div><div id="cos-sistema" class="cos-sistema" hidden></div><div id="cos-girevole" class="cos-sistema" hidden></div><div id="cos-multipla" class="cos-multipla"><div id="cos-strat"></div>
       <details class="card auto" id="auto" data-g="auto"><summary><b>Bolletta automatica</b> <span class="muted">dici la quota, l'app propone le combinazioni</span></summary>${htmlAuto()}</details>
       <div class="cos"><details class="filtri-box" id="filtri-box" ${innerWidth > 900 ? "open" : ""}><summary>Filtri <span id="cos-attivi" class="muted"></span></summary><div id="filtri" class="filtri"></div></details><div id="cos-ris" class="cos-ris"></div></div></div>`;
     renderProposte();
   }
-  const sistema = sistemaAttivo();
+  const sistema = sistemaAttivo(), girevole = girevoleAttivo();
   $("cos-schede").innerHTML = htmlSchede();
   $("cos-sistema").hidden = !sistema;
-  $("cos-multipla").hidden = sistema;
+  $("cos-girevole").hidden = !girevole;
+  $("cos-multipla").hidden = sistema || girevole;
   if (sistema) { renderSistema(); return; }
+  if (girevole) { renderGirevole(); return; }
   $("cos-strat").innerHTML = barra();
   renderProposte();
   renderFiltri();
