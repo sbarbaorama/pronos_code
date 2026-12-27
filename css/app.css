@@ -773,6 +773,9 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 .gi-b{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .gi-b header{display:flex;gap:8px;align-items:baseline;border-bottom:2px solid var(--filo);padding-bottom:5px}.gi-b header b{font:700 20px/1 var(--stretto)}.gi-b header span{flex:1;font-size:13px;color:var(--muted)}.gi-b i{font-style:normal;font:700 14px var(--stretto)}
 .gi-b ul{list-style:none;margin:0;padding:0;font-size:13px}.gi-b li{display:grid;grid-template-columns:minmax(0,1fr) fit-content(58%) 42px;gap:8px;padding:2px 0}.gi-b li b{text-align:right}.gi-b li i{text-align:right;font-weight:500}
+.gi-b li{position:relative}.gi-b li b{text-decoration:underline dotted var(--muted);text-underline-offset:3px}.gi-b li.mano b{text-decoration:underline solid 2px currentColor}.gi-b li:hover{background:var(--hover)}.gi-b li:focus-within{outline:2px solid currentColor}
+.gi-b li select{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;opacity:0;cursor:pointer;font-size:16px}
+.gi-bt{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between}.gi-bt button{padding:4px 10px;min-height:0;font-size:13px}
 .gi-b p{display:flex;gap:6px;margin:auto 0 0;font-size:13px}.gi-b p span{margin-left:auto;color:var(--muted)}.gi-b footer{display:flex;gap:6px}.gi-b footer button:first-child{flex:1}
 .gi-var{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:700px){

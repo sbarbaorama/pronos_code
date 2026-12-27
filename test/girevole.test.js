@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { partiteSistema } from "../js/sistema.js";
 import { somma } from "../js/mercati.js";
-import { SCHEDINE, ALTE, GOL, QUOTA_PARI, vince, grigliaQuote, partiteGirevole, bollette, contiGirevole, testoBolletta } from "../js/girevole.js";
+import { ALTE, GOL, QUOTA_PARI, vince, grigliaQuote, partiteGirevole, bollette, cambiaCasella, quanteAMano, contiGirevole, testoBolletta } from "../js/girevole.js";
 import { buildUrl, girevoleParams } from "../js/bankbet.js";
 
 const ESATTI = "E0-0=13;E1-0=8;E0-1=17;E1-1=8;E2-0=8;E0-2=34;E2-1=8.5;E1-2=17;E2-2=17;E3-0=12;E0-3=81;E3-1=13;E1-3=41;E3-2=26;E2-3=41;E3-3=51;E4-0=21;E4-1=23;E4-2=41;E0-4=151";
@@ -49,21 +49,56 @@ test("originale: le 12 colonne sono quelle del foglio Excel", () => {
   }
 });
 
-test("su misura: 4, 7 o 10 bollette miste tutte diverse, con la X una volta sola in 2, 3 o 4 di loro", () => {
-  const r = nove[0].ruoli, volte = { 4: 2, 7: 3, 10: 4 };
-  for (const tante of SCHEDINE) for (const n of [6, 7, 8, 9]) {
-    const b = bollette(nove.slice(0, n), { ...MIA, schedine: tante }), x = b.map((ids) => ids.filter((id) => id === "X").length);
-    assert.equal(b.length, tante);
-    assert.equal(new Set(b.map((ids) => ids.join())).size, tante);
-    assert.equal(x.filter(Boolean).length, volte[tante]); assert.equal(Math.max(...x), 1);
-    assert.equal(new Set(b.map((ids) => ids.indexOf("X")).filter((k) => k >= 0)).size, volte[tante]); // su partite diverse
-    for (const ids of b) assert.ok(new Set(ids).size >= 3 && !ids.includes(r.D));
+test("su misura con 7 o 10 bollette: ogni partita ha tutti e cinque i pronostici, la X una volta sola e in 3 bollette", () => {
+  for (const schedine of [7, 10]) for (const n of [6, 7, 8, 9]) {
+    const b = bollette(nove.slice(0, n), { ...MIA, schedine });
+    assert.equal(b.length, schedine);
+    assert.equal(new Set(b.map((ids) => ids.join())).size, schedine);
+    assert.equal(b.filter((ids) => ids.includes("X")).length, 3);
+    for (let k = 0; k < n; k++) {
+      const { F, G, T, U } = nove[k].ruoli, volte = (id) => b.filter((ids) => ids[k] === id).length;
+      assert.equal(volte("X"), 1);
+      const altre = [F, G, T, U].map(volte); // gli altri quattro si ripetono il meno possibile
+      assert.ok(Math.min(...altre) >= 1 && Math.max(...altre) - Math.min(...altre) <= 1, `${schedine} bollette, partita ${k + 1}: ${altre}`);
+    }
+    for (const ids of b) assert.ok(new Set(ids).size >= 3);
   }
-  // con sette partite ogni bolletta senza X ha un segno, due pronostici sui gol e quattro multigol
-  const mista = bollette(nove.slice(0, 7), { ...MIA, schedine: 7 })[1], conta = (id) => mista.filter((y) => y === id).length;
-  assert.deepEqual([r.F, r.G, r.T, r.U].map(conta), [1, 2, 2, 2]);
+});
+
+test("su misura con 4 bollette: in ogni partita quattro pronostici diversi, la X in due bollette su due partite", () => {
+  for (const n of [6, 7, 8, 9]) {
+    const b = bollette(nove.slice(0, n), { ...MIA, schedine: 4 });
+    for (let k = 0; k < n; k++) assert.equal(new Set(b.map((ids) => ids[k])).size, 4);
+    assert.deepEqual(b.map((ids) => ids.filter((id) => id === "X").length).sort(), [0, 0, 1, 1]);
+  }
   assert.deepEqual(contiGirevole(nove, { ...MIA, schedine: 4 }, quota, 1).lista.map((y) => y.tipo), ["alta", "mista", "alta", "mista"]);
   assert.deepEqual(contiGirevole(nove, ORIGINALE, quota, 1).lista.slice(0, 5).map((y) => y.tipo), ["favorite", "girevole", "girevole", "girevole", "favorite"]);
+});
+
+test("una casella cambiata a mano vale solo per quella bolletta, quella partita e quel numero di schedine", () => {
+  const o = { ...MIA, schedine: 7 }, ref = nove[2].m.ref, prima = bollette(nove, o), nuovo = prima[1][2] === "NG" ? "O2.5" : "NG";
+  const mano = cambiaCasella({}, o, ref, 1, nuovo), dopo = bollette(nove, { ...o, mano });
+  assert.equal(dopo[1][2], nuovo);
+  dopo[1][2] = prima[1][2]; assert.deepEqual(dopo, prima);
+  assert.deepEqual(bollette(nove, { ...MIA, mano }), bollette(nove, MIA)); // con 10 schedine non cambia niente
+  assert.deepEqual(bollette(nove, { ...ORIGINALE, mano }), bollette(nove, ORIGINALE));
+  assert.equal(quanteAMano(nove, { ...o, mano }), 1); assert.equal(quanteAMano(nove, { ...MIA, mano }), 0);
+  assert.equal(quanteAMano(nove.slice(0, 2), { ...o, mano }), 0); // la partita non e' in gioco
+  assert.equal(quanteAMano(nove, { ...o, mano: cambiaCasella(mano, o, ref, 1, null) }), 0);
+  const c = contiGirevole(nove, { ...o, mano }, quota, 1).lista[1];
+  assert.deepEqual([c.ids[2], c.mano], [nuovo, [2]]);
+  vicino(c.p, c.ids.reduce((a, id, k) => a * nove[k].es[id].p, 1));
+});
+
+test("una casella a mano con un pronostico che non c'e' piu' torna a quello calcolato", () => {
+  const o = { ...MIA, schedine: 7 }, mano = cambiaCasella({}, o, nove[0].m.ref, 0, "C+11.5");
+  assert.deepEqual(bollette(nove, { ...o, mano }), bollette(nove, o));
+  assert.equal(quanteAMano(nove, { ...o, mano }), 0);
+});
+
+test("la X messa a mano fa contare la bolletta fra quelle con la quota alta", () => {
+  const o = { ...MIA, schedine: 7 }, n = contiGirevole(nove, o, quota, 1).lista.findIndex((x) => x.tipo === "mista");
+  assert.equal(contiGirevole(nove, { ...o, mano: cambiaCasella({}, o, nove[0].m.ref, n, "X") }, quota, 1).lista[n].tipo, "alta");
 });
 
 test("su misura: multi esiti, No Goal e corner prendono il posto di X e multigol; se mancano restano quelli", () => {
