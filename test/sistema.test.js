@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, proponiAlta, alternativeAlta, migliorFissa, suggerisciPartita, proposta, adatte, iniziali, suggerisci, copertura, tuttiGliIds, alternative, cornerPartita, nomeEsito, mercatoEsito, analisi, conti, testoGiocata } from "../js/sistema.js";
+import { sezioniCalcio } from "../js/mercati.js";
 import { buildUrl, sistemaParams } from "../js/bankbet.js";
 
 const COL = ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "GG %", "xG H", "xG A", "Q.1", "Q.X", "Q.2", "Q.1X", "Q.X2", "Q.12", "Q.O1.5", "Q.U1.5", "Q.O2.5", "Q.U2.5", "Q.O3.5", "Q.U3.5", "Q.GG", "Q.NG", "Q.altre"];
 const ESATTI = "E0-0=13;E1-0=9;E0-1=13;E1-1=7;E2-0=11;E0-2=19;E2-1=8.5;E1-2=12;E2-2=13;E3-0=19;E0-3=41;E3-1=15;E1-3=26;E3-2=23;E2-3=29;E3-3=41;E4-0=41;E4-1=34;E4-2=51;E0-4=101;T+0.5=1.3";
+const CHIUSI = "E0-0=5;E1-0=5;E0-1=6;E1-1=7;E2-0=9;E0-2=13;E2-1=13;E1-2=17;E2-2=34;E3-0=26;E0-3=41;E3-1=34;E1-3=51;E3-2=67;E2-3=81"; // partita da pochi gol
 const riga = (casa, x = {}) => { const d = { Date: "2026-12-27 15:00", League: "Serie B", Home: casa, Away: "Ospite", "O1.5": "78", "O2.5": "55", "O3.5": "32", "GG %": "60", "xG H": "1.8", "xG A": "1.2",
   "Q.1": "1.9", "Q.X": "3.6", "Q.2": "4", "Q.1X": "1.28", "Q.X2": "1.9", "Q.12": "1.25", "Q.O1.5": "1.2", "Q.U1.5": "4.5", "Q.O2.5": "1.75", "Q.U2.5": "2.1", "Q.O3.5": "2.9", "Q.U3.5": "1.4", "Q.GG": "1.65", "Q.NG": "2.2", "Q.altre": ESATTI, ...x }; return COL.map((c) => d[c] ?? ""); };
 const feed = (...r) => [{ id: "calcio_dati", colonne: COL, righe: r }];
@@ -52,19 +54,35 @@ test("Escono insieme: i tre pronostici possono uscire tutti e il favorevole e' a
   assert.ok(x.voto > 0.1);
 });
 
+const esatto = (m) => m.esatto[0].split("-").map(Number);
+test("il multi esiti proposto contiene il risultato esatto previsto ed e' il piu' probabile fra quelli", () => {
+  // FC Porto - Nacional, 28/12/2026: previsto 2-0, ma usciva il gruppo 0-0 / 1-0 / 0-1
+  const [porto] = partiteSistema(feed(riga("FC Porto", { "xG H": "2.43", "xG A": "0.58", "O1.5": "80.2", "O2.5": "57.8", "O3.5": "35.4", "GG %": "39.9", "Q.1": "1.09", "Q.X": "11", "Q.2": "19", "Q.1X": "1.02", "Q.X2": "8", "Q.12": "1.05", "Q.O1.5": "1.08", "Q.U1.5": "8", "Q.O2.5": "1.33", "Q.U2.5": "3.4", "Q.O3.5": "1.8", "Q.U3.5": "1.91", "Q.GG": "2.38", "Q.NG": "1.53",
+    "Q.altre": "E1-0=10;E2-0=6.5;E2-1=12;E3-0=6.5;E3-1=11;E3-2=34;E4-0=8;E4-1=15;E0-0=26;E1-1=21;E2-2=41;E0-1=41;E0-2=101;E0-3=401;E1-2=41;E1-3=151;E2-3=101;E3-3=101;E4-2=41;C+7.5=1.3;C-7.5=3.4" })));
+  assert.equal(porto.esatto[0], "2-0");
+  assert.equal(proponiAlta(porto).ids[1], "M3|1-0 / 2-0");
+  assert.equal(sezioniCalcio(feed(riga("FC Porto", { "xG H": "2.43", "xG A": "0.58" }))).find((s) => s.id === "calcio_esatto").righe[0][4], "2-0"); // lo stesso che si legge in «Risultato esatto»
+  for (const [f, min, max] of [[proponiAlta, 3.5, 6.5], [proponiCoppia, 3.5, 99], [proponiInsieme, 2.5, 99]]) for (const m of [M, porto]) {
+    const g = f(m)?.ids.at(-1);
+    if (!g) continue;
+    assert.ok(vince(g, ...esatto(m)));
+    if (f === proponiAlta) for (const [id, e] of Object.entries(m.es)) if (id[0] === "M" && vince(id, ...esatto(m)) && e.q >= min && e.q <= max && e.p * e.q <= 1.25) assert.ok(e.p <= m.es[g].p + 1e-9);
+  }
+});
+
 test("Con copertura: un pronostico affidabile sui gol e un multi esiti a quota alta", () => {
   const { ids: [a, b], voto } = proponiCoppia(M);
   assert.ok(M.es[a].p >= 0.5 && M.es[a].q >= 1.5 && M.es[b].p >= 0.15 && M.es[b].q >= 3.5);
   assert.ok(![...SEGNI, "O3.5"].includes(a) && a[0] !== "M" && b[0] === "M");
   vicino(voto, p((i, j) => vince(a, i, j) && vince(b, i, j)) * (M.es[a].q + M.es[b].q));
-  // nessun'altra coppia ammessa ha un voto migliore
-  for (const [x, ex] of Object.entries(M.es)) for (const [y, ey] of Object.entries(M.es)) {
-    if (SEGNI.includes(x) || x[0] === "M" || x[0] === "C" || x === "O3.5" || y[0] !== "M" || (x[0] === "U" && y === "M5|0-0 / 1-0 / 0-1") || ex.p * ex.q > 1.25 || ey.p * ey.q > 1.25 || !(ex.p >= 0.5 && ex.q >= 1.5 && ey.p >= 0.15 && ey.q >= 3.5)) continue;
-    assert.ok(p((i, j) => vince(x, i, j) && vince(y, i, j)) * (ex.q + ey.q) <= voto + 1e-9);
+  // con lo stesso gruppo nessun altro pronostico ammesso ha un voto migliore
+  for (const [x, ex] of Object.entries(M.es)) {
+    if (SEGNI.includes(x) || x[0] === "M" || x[0] === "C" || x === "O3.5" || ex.p * ex.q > 1.25 || !(ex.p >= 0.5 && ex.q >= 1.5) || !vince(x, ...esatto(M))) continue;
+    assert.ok(p((i, j) => vince(x, i, j) && vince(b, i, j)) * (ex.q + M.es[b].q) <= voto + 1e-9);
   }
   assert.ok(M.es[a].p * M.es[a].q <= 1.25 && M.es[b].p * M.es[b].q <= 1.25); // stime troppo lontane dalla quota escluse
   // una partita chiusa e una aperta non ricevono gli stessi pronostici
-  const [C] = partiteSistema(feed(riga("Chiusa", { "xG H": "0.9", "xG A": "0.7", "GG %": "38", "O1.5": "50", "O2.5": "25", "O3.5": "9", "Q.U1.5": "2.4", "Q.U2.5": "1.5", "Q.NG": "1.6", "Q.GG": "2.3" })));
+  const [C] = partiteSistema(feed(riga("Chiusa", { "xG H": "0.9", "xG A": "0.7", "GG %": "38", "O1.5": "50", "O2.5": "25", "O3.5": "9", "Q.U1.5": "2.4", "Q.U2.5": "1.5", "Q.NG": "1.6", "Q.GG": "2.3", "Q.altre": CHIUSI })));
   assert.notDeepEqual(proponiCoppia(C).ids, [a, b]);
   assert.equal(proponiCoppia(partiteSistema(feed(riga("Senza quote", Object.fromEntries(COL.filter((c) => c[0] === "Q").map((c) => [c, ""])))))[0]), null);
 });
@@ -109,7 +127,7 @@ test("Probabile + quota alta: un pronostico probabile e un multi esiti a quota a
   const regole = (m) => {
     const { ids: [a, b], voto } = proponiAlta(m), x = analisi(m, [a, b]);
     assert.ok(m.es[a].p >= 0.65 && m.es[a].q >= 1.25 && a[0] !== "M" && !a.startsWith("C-"));
-    assert.ok(b[0] === "M" && m.es[b].q >= 4 && m.es[b].q <= 6.5);
+    assert.ok(b[0] === "M" && m.es[b].q >= 3.5 && m.es[b].q <= 6.5);
     for (const id of [a, b]) assert.ok(m.es[id].p * m.es[id].q <= 1.25);
     assert.ok(x.tutti >= 0.1 - 1e-9 && x.almenoUno <= 0.9 + 1e-9);
     assert.ok(voto > 0);
@@ -168,7 +186,7 @@ test("suggerisci: la copertura ripaga la partita e salva una parte vera dei casi
 test("mai la stessa scommessa due volte: Over 2.5 non va con Over 3.5, ne' Under 2.5 con l'Under 1.5 scritto come multi esiti", () => {
   const alto = partiteSistema(feed(riga("Aperta", { "O2.5": "55", "Q.O2.5": "2.2", "O3.5": "31", "Q.O3.5": "4" })))[0];
   assert.equal(proponiCoppia(alto).ids[1][0], "M");
-  const basso = partiteSistema(feed(riga("Chiusa", { "xG H": "0.8", "xG A": "0.7", "O1.5": "45", "O2.5": "21", "O3.5": "8", "GG %": "30", "Q.U2.5": "1.55", "Q.U1.5": "2.2", "Q.NG": "", "Q.GG": "", "Q.U3.5": "" })))[0];
+  const basso = partiteSistema(feed(riga("Chiusa", { "xG H": "0.8", "xG A": "0.7", "O1.5": "45", "O2.5": "21", "O3.5": "8", "GG %": "30", "Q.U2.5": "1.55", "Q.U1.5": "", "Q.NG": "", "Q.GG": "", "Q.U3.5": "", "Q.altre": CHIUSI })))[0];
   assert.equal(proponiCoppia(basso)?.ids[0], "U2.5");
   assert.notEqual(proponiCoppia(basso).ids[1], "M5|0-0 / 1-0 / 0-1");
 });
