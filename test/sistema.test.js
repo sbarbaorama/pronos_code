@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, migliorFissa, suggerisciPartita, proposta, adatte, iniziali, suggerisci, copertura, tuttiGliIds, alternative, cornerPartita, nomeEsito, mercatoEsito, analisi, conti, testoGiocata } from "../js/sistema.js";
+import { vince, quoteEsatti, quotaGruppo, partiteSistema, proponiInsieme, proponiCoppia, proponiAlta, alternativeAlta, migliorFissa, suggerisciPartita, proposta, adatte, iniziali, suggerisci, copertura, tuttiGliIds, alternative, cornerPartita, nomeEsito, mercatoEsito, analisi, conti, testoGiocata } from "../js/sistema.js";
 import { buildUrl, sistemaParams } from "../js/bankbet.js";
 
 const COL = ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "GG %", "xG H", "xG A", "Q.1", "Q.X", "Q.2", "Q.1X", "Q.X2", "Q.12", "Q.O1.5", "Q.U1.5", "Q.O2.5", "Q.U2.5", "Q.O3.5", "Q.U3.5", "Q.GG", "Q.NG", "Q.altre"];
@@ -103,6 +103,29 @@ test("nessuna proposta gioca tutti i risultati: mai Goal e No Goal, o Under e Ov
       if (x) assert.ok(analisi(m, tuttiGliIds(m, x)).almenoUno <= 0.9 + 1e-9);
     }
   }
+});
+
+test("Probabile + quota alta: un pronostico probabile e un multi esiti a quota alta che possono uscire insieme", () => {
+  const regole = (m) => {
+    const { ids: [a, b], voto } = proponiAlta(m), x = analisi(m, [a, b]);
+    assert.ok(m.es[a].p >= 0.65 && m.es[a].q >= 1.25 && a[0] !== "M" && !a.startsWith("C-"));
+    assert.ok(b[0] === "M" && m.es[b].q >= 4 && m.es[b].q <= 6.5);
+    for (const id of [a, b]) assert.ok(m.es[id].p * m.es[id].q <= 1.25);
+    assert.ok(x.tutti >= 0.1 - 1e-9 && x.almenoUno <= 0.9 + 1e-9);
+    assert.ok(voto > 0);
+    return a;
+  };
+  assert.notEqual(regole(M)[0], "C");
+  // un over corner molto probabile tiene vivo il sistema piu' spesso di un pronostico sui gol
+  const [K] = partiteSistema(feed(riga("Corner", { "Q.altre": `${ESATTI};C+7.5=1.25;C-7.5=3.75` })));
+  assert.equal(regole(K), "C+7.5");
+  // al suo posto si propongono pronostici probabili sui gol, sempre compatibili con la stessa quota alta
+  const ids = proponiAlta(K).ids, altre = alternativeAlta(K, ids);
+  assert.ok(altre.length && altre.every((a) => !ids.includes(a) && K.es[a].p >= 0.65 && analisi(K, [a, ids[1]]).tutti >= 0.1 - 1e-9));
+  const [vuota] = partiteSistema(feed(riga("Senza quote", Object.fromEntries(COL.filter((c) => c[0] === "Q").map((c) => [c, ""])))));
+  assert.equal(proponiAlta(vuota), null);
+  const P = partiteSistema(feed(riga("A"), riga("B", { "GG %": "70" }), riga("C"), riga("D"), riga("E")));
+  assert.ok(Object.values(proposta(adatte(P, "alta"), P, "alta", 4, 1, "2")).map((x) => x.ids.length).join() === "2,2,2,1");
 });
 
 test("iniziali: con la copertura uno degli esiti e' lei", () => {

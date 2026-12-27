@@ -1,13 +1,13 @@
-// Crea bolletta, scheda «Sistema»: tre modi di scegliere (Escono insieme, Con copertura, Da zero) e il riepilogo dei conti.
+// Crea bolletta, scheda «Sistema»: quattro modi di scegliere (Escono insieme, Con copertura, Probabile + quota alta, Da zero) e il riepilogo dei conti.
 // Sul telefono ogni partita e' una scheda; sugli schermi piu' larghi e' una riga di tabella, con i dettagli che si aprono sotto.
 import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, quandoHtml, vuoto, scheletro, telefono, fmtN, fmtEuro, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { buildUrl, sistemaParams } from "../bankbet.js";
-import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisciPartita, suggerisci, copertura, tuttiGliIds, analisi, alternative, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
+import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisciPartita, suggerisci, copertura, tuttiGliIds, analisi, alternative, alternativeAlta, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
 
-const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol, punteggi e il pronostico che ti salva"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
+const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol, punteggi e il pronostico che ti salva"], ["alta", "Probabile + quota alta", "esce di rado, ma paga molto"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
 const FORME = { insieme: [["2", "2 per partita"], ["misto", "Misto 3 e 2"], ["3", "3 per partita"]], copertura: [["2", "1 più copertura"], ["misto", "Misto"], ["3", "2 più copertura"]] };
 const ZERO_COP = [["con", "Con copertura"], ["senza", "Senza copertura"]];
 const PARTITE = [4, 5, 6, 7, 8], MAX_FISSE = 4;
@@ -21,7 +21,7 @@ const salva = () => save("pronos.sistema", st);
 let cerca = "", partite = [], calcolate = -1, primaScheda = null, aperta = null; // aperta: la partita con i dettagli aperti nella tabella
 const aperte = new Set();
 
-const formaAttiva = () => (st.modo === "copertura" ? st.formaCop : st.forma);
+const formaAttiva = () => ({ copertura: st.formaCop, alta: "2" }[st.modo] ?? st.forma); // "alta" ha sempre due pronostici
 const nFisse = () => Math.min(st.f, st.n - 1);
 const attivo = () => state.vista === "costruttore" && state.creaModo === "sistema";
 export const sistemaAttivo = attivo;
@@ -103,9 +103,10 @@ function htmlCoperture(m, scelta) {
 }
 // Multigol e corner da giocare al posto del primo pronostico, con un tocco.
 function htmlAlternative(m, scelta) {
-  const l = alternative(m, scelta.ids);
+  const alta = st.modo === "alta", l = alta && scelta.ids[0]?.[0] === "M" ? [] : (alta ? alternativeAlta : alternative)(m, scelta.ids);
   return l.length ? `<div class="si-con si-mk"><h4>Al posto di <b>${punti(nomeEsito(m, scelta.ids[0]))}</b> puoi giocare:</h4><div class="chips">${l.map((id) => `<button type="button" data-az="sis-alt" data-ref="${esc(m.ref)}" data-id="${esc(id)}">${punti(nomeEsito(m, id))}<small>${Math.round(m.es[id].p * 100)}% · ${quotaTesto(m, id)}</small></button>`).join("")}</div></div>` : "";
 }
+const htmlAiuti = (m, scelta) => (["copertura", "zero"].includes(st.modo) ? htmlCoperture(m, scelta) : "") + (["copertura", "alta"].includes(st.modo) ? htmlAlternative(m, scelta) : "");
 function htmlQuote(m, ids) {
   const manca = ids.some((id) => !quota(m, id));
   return `<details class="si-det" data-g="q|${esc(m.ref)}" ${manca ? "open" : ""}><summary>Scrivi le quote di Sisal</summary>${manca ? '<div class="giallo">Manca una quota: senza, gli incassi non si possono calcolare.</div>' : ""}
@@ -124,18 +125,18 @@ function htmlMercati(m, ids) {
 function scheda(m, scelta, proposti) {
   const ids = scelta ? tuttiGliIds(m, scelta) : [], cop = copertura(m, scelta), zero = st.modo === "zero", fissa = !!scelta?.fissa;
   const nome = (id) => (id === cop ? "Copertura" : fissa && ids.includes(id) ? "Fissa" : st.modo === "insieme" && id === proposti?.[0] ? "Favorevole"
-    : st.modo === "copertura" && proposti?.includes(id) ? (id === proposti[0] ? "Più probabile" : `Quota alta${id[0] === "M" ? ` · ${mercatoEsito(id)}` : ""}`) : mercatoEsito(id));
+    : ["copertura", "alta"].includes(st.modo) && proposti?.includes(id) ? (id === proposti[0] ? "Più probabile" : `Quota alta${id[0] === "M" && st.modo !== "alta" ? ` · ${mercatoEsito(id)}` : ""}`) : mercatoEsito(id));
   // nei modi automatici restano in vista anche i pronostici proposti e spenti, da riaccendere con un tocco
   const mostra = !scelta ? [] : [...new Set([...(zero ? [] : proposti || []), ...ids])];
   return `<article class="si-p ${scelta ? "" : "fuori"}"><div class="si-r"><input type="checkbox" data-cambia="sis-partita" data-k="${esc(m.ref)}" ${scelta ? "checked" : ""} aria-label="${esc(`Metti nel sistema ${m.partita}`)}">
       <div class="t"><small>${quandoHtml(m.quando)} · ${esc(nomeLega(m.lega))}</small>${linkPartita(m.ref, m.partita)}</div>${ids.length > 1 ? `<span class="si-n">${ids.length} esiti</span>` : ""}${scelta ? `<button type="button" class="chip ${fissa ? "on" : ""}" aria-pressed="${fissa}" title="Un solo pronostico, uguale in tutte le colonne" data-az="sis-fissa" data-ref="${esc(m.ref)}">Fissa</button>` : ""}</div>
     ${mostra.length ? `<div class="si-e ${mostra.length > 3 || zero ? "libera" : ""}">${mostra.map((id) => { const on = ids.includes(id); return `<button type="button" class="${on ? "on" : ""}${id === cop ? " cop" : ""}" aria-pressed="${on}" data-az="sis-esito" data-ref="${esc(m.ref)}" data-id="${esc(id)}"><small>${nome(id)}</small><b>${punti(nomeEsito(m, id))}</b><i><em>${Math.round(m.es[id].p * 100)}%</em>${quotaTesto(m, id)}</i></button>`; }).join("")}</div>` : ""}
     ${zero && scelta ? htmlUna(m, scelta) : ""}
-    ${ids.length ? htmlAnalisi(m, ids, cop) + (st.modo === "insieme" ? "" : htmlCoperture(m, scelta)) + (st.modo === "copertura" ? htmlAlternative(m, scelta) : "") + htmlQuote(m, ids) : ""}${scelta ? htmlMercati(m, ids) : ""}</article>`;
+    ${ids.length ? htmlAnalisi(m, ids, cop) + htmlAiuti(m, scelta) + htmlQuote(m, ids) : ""}${scelta ? htmlMercati(m, ids) : ""}</article>`;
 }
 
 // --- tabella (schermi larghi) --------------------------------------------------------------------
-const TITOLI = { insieme: ["Favorevole", "Gol", "Multi esiti"], copertura: ["Più probabile", "Quota alta", "Copertura"], zero: ["Pronostici scelti", "", ""] };
+const TITOLI = { insieme: ["Favorevole", "Gol", "Multi esiti"], copertura: ["Più probabile", "Quota alta", "Copertura"], alta: ["Più probabile", "Quota alta", ""], zero: ["Pronostici scelti", "", ""] };
 const FRECCIA = '<svg class="ico" aria-hidden="true"><use href="#i-giu"/></svg>';
 const spuntaPartita = (m, dentro) => `<input type="checkbox" data-cambia="sis-partita" data-k="${esc(m.ref)}" ${dentro ? "checked" : ""} aria-label="${esc(`Metti nel sistema ${m.partita}`)}">`;
 const oraPartita = (m) => `<time title="${esc(`${nomeGiorno(m.giorno)}, ${m.quando.slice(11, 16)}`)}">${giornoAttivo() || giorni().length < 2 ? "" : `<small>${m.giorno.slice(8, 10)}/${m.giorno.slice(5, 7)}</small>`}${m.quando.slice(11, 16)}</time>`;
@@ -152,7 +153,7 @@ function htmlDettagli(m, scelta) {
     !soloCorner && ["Risultati scoperti", nessuno ? "nessuno" : `${a.buchi.join(", ")}${a.altriBuchi ? " e altri" : ""}`, nessuno ? "pos" : "neg"]].filter(Boolean);
   return `<div class="si-dt"><div><div class="si-an"><dl>${fatti.map(([nome, v, c, con]) => `<div><dt>${nome}</dt><dd><b class="${c}">${v}</b>${con ? ` <small>${con}</small>` : ""}</dd></div>`).join("")}</dl>${soloCorner ? "" : `<div class="si-gr">${griglia(m, a)}<small>casa in verticale, ospite in orizzontale</small></div>`}</div>
       ${troppoCoperta(a, ids) ? TROPPO : ""}${conCorner ? `<p class="nota">I corner non dipendono dal risultato${soloCorner ? "" : ": la griglia conta solo gli altri pronostici"}.</p>` : ""}</div>
-    <div>${st.modo === "insieme" ? "" : htmlCoperture(m, scelta)}${st.modo === "copertura" ? htmlAlternative(m, scelta) : ""}</div><div class="si-dd">${htmlQuote(m, ids)}${htmlMercati(m, ids)}</div></div>`;
+    <div>${htmlAiuti(m, scelta)}</div><div class="si-dd">${htmlQuote(m, ids)}${htmlMercati(m, ids)}</div></div>`;
 }
 function riga(m, scelta, proposti) {
   const ids = tuttiGliIds(m, scelta), cop = copertura(m, scelta), fissa = !!scelta.fissa, su = aperta === m.ref, r = esc(m.ref);
@@ -179,7 +180,7 @@ function htmlUna(m, x) {
 function htmlComandi(g) {
   const menu = (t, az, l, v, chiaro = false) => `<label title="${t}"><span class="${chiaro ? "sr" : ""}">${t}</span><select data-cambia="sis-menu" data-a="${az}">${l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
   return `<div class="si-cm"><div class="si-md" role="group" aria-label="Come scegliere i pronostici">${MODI.map(([k, t, d]) => `<button type="button" class="${st.modo === k ? "on" : ""}" aria-pressed="${st.modo === k}" title="${esc(d)}" data-az="sis-modo" data-v="${k}">${t}</button>`).join("")}</div>
-    ${g.length > 1 ? menu("Giorno", "sis-giorno", sceltaGiorni(g), giornoAttivo(), true) : ""}${st.modo === "zero" ? "" : menu("Partite", "sis-n", sceltaPartite(), String(st.n)) + menu("Fisse", "sis-f", sceltaFisse().map(([k]) => [k, k]), String(nFisse())) + menu("Esiti da giocare", "sis-forma", FORME[st.modo], formaAttiva(), true)}${st.modo === "copertura" ? menu("Copertura", "sis-tipo", COPERTURE.map((t) => [t, t]), st.tipo) : ""}${st.modo === "zero" ? menu("Copertura", "sis-zero-cop", ZERO_COP, st.zeroCop, true) + menu(st.zeroCop === "con" ? "Pronostici, copertura compresa" : "Pronostici per partita", "sis-zero-n", ZERO_N, st.zeroN) + SUGGERISCI : ""}
+    ${g.length > 1 ? menu("Giorno", "sis-giorno", sceltaGiorni(g), giornoAttivo(), true) : ""}${st.modo === "zero" ? "" : menu("Partite", "sis-n", sceltaPartite(), String(st.n)) + menu("Fisse", "sis-f", sceltaFisse().map(([k]) => [k, k]), String(nFisse())) + (FORME[st.modo] ? menu("Esiti da giocare", "sis-forma", FORME[st.modo], formaAttiva(), true) : "")}${st.modo === "copertura" ? menu("Copertura", "sis-tipo", COPERTURE.map((t) => [t, t]), st.tipo) : ""}${st.modo === "zero" ? menu("Copertura", "sis-zero-cop", ZERO_COP, st.zeroCop, true) + menu(st.zeroCop === "con" ? "Pronostici, copertura compresa" : "Pronostici per partita", "sis-zero-n", ZERO_N, st.zeroN) + SUGGERISCI : ""}
     ${st.modo !== "zero" && st.scelte ? '<button type="button" class="si-rf" data-az="sis-rifai">Torna alla proposta</button>' : ""}</div>`;
 }
 
@@ -188,7 +189,7 @@ export const barra = (t, p) => `<div class="si-b"><div><span>${t}</span><b>${pct
 export function htmlRiepilogo() {
   const g = gambe(), c = conti(g, st.cent);
   if (!g.length) return '<div class="si-ri"><h3>Il tuo sistema</h3><p class="muted">Scegli le partite e i loro pronostici.</p></div>';
-  const note = [c.partite < 2 && "Serve almeno un'altra partita.", c.spesa < MIN_SISTEMA - 1e-9 && `Sotto i ${MIN_SISTEMA} € minimi di Sisal: alza la puntata a colonna.`,
+  const note = [c.partite < 2 && "Serve almeno un'altra partita.", c.spesa < MIN_SISTEMA - 1e-9 && `Sotto i ${MIN_SISTEMA} € minimi di Sisal: metti almeno ${fmtN(Math.ceil(MIN_SISTEMA / c.colonne * 100 - 1e-9) / 100)} € a colonna.`,
     c.mancano && `${plur(c.mancano, "quota mancante", "quote mancanti")}: scrivila nella partita.`, c.colonnaMax > MAX_COLONNA && `Una colonna può superare i ${MAX_COLONNA.toLocaleString("it-IT")} € che Sisal paga al massimo.`].filter(Boolean);
   const lunghi = Math.max(...g.map((x) => x.ids.length)), fisse = g.filter((x) => x.ids.length === 1).length;
   if (c.colonne > TANTE) note.push(`Sono tante colonne: con una fissa al posto di una partita da ${lunghi} esiti la spesa scende a ${euro(c.spesa / lunghi)}.`);
@@ -236,7 +237,7 @@ export function renderSistema(forza = false) {
   else box.innerHTML = `<div class="intestazione"><h2>Bolletta a sistema</h2><span class="conteggio">calcio</span></div>
     <div class="si-var">${MODI.map(([k, t, d]) => `<button type="button" class="${st.modo === k ? "on" : ""}" aria-pressed="${st.modo === k}" data-az="sis-modo" data-v="${k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>
     <div class="si-com">${g.length > 1 ? campo("Giorno", chips(sceltaGiorni(g), giornoAttivo(), "sis-giorno")) : ""}
-      ${zero ? "" : campo("Partite", chips(sceltaPartite(), String(st.n), "sis-n")) + campo("Di cui fisse", chips(sceltaFisse(), String(nFisse()), "sis-f")) + campo("Esiti da giocare", chips(FORME[st.modo], formaAttiva(), "sis-forma"))}
+      ${zero ? "" : campo("Partite", chips(sceltaPartite(), String(st.n), "sis-n")) + campo("Di cui fisse", chips(sceltaFisse(), String(nFisse()), "sis-f")) + (FORME[st.modo] ? campo("Esiti da giocare", chips(FORME[st.modo], formaAttiva(), "sis-forma")) : "")}
       ${st.modo === "copertura" ? campo("Copertura", chips(COPERTURE.map((t) => [t, t]), st.tipo, "sis-tipo")) : ""}
       ${zero ? campo("Copertura", chips(ZERO_COP, st.zeroCop, "sis-zero-cop")) + campo(`Pronostici per partita${st.zeroCop === "con" ? ", copertura compresa" : ""}`, chips(ZERO_N, st.zeroN, "sis-zero-n")) + campo("Per le partite spuntate, tranne quelle impostate una per una", SUGGERISCI) : ""}
       ${!zero && st.scelte ? campo("Hai cambiato la proposta", '<button type="button" class="chip" data-az="sis-rifai">Torna alla proposta</button>') : ""}</div>
