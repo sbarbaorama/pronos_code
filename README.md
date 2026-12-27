@@ -54,10 +54,11 @@ nel `localStorage` del browser.
   «Su misura» non usa la doppia chance e ha cinque pronostici per partita: segno, il più probabile fra Over 2.5 e No Goal, due multigol e una quota alta. Le schedine vanno da 4 a 16: di partenza sono quelle consigliate, cioè il numero minore entro un punto dalla probabilità più alta di riprendere la spesa, calcolato sulle partite scelte. Da 5 schedine in su ogni partita li ha tutti e cinque, con la quota alta una volta sola; le quote alte stanno insieme in 3 schedine. Con 4 schedine ogni partita ha quattro pronostici diversi e la quota alta entra solo in due partite. Due scelte: la quota alta, X o multi esiti (il gruppo più probabile con quota da 3,50); e, al posto del primo multigol, il No Goal (l'Over 2.5 dove il No Goal gira già) o l'Over corner (il più probabile con quota da 1,40). Se in una partita mancano multi esiti o corner adatti restano X e multigol.
   Ogni pronostico di ogni bolletta si cambia toccandolo: probabilità e vincite si ricalcolano, «Annulla» riporta le bollette a quelle calcolate.
   Le probabilità vengono dalle quote Bet365 tolto il margine, non dai modelli della VM. Pari (≈1,85), multigol e multi esiti hanno quote stimate: quelle di Sisal si scrivono nella partita. Le bollette non sono un sistema: si mandano a BankBet una per una, e quelle già inviate restano segnate.
-- **Multipla** (colonna a destra): quote modificabili, puntata, probabilità combinata, valore, vincita e avvisi.
+- **Multipla** (colonna a destra, si apre da sola alla prima spunta e resta chiusa se è vuota): quote modificabili, puntata, probabilità combinata, valore, vincita e avvisi.
   BankBet riceve una singola se c'è un evento solo e legge al massimo 20 eventi.
 - **Storico**: rendimento dei progetti, probabilità prevista e reale, bilancio delle bollette inviate. Gli esiti sono automatici
-  quando la VM chiude lo stesso pronostico, altrimenti si segnano in **Salvate**.
+  quando la VM chiude lo stesso pronostico, altrimenti si segnano in **Salvate**, dove le bollette sono divise in da giocare o in corso, esito da segnare e chiuse.
+- **Telefono**: i campionati si scelgono dalla bandierina in alto; in Sistema e Girevole le impostazioni sono in una riga, «Cambia» le apre.
 - **Classifiche → Pallavolo**: le squadre scritte in modo diverso dalle fonti («Suhl W») si abbinano da sole quando il
   risultato è unico nello stesso campionato; i casi probabili sono da confermare, gli altri da abbinare a mano. Gli
   abbinamenti fatti a mano vincono sempre; «Non è giusto» toglie un abbinamento automatico.

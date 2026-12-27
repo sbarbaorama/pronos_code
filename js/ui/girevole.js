@@ -108,10 +108,12 @@ function htmlComandi() {
   const mie = su ? [["Quota alta", "gir-alta", ALTE.map((k) => [k, NOMI_ALTE[k]]), st.alta], ["Gol o corner", "gir-gol", GOL.map((k) => [k, NOMI_GOL[k]]), st.gol]] : [];
   const scelta = (az, l, v) => `<select data-cambia="gir-menu" data-a="${az}">${l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
   if (telefono()) {
+    const riassunto = () => [giornoAttivo() ? nomeGiorno(giornoAttivo()) : "Tutti i giorni", st.scelte ? "partite scelte da te" : `${st.n} partite`,
+      ...(su ? [`${st.tante ?? consigliate(giocate())} schedine`, ...mie.map(([, , l, x]) => { const t = l.find(([k]) => k === x)[1]; return t.length > 1 ? t.toLowerCase() : t; })] : ["12 schedine"])].join(" · ");
     const campo = (t, h) => `<div><span class="et">${t}</span>${h}</div>`;
     return `<div class="intestazione"><h2>Bollette girevoli</h2><span class="conteggio">calcio</span></div>
       <div class="si-var gi-var">${VERSIONI.map((v) => `<button type="button" class="${st.versione === v ? "on" : ""}" aria-pressed="${st.versione === v}" data-az="gir-versione" data-v="${v}"><b>${TITOLI[v][0]}</b></button>`).join("")}</div>
-      <div class="si-com">${g.length > 1 ? campo("Giorno", chips(giorno, giornoAttivo(), "gir-giorno")) : ""}${campo("Partite consigliate", chips(quante, st.scelte ? "" : String(st.n), "gir-n"))}${su ? `<label><span class="et">Schedine</span>${scelta(...schedine.slice(1))}</label>` : ""}${mie.map(([t, az, l, x]) => campo(t, chips(l, x, az))).join("")}</div>`;
+      <details class="rias"${$("cos-girevole")?.querySelector(".rias")?.open ? " open" : ""}><summary><span>${esc(riassunto())}</span><b>Cambia</b></summary><div class="si-com">${g.length > 1 ? campo("Giorno", chips(giorno, giornoAttivo(), "gir-giorno")) : ""}${campo("Partite consigliate", chips(quante, st.scelte ? "" : String(st.n), "gir-n"))}${su ? `<label><span class="et">Schedine</span>${scelta(...schedine.slice(1))}</label>` : ""}${mie.map(([t, az, l, x]) => campo(t, chips(l, x, az))).join("")}</div></details>`;
   }
   const menu = (t, az, l, v) => `<label>${t}${scelta(az, l, v)}</label>`;
   return `<div class="si-cm"><div class="si-md" role="group" aria-label="Versione del metodo">${VERSIONI.map((v) => `<button type="button" class="${st.versione === v ? "on" : ""}" aria-pressed="${st.versione === v}" title="${esc(TITOLI[v][1])}" data-az="gir-versione" data-v="${v}">${TITOLI[v][0]}</button>`).join("")}</div>

@@ -27,6 +27,7 @@ button:hover:not(:disabled){border-color:var(--accento);background-color:var(--h
 button:active:not(:disabled){transform:translateY(1px);border-bottom-color:var(--accento)}
 button:disabled{opacity:.45;cursor:default}
 input,select{padding:8px 10px;min-width:0}
+::placeholder{color:var(--muted);opacity:1}
 :focus-visible{outline:2px solid var(--accento);outline-offset:2px}
 h1,h2,h3,h4,p,ul{margin:0}
 h1{font-size:17px;letter-spacing:-.01em}h2{font-size:17px}h3{font-size:15px}h4{font-size:13px}
@@ -132,6 +133,9 @@ small,.s,.aiuto,.nota{font-size:12px;color:var(--muted)}
 .intestazione .giorni{align-self:center;gap:0}.giorni .chip{border-radius:0;margin-left:-1px;font-family:var(--stretto);font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:12.5px}.giorni .chip:first-child{border-radius:3px 0 0 3px}.giorni .chip:last-child{border-radius:0 3px 3px 0}
 .chip{padding:4px 12px;border-radius:3px}
 .chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+/* un pulsante gia' scuro resta scuro sotto il mouse: senza, la scritta chiara finisce sul fondo chiaro di button:hover */
+.chip.on:hover:not(:disabled),.pan-tabs .on:hover:not(:disabled){background-color:var(--primario-h);border-color:var(--primario-h)}
+.pericolo:hover:not(:disabled){background-color:var(--rosso);border-color:var(--ink)}
 .chip.on small{color:inherit}
 .chip.doppio{display:inline-flex;padding:0;border:1px solid var(--line);overflow:hidden}
 .chip.doppio button{border:0;border-radius:0;padding:4px 10px;background:none}.chip.doppio button+button{padding:4px 9px 4px 2px}
@@ -157,9 +161,10 @@ th:has(.th){padding:0}
 th[aria-sort] .fr{opacity:1;color:var(--ink)}th[aria-sort] .th{color:var(--ink)}
 th.num,td.num{text-align:center}
 th.num .th{justify-content:center}
-tbody tr:nth-child(even) td{background:var(--alt)}
-tbody tr:hover td{background:var(--hover)}
-tbody tr.sel td{background:var(--sel)}
+/* solo il colore: la barra della probabilita' (td.barra) e' un'immagine di sfondo e deve restare */
+tbody tr:nth-child(even) td{background-color:var(--alt)}
+tbody tr:hover td{background-color:var(--hover)}
+tbody tr.sel td{background-color:var(--sel)}
 td.num{font:600 15px var(--stretto);white-space:nowrap}
 td.date{white-space:nowrap;font:600 14px var(--stretto);width:1%}
 td.squadra{white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis}
@@ -270,7 +275,7 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .filtri-bollini{margin-bottom:4px}
 .metr{display:flex;gap:12px;white-space:nowrap}
 .metr .m{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
-.metr small{font:600 10px var(--stretto);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.metr small{font:600 11px var(--stretto);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .metr b,.metr .m>span{font:700 17px/1.1 var(--stretto)}
 .bollini{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
 .bol{padding:0 6px;border-radius:2px;font:700 11px/1.5 var(--stretto);text-transform:uppercase;letter-spacing:.04em;background:transparent;border:1px solid var(--line);color:var(--muted)}
@@ -286,7 +291,7 @@ tr.riga-dett td{background:var(--alt)}
 .oggi-tab{margin-top:4px}
 .oggi-tab td{padding:6px 8px}
 .oggi-tab td.pos-c{width:1%;padding:6px 2px}.oggi-tab .sc-pos{margin:0}
-.oggi-tab td.due{white-space:nowrap}
+.oggi-tab th:last-child,.oggi-tab td:last-child{padding-right:12px}
 .oggi-tab td.due small{max-width:none;white-space:normal;overflow:visible;display:block;margin-top:1px}
 .oggi-tab .bol,.oggi-tab .badge{white-space:nowrap}
 .oggi-tab td.due .bol{margin-left:4px;vertical-align:1px}
@@ -296,6 +301,8 @@ tr.riga-dett td{background:var(--alt)}
 .oggi-schede{display:none}
 @media (max-width:1099px){.oggi-tab{display:none}.oggi-schede{display:flex}}
 tr.riga-dett .numeri{margin-bottom:6px}
+/* con il pannello aperto su uno schermo stretto lo storico va a capo, cosi' Quota e Valore restano visibili */
+@media (min-width:1200px) and (max-width:1399px){body:not(.senza-pannello) .oggi-tab .fiducia{display:block;margin:2px 0 0;white-space:normal}body:not(.senza-pannello) .oggi-tab td{padding-inline:5px}body:not(.senza-pannello) .oggi-tab td.num{font-size:15px}}
 @media (max-width:1100px){.oggi-griglia{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:700px){
   /* barra della strategia su due righe: nome e Modifica sopra, criteri sotto (vanno a capo) */
@@ -315,9 +322,10 @@ tr.riga-dett .numeri{margin-bottom:6px}
 .sommario.allerta .sommario-dati{color:var(--gia);font-weight:700}
 /* pannello */
 .pan-testa{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:2px solid var(--filo);position:sticky;top:0;background:var(--card);z-index:2}
-.pan-tabs{display:flex;gap:4px;flex:1}
-.pan-tabs button{border:0;background:none;padding:6px 9px;font-weight:600;color:var(--muted)}
-.pan-tabs button{font:700 14px var(--stretto);text-transform:uppercase;letter-spacing:.05em;border-radius:0}
+.pan-tabs{display:flex;gap:2px;flex:1;min-width:0}
+.pan-tabs button{border:0;background:none;padding:6px 7px;font-weight:600;color:var(--muted)}
+.pan-tabs button{font:700 13px var(--stretto);text-transform:uppercase;letter-spacing:.03em;border-radius:0;white-space:nowrap}
+.pan-tabs .pill{min-width:0;padding:0 5px;font-size:12px}
 .pan-tabs .on{background:var(--ink);color:var(--card)}
 .pan-corpo{padding:12px;display:flex;flex-direction:column;gap:10px}
 .gamba{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line2)}
@@ -586,13 +594,14 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 #par-corpo details.altro{border-bottom:1px solid var(--line2)}#par-corpo details.altro summary{padding:9px 0;font-size:13px;color:var(--ink);font-weight:600}
 #par-corpo details.altro .numeri{margin-bottom:10px}
 /* menu delle sezioni: sottotitoli per tipo (Esito, Gol, Corner...) */
-.gruppo h5.sotto{margin:8px 0 2px;padding:0 10px;font:600 10px var(--stretto);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.gruppo h5.sotto{margin:8px 0 2px;padding:0 10px;font:600 11px var(--stretto);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .gruppo h4+h5.sotto{margin-top:2px}
 
 /* filtro per campionato: pulsante in alto, striscia sopra la pagina, foglio con l'elenco */
 .top .leghe-btn{display:inline-flex;align-items:center;gap:6px}
 .top .leghe-btn .ico{font-size:17px}
 .top .leghe-btn.on{background:var(--top-ink);color:var(--top);border-color:var(--top-ink)}
+.top .leghe-btn.on:hover:not(:disabled){background:var(--card);border-color:var(--card)}
 .top .leghe-btn.on .pill{background:var(--top);color:var(--top-ink)}
 .striscia-leghe{margin:0 0 12px}
 .striscia-leghe.vuota,.lg-tel{display:none}
@@ -781,4 +790,37 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 @media(max-width:700px){
   .gi-p{grid-template-columns:22px 38px minmax(0,1fr)}.gi-p input[type=checkbox]{width:20px;height:20px}.gi-q{grid-column:1/-1;grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.gi-q input{font-size:16px;min-height:38px}
   .gi-b li{padding:4px 0}.gi-b footer button{min-height:42px}
+}
+/* Tutte le partite: "≈" e corsivo dicono gia' che la quota e' calcolata; la sigla resta per i lettori di schermo */
+.tutte-tab .calc{position:absolute;width:1px;height:1px;margin:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
+.tutte-tab .q-calc{position:relative}
+@media (min-width:1200px){
+  .tutte-tab td{padding:4px 6px}.tutte-tab .cl-l{line-height:1.3}
+  .senza-pannello .tutte-tab td.due{max-width:260px}.senza-pannello .tutte-tab td.due small{max-width:250px}
+  .senza-pannello .tutte-tab td.xg small{max-width:none;white-space:nowrap}
+  .senza-pannello .tutte-tab .pron-t{max-width:none}.senza-pannello .tutte-tab .pron-t small{white-space:nowrap}
+}
+/* Salvate: un titolo per ogni stato */
+.salv-gr{margin-top:6px;padding-bottom:5px;border-bottom:2px solid var(--filo);font:700 14px var(--stretto);text-transform:uppercase;letter-spacing:.05em}
+.salv-gr+.aiuto{margin-bottom:-4px}
+.tel{display:none}
+/* telefono: prima le partite, poi i comandi */
+@media (max-width:700px){
+  .tel{display:block}.lungo,.no-tel-col{display:none!important}
+  /* campionati: il pulsante in alto, come sul PC, ma con la sola icona; la striscia resta solo col filtro acceso */
+  .top .leghe-btn{display:inline-flex;justify-content:center;padding:4px 10px}.top .leghe-btn .ico{width:20px;height:20px}.top .leghe-btn>span{display:none}
+  .top{gap:6px}.cerca-box input{padding:6px 8px}
+  .striscia-leghe.vuota{display:none}
+  .top:has(#cerca:focus) .icona,.top:has(#cerca:focus) .leghe-btn{display:none}
+  #v-oggi .intestazione h2,#v-oggi .intestazione .conteggio,#v-oggi .intestazione .grow,.cos-sistema .intestazione,.cos-girevole .intestazione{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #v-oggi .giorni .chip{padding:6px 11px}
+  .sommario:not(.allerta) .sommario-dati,.strat-criteri{display:none}
+  .filtri-bollini .chip.zero{display:none}
+  .si-var{gap:0}.si-var button{border-radius:0;margin:0 -1px -1px 0;padding:6px 4px}
+  .rias{background:var(--card);border:1px solid var(--filo);border-radius:3px}
+  .rias>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;cursor:pointer;list-style:none;font-size:13px;line-height:1.3}
+  .rias>summary::-webkit-details-marker{display:none}
+  .rias>summary span{flex:1;min-width:0}.rias>summary b{text-decoration:underline;text-underline-offset:3px}
+  .rias[open]>summary{border-bottom:1px solid var(--line2)}.rias .si-com{padding:10px 12px 12px}
+  .tipi th,.tipi td{padding:6px 5px}
 }

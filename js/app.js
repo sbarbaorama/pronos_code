@@ -1,5 +1,5 @@
 // Avvio dell'app: lettura dei dati, navigazione, ricerca, impostazioni e smistamento degli eventi.
-import { $, esc, ico, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, quandoHtml, plur } from "./ui/base.js";
+import { $, esc, ico, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, quandoHtml, plur, telefono } from "./ui/base.js";
 import { buildSections, nascondiFinite, separaInCorso, inCorso as giocaOra, statoDati, leghePartite, nomeLega } from "./model.js";
 import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
@@ -344,7 +344,7 @@ document.addEventListener("keydown", (e) => {
 // un clic fuori chiude la scheda della partita e il report
 for (const id of ["dlg-partita", "dlg-classifica", "dlg-report"]) $(id).addEventListener("click", (e) => { if (e.target === $(id)) $(id).close(); });
 $("dlg-report").addEventListener("close", () => { $("rep-frame").srcdoc = ""; });
-matchMedia("(max-width:700px)").addEventListener("change", () => { render.calcolato = null; render(); }); // anche Crea bolletta cambia forma, non solo i risultati
+matchMedia("(max-width:700px)").addEventListener("change", () => { invitoCerca(); render.calcolato = null; render(); }); // anche Crea bolletta cambia forma, non solo i risultati
 matchMedia("(min-width:1200px)").addEventListener("change", () => { document.body.classList.remove("pannello-aperto"); render(); });
 
 // Con la pagina nascosta non si legge niente (tranne le richieste aperte, piu' di rado).
@@ -354,7 +354,8 @@ setInterval(() => { giro++; if (richiesteAperte().length && (!document.hidden ||
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ultimaLettura > 60000) { refresh(); controllaRichieste(); } });
 addEventListener("online", () => refresh());
 
-if (!load("pronos.pannello", true)) document.body.classList.add("senza-pannello");
+const invitoCerca = () => { $("cerca").placeholder = telefono() ? "Cerca" : "Cerca squadra o campionato"; };
+invitoCerca();
 ricalcola();
 render();
 const nota = repo().ready ? await leggiCache("ultimo") : null;
