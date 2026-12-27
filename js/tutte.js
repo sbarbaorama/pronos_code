@@ -5,6 +5,7 @@ import { rigaSquadraGen, coppa } from "./classifiche.js";
 import { parole } from "./abbina.js";
 import { FONTI_SENZA_STORICO } from "./builder.js";
 import { modelloCalcio } from "./mercati.js";
+import { leggiMeteo } from "./meteo.js";
 
 // La scelta della VM piu' probabile: i mercati calcolati dall'app (doppia chance, corner...) non fanno da pronostico.
 export const dellaVm = (scelte) => scelte.find((r) => !(r.fonti?.length && r.fonti.every((f) => FONTI_SENZA_STORICO.has(f)))) || null;
@@ -141,7 +142,7 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
         }
       }
       const lega = d.League;
-      return { quando: d.Date, giorno: String(d.Date).slice(0, 10), lega, partita: `${d.Home} - ${d.Away}`, ref: p?.ref || null, v, stima, pron,
+      return { quando: d.Date, giorno: String(d.Date).slice(0, 10), lega, partita: `${d.Home} - ${d.Away}`, ref: p?.ref || null, v, stima, pron, meteo: leggiMeteo(d),
         cl: { c: rigaClassifica(cl, "calcio", lega, d.Home, v.posC), o: rigaClassifica(cl, "calcio", lega, d.Away, v.posO) } };
     }).sort((a, b) => String(a.quando).localeCompare(String(b.quando)) || a.partita.localeCompare(b.partita));
   }

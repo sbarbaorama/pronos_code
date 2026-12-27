@@ -2,7 +2,8 @@
 import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, quandoHtml, plur, spunta, chipCoppe, chipInCorso, soloInCorso, quotaCalc } from "./base.js";
 import { filterRows, nomeGiorno, nomeLega, quanteInCorso } from "../model.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra } from "./colonne.js";
-import { applicaLarghezze } from "./base.js";
+import { applicaLarghezze, ico } from "./base.js";
+import { corto, esteso } from "../meteo.js";
 
 // Colonne per sport: [campo, intestazione, tipo, campo della quota].
 const COLONNE = {
@@ -21,9 +22,9 @@ export function sezioneTutte(sport, righe) {
   const pr = (p) => (p ? [`${p.stima ? "≈" : ""}${p.sel}`, p.mercato || "", conStima(p.stimaP, p.prob), conStima(p.stimaQ, p.quota)] : ["", "", "", ""]);
   const vp = (x) => (x.v !== undefined && x.v !== null ? `${x.v}-${x.p}` : "");
   const def = {
-    calcio: [["Pos. casa", "Pt casa", "G casa", "Pos. ospite", "Pt ospite", "G ospite", "xG casa", "xG ospite", "Goal %", "Over 2.5 %", "1 %", "Q. 1", "X %", "Q. X", "2 %", "Q. 2", "Over 1.5 %", "Q. Over 1.5", "Pronostico", "Mercato", "Prob. %", "Quota"],
+    calcio: [["Pos. casa", "Pt casa", "G casa", "Pos. ospite", "Pt ospite", "G ospite", "xG casa", "xG ospite", "Goal %", "Over 2.5 %", "1 %", "Q. 1", "X %", "Q. X", "2 %", "Q. 2", "Over 1.5 %", "Q. Over 1.5", "Pronostico", "Mercato", "Prob. %", "Quota", "Meteo"],
       (r) => [t(r, "c").pos ?? r.v.posC, t(r, "c").pt, t(r, "c").g, t(r, "o").pos ?? r.v.posO, t(r, "o").pt, t(r, "o").g, r.v.xgC, r.v.xgO, r.v.gg, r.v.o25,
-        ...["p1", "q1", "px", "qx", "p2", "q2", "o15", "qo15"].map((k) => conStima(r.stima.has(k), r.v[k])), ...pr(r.pron)]],
+        ...["p1", "q1", "px", "qx", "p2", "q2", "o15", "qo15"].map((k) => conStima(r.stima.has(k), r.v[k])), ...pr(r.pron), r.meteo ? esteso(r.meteo) : ""]],
     basket: [["Pos. casa", "V-P casa", "In casa", "Pos. ospite", "V-P ospite", "Fuori casa", "Vincente", "Prob. vincente %", "Quota vincente", "Over/Under", "Prob. over/under %", "Quota over/under", "Punti tot."],
       (r) => [t(r, "c").pos, vp(t(r, "c")), t(r, "c").casa, t(r, "o").pos, vp(t(r, "o")), t(r, "o").fuori,
         ...pr(r.vinc).filter((_, i) => i !== 1), ...pr(r.ou).filter((_, i) => i !== 1), r.v.tot]],
@@ -34,6 +35,13 @@ export function sezioneTutte(sport, righe) {
   return { id: `tutte_${sport}`, titolo: "Tutte le partite", sport, tutte: righe, colonne: ["Data", "Lega", "Partita", ...def[0]],
     righe: righe.map((r) => [r.quando, r.lega, r.partita, ...def[1](r)].map(v0)) };
 }
+
+// Meteo previsto (solo calcio): riga corta sotto la partita, con l'avviso se le condizioni sono pesanti; per esteso nella scheda.
+const icoMeteo = (m) => (m.cielo ? ico(m.cielo.icona, m.cielo.testo) : "");
+const avvisoMeteo = (m) => (m.avviso ? ` <span class="meteo-avv">${esc(m.avviso)}</span>` : "");
+const meteoRiga = (m) => (m ? `<small class="meteo" title="${esc(`${m.citta}: ${esteso(m)}${m.avviso ? ` (${m.avviso})` : ""}`)}">${icoMeteo(m)} ${esc(corto(m))}${avvisoMeteo(m)}</small>` : "");
+const meteoScheda = (m) => (m === undefined ? "" : m === null ? '<p class="nota">Meteo non disponibile: il luogo della partita non si trova.</p>'
+  : `<p class="meteo-sc">${icoMeteo(m)} ${esc(esteso(m))}${avvisoMeteo(m)}</p><p class="nota">${esc(m.citta)}${m.ora ? `, previsione delle ${esc(m.ora.slice(11))} del ${esc(m.ora.slice(8, 10))}/${esc(m.ora.slice(5, 7))}` : ""}. Dati <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Non cambia i pronostici.</p>`);
 
 // Chiave della scheda della partita: quella del pool se la partita ha pronostici, altrimenti una propria.
 export const chiaveTutte = (r) => r.ref || `tutte|${r.giorno}|${r.partita}`;
@@ -46,7 +54,7 @@ export function datiTutte(ref) {
   const t = rigaTutte(ref);
   if (!t) return null;
   const { sec: { sport }, r } = t, cols = COLONNE[sport], numerici = cols.filter((c) => ["pct", "xg", "num"].includes(c[2]) && haNumero(r, c));
-  return { r, sport, pron: cols.filter(([k, , t2]) => t2 === "pron" && r[k]).map((c) => `<div class="tutte-pron"><span class="et">${esc(c[1])}</span>${contenuto(sport, r, c)}</div>`).join(""),
+  return { r, sport, meteo: meteoScheda(r.meteo), pron: cols.filter(([k, , t2]) => t2 === "pron" && r[k]).map((c) => `<div class="tutte-pron"><span class="et">${esc(c[1])}</span>${contenuto(sport, r, c)}</div>`).join(""),
     numeri: numerici.length ? `<div class="numeri">${numerici.map((c) => `<div class="${classeTd(c[2])}"><span>${etichetta(r, c)}</span><b>${contenuto(sport, r, c)}</b></div>`).join("")}</div>` : "",
     cl: `<div class="tutte-cl">${contenuto(sport, r, ["cl", "", "cl"], true)}</div>` };
 }
@@ -86,7 +94,7 @@ function contenuto(sport, r, [k, , t, q], conNomi = false) {
   if (t === "pron") return pronHtml(r[k]);
   return "";
 }
-const partita = (r) => `${linkPartita(chiaveTutte(r), r.partita, r.partita)}<small>${quandoHtml(r.quando)} · ${esc(nomeLega(r.lega))}</small>`;
+const partita = (r) => `${linkPartita(chiaveTutte(r), r.partita, r.partita)}<small>${quandoHtml(r.quando)} · ${esc(nomeLega(r.lega))}</small>${meteoRiga(r.meteo)}`;
 const classeTd = (t) => (t === "pct" ? "num pq" : t === "xg" ? "num xg" : t === "num" ? "num" : t === "cl" ? "cl" : t === "pron" ? "pron" : "due");
 
 const valore = (r, k) => ({ partita: r.quando, cl: r.cl.c?.pos ?? r.v.posC, xg: vuota(r.v.xgC) ? null : r.v.xgC + r.v.xgO, pron: r.pron?.prob, vinc: r.vinc?.prob, ou: r.ou?.prob }[k] ?? r.v[k]);
@@ -112,7 +120,7 @@ export function renderTutte(sec) {
   // telefono: riga corta (ora, campionato, partita, il pronostico principale); il resto nella scheda della partita
   const princ = cols.find(([, , t]) => t === "pron");
   const scheda = ({ r }) => `<article class="sc tutte-sc riga-p"><div class="sc-c"><div class="sc-m"><span>${quandoHtml(r.quando)}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
-    <div class="sc-p">${linkPartita(chiaveTutte(r), r.partita, r.partita)}</div>
+    <div class="sc-p">${linkPartita(chiaveTutte(r), r.partita, r.partita)}</div>${meteoRiga(r.meteo)}
     ${princ && r[princ[0]] ? `<div class="tutte-pron">${contenuto(sport, r, princ)}</div>` : ""}</div></article>`;
   const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita in questo giorno.")
     : telefono() ? `<div class="schede">${rows.map(scheda).join("")}</div>`
@@ -120,7 +128,7 @@ export function renderTutte(sec) {
   box.dataset.sec = sec.id;
   box.className = `vista ${sport}`;
   const note = {
-    calcio: "Sotto ogni probabilità c'è la quota; sotto gli xG, la probabilità di Goal e di Over 2.5. In classifica: posizione, punti e partite giocate (passa sopra per la forma).",
+    calcio: "Sotto ogni probabilità c'è la quota; sotto gli xG, la probabilità di Goal e di Over 2.5. In classifica: posizione, punti e partite giocate (passa sopra per la forma). Sotto la partita, il meteo previsto durante il gioco: temperatura, probabilità di pioggia e vento (dati Open-Meteo); non cambia i pronostici.",
     basket: "In classifica: posizione, vinte-perse e il record in casa (per chi gioca in casa) o fuori (per l'ospite).",
     volley: "Sotto ogni probabilità del modello (1 = casa, 2 = ospite) c'è la quota. In classifica: posizione, punti e partite giocate.",
   }[sport];
