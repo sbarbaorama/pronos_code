@@ -4,6 +4,7 @@ import { norm as normA, pulisciLega, trovaAlias } from "./alias.js";
 import { rigaSquadraGen, coppa } from "./classifiche.js";
 import { parole } from "./abbina.js";
 import { FONTI_SENZA_STORICO } from "./builder.js";
+import { modelloCalcio } from "./mercati.js";
 
 // La scelta della VM piu' probabile: i mercati calcolati dall'app (doppia chance, corner...) non fanno da pronostico.
 export const dellaVm = (scelte) => scelte.find((r) => !(r.fonti?.length && r.fonti.every((f) => FONTI_SENZA_STORICO.has(f)))) || null;
@@ -112,7 +113,9 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
       v.xgC = num(d["xG H"]); v.xgO = num(d["xG A"]); v.gg = num(d["GG %"]); v.o25 = num(d["O2.5"]);
       const modello = f ? [num(f["Ens 1%"]), num(f["Ens X%"]), num(f["Ens 2%"])] : s ? [num(s["1 %"]), num(s["X %"]), num(s["2 %"])] : null;
       const x = daXg(v.xgC, v.xgO);
-      if (modello && modello.every((n) => n !== null)) [v.p1, v.px, v.p2] = modello;
+      const { unica, p: pu } = modelloCalcio(d); // con le quote Bet365 l'1-X-2 e' quello di tutta l'app
+      if (unica) [v.p1, v.px, v.p2] = pu.map((n) => Math.round(n * 1000) / 10);
+      else if (modello && modello.every((n) => n !== null)) [v.p1, v.px, v.p2] = modello;
       else if (x) { [v.p1, v.px, v.p2] = [x.p1, x.px, x.p2]; ["p1", "px", "p2"].forEach((c) => stima.add(c)); }
       v.o15 = num(d["O1.5"]);
       if (v.o15 === null && x) { v.o15 = x.o15; stima.add("o15"); }

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { partiteSistema } from "../js/sistema.js";
-import { somma } from "../js/mercati.js";
-import { SCHEDINE, ALTE, GOL, QUOTA_PARI, vince, grigliaQuote, partiteGirevole, bollette, cambiaCasella, quanteAMano, schedineConsigliate, contiGirevole, testoBolletta } from "../js/girevole.js";
+import { somma, griglia, grigliaQuote } from "../js/mercati.js";
+import { SCHEDINE, ALTE, GOL, QUOTA_PARI, vince, partiteGirevole, bollette, cambiaCasella, quanteAMano, schedineConsigliate, contiGirevole, testoBolletta } from "../js/girevole.js";
 import { buildUrl, girevoleParams } from "../js/bankbet.js";
 
 const ESATTI = "E0-0=13;E1-0=8;E0-1=17;E1-1=8;E2-0=8;E0-2=34;E2-1=8.5;E1-2=17;E2-2=17;E3-0=12;E0-3=81;E3-1=13;E1-3=41;E3-2=26;E2-3=41;E3-3=51;E4-0=21;E4-1=23;E4-2=41;E0-4=151";
@@ -20,16 +20,25 @@ test("pari e' la somma dei gol pari, gli altri codici restano quelli del sistema
 });
 
 test("la griglia riproduce le quote tolto il margine; senza una quota non c'e'", () => {
-  const [m] = partite({ Home: "Casa" }), g = grigliaQuote(m), t = 1 / 1.45 + 1 / 4.4 + 1 / 6.5;
+  const g = grigliaQuote(griglia(2, 0.9), (id) => Number(BASE[`Q.${id}`])), t = 1 / 1.45 + 1 / 4.4 + 1 / 6.5;
   vicino(somma(g, () => true), 1);
   vicino(somma(g, (i, j) => i > j), 1 / 1.45 / t, 0.005);
   vicino(somma(g, (i, j) => i + j > 2), 1 / 1.75 / (1 / 1.75 + 1 / 2.1), 0.005);
   vicino(somma(g, (i, j) => !(i && j)), 1 / 1.8 / (1 / 1.8 + 1 / 1.95), 0.005);
-  assert.equal(grigliaQuote(partite({ Home: "Casa", "Q.O3.5": "" })[0]), null);
+  assert.equal(grigliaQuote(griglia(2, 0.9), (id) => (id === "O3.5" ? null : 2)), null);
+  assert.equal(partiteGirevole(partite({ Home: "Casa", "Q.O3.5": "" })).length, 0);
+});
+
+test("Girevole e Sistema: stesse probabilita', e il multi esiti contiene il risultato esatto previsto", () => {
+  // con questi numeri il gruppo piu' probabile in assoluto non sempre contiene il previsto
+  for (const x of partiteGirevole(partite({ Home: "A" }, { Home: "B", "xG H": "2.4", "xG A": "0.6" }, { Home: "C", "xG H": "1.3", "xG A": "0.7" }))) {
+    for (const id of ["1", "O2.5", "NG", x.ruoli.T]) vicino(x.es[id].p, x.m.es[id].p);
+    assert.ok(x.ruoli.M[0] === "M" && vince(x.ruoli.M, ...x.m.esatto[0].split("-").map(Number)));
+  }
 });
 
 test("si consigliano le favorite da 1,20 a 1,65, in casa o fuori; le altre si possono scegliere", () => {
-  const tutte = partiteGirevole(partite({ Home: "Casa" }, { Home: "Fuori", "Q.1": "7", "Q.X": "4.6", "Q.2": "1.35", "Q.1X": "2.7", "Q.X2": "1.08" }, { Home: "Pari", "Q.1": "2.5", "Q.2": "2.8" }, { Home: "Troppo", "Q.1": "1.1" }, { Home: "Senza", "Q.GG": "" })), l = tutte.filter((x) => x.consigliata);
+  const tutte = partiteGirevole(partite({ Home: "Casa" }, { Home: "Fuori", "xG H": "0.9", "xG A": "2", "Q.1": "7", "Q.X": "4.6", "Q.2": "1.35", "Q.1X": "2.7", "Q.X2": "1.08" }, { Home: "Pari", "Q.1": "2.5", "Q.2": "2.8" }, { Home: "Troppo", "Q.1": "1.1" }, { Home: "Senza", "Q.GG": "" })), l = tutte.filter((x) => x.consigliata);
   assert.deepEqual(tutte.map((x) => x.m.casa), ["Troppo", "Fuori", "Casa", "Pari"]);
   assert.deepEqual(l.map((x) => [x.m.casa, x.ruoli.F, x.ruoli.D]), [["Fuori", "2", "X2"], ["Casa", "1", "1X"]]);
   assert.equal(l[0].es.P.q, QUOTA_PARI);

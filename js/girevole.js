@@ -3,7 +3,7 @@
 // favorite, le altre tre si scambiano gli altri pronostici. "Su misura" (codice "multigol") non usa la doppia chance e mescola in ogni bolletta segno,
 // gol, multigol e X: da 4 a 16 bollette, la X solo in alcune. Non sono un sistema: si giocano come multiple separate.
 // I codici dei pronostici sono quelli di js/sistema.js, piu' "P" = pari (somma dei gol pari).
-import { vince as vinceSistema, nomeEsito } from "./sistema.js";
+import { vince as vinceSistema, nomeEsito, conEsatto } from "./sistema.js";
 import { somma } from "./mercati.js";
 
 export const VERSIONI = ["multigol", "originale"];
@@ -61,40 +61,22 @@ export const quanteAMano = (partite, o) => ruoliBollette(o, partite.length).redu
 export const vince = (id, i, j, c = null) => (id === "P" ? (i + j) % 2 === 0 : vinceSistema(id, i, j, c));
 export const nome = (m, id) => (id === "P" ? "Pari" : nomeEsito(m, id));
 
-// La griglia dei risultati della VM riportata a quello che dicono le quote Bet365 tolto il margine: segno, numero di gol e Goal / No Goal si
-// aggiustano a turno finche' tornano tutti. Su 498 partite di dicembre 2026 l'errore e' piu' basso della griglia di partenza su segno, Over 2.5,
-// No Goal e multigol. null se manca una quota.
-export function grigliaQuote(m) {
-  const q = (id) => m.es[id]?.q;
-  if (["1", "X", "2", "GG", "NG", "O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5"].some((id) => !(q(id) > 1))) return null;
-  const quote = (...ids) => { const t = ids.reduce((a, id) => a + 1 / q(id), 0); return ids.map((id) => 1 / q(id) / t); };
-  const o1 = quote("O1.5", "U1.5")[0], o2 = Math.min(o1, quote("O2.5", "U2.5")[0]), o3 = Math.min(o2, quote("O3.5", "U3.5")[0]);
-  const vincoli = [[(i, j) => (i > j ? 0 : i === j ? 1 : 2), quote("1", "X", "2")], [(i, j) => Math.max(0, Math.min(3, i + j - 1)), [1 - o1, o1 - o2, o2 - o3, o3]], [(i, j) => (i && j ? 0 : 1), quote("GG", "NG")]];
-  let g = m.g;
-  for (let giro = 0; giro < 30; giro++) for (const [classe, voluta] of vincoli) {
-    const ora = voluta.map(() => 0);
-    g.forEach((r, i) => r.forEach((p, j) => { ora[classe(i, j)] += p; }));
-    g = g.map((r, i) => r.map((p, j) => { const k = classe(i, j); return ora[k] ? (p * voluta[k]) / ora[k] : 0; }));
-  }
-  const t = somma(g, () => true);
-  return g.map((r) => r.map((p) => p / t));
-}
-
 // Le partite che hanno tutti i pronostici che servono: [{m, g, consigliata, ruoli: {F, D, ...}, es: {codice: {p, q}}}], dalla favorita piu' probabile.
-// Si consigliano quelle con la favorita a quota da 1,20 a 1,65; le altre si possono scegliere a mano. Le probabilita' vengono dalle quote, non dalla VM.
+// Si consigliano quelle con la favorita a quota da 1,20 a 1,65; le altre si possono scegliere a mano. Le probabilita' sono quelle di tutta l'app
+// (modelloCalcio); senza una delle quote Bet365 la partita non c'e'.
 export function partiteGirevole(partite) {
   const out = [];
   for (const m of partite) {
     const casa = m.es["1"].q <= m.es["2"].q, F = casa ? "1" : "2", D = casa ? "1X" : "X2", qf = m.es[F].q;
     if (!(qf > 1) || !(m.es[D].q > 1)) continue;
-    const g = grigliaQuote(m);
-    if (!g) continue;
+    if (!m.unica) continue;
+    const g = m.g;
     const p = (id) => somma(g, (i, j) => vince(id, i, j));
     const [T, U] = Object.keys(m.es).filter((id) => id[0] === "T" && m.es[id].q >= MULTIGOL[0] && m.es[id].q <= MULTIGOL[1]).map((id) => [id, p(id)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
     if (!U) continue;
     const over = p("O2.5") >= p("NG");
-    // senza multi esiti o corner adatti resta il pronostico che avrebbero sostituito
-    const M = Object.keys(m.es).filter((id) => id[0] === "M" && m.es[id].q >= MULTI_ESITI).map((id) => [id, p(id)]).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "X";
+    // il multi esiti e' il gruppo piu' probabile fra quelli col risultato esatto previsto, come in Sistema; senza multi esiti o corner adatti resta il pronostico che avrebbero sostituito
+    const M = Object.keys(m.es).filter((id) => id[0] === "M" && conEsatto(m, id) && m.es[id].q >= MULTI_ESITI).map((id) => [id, p(id)]).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "X";
     const C = Object.keys(m.es).filter((id) => id.startsWith("C+") && m.es[id].p >= CORNER.p && m.es[id].q >= CORNER.q).sort((a, b) => m.es[b].p - m.es[a].p)[0] ?? T;
     const ruoli = { F, D, X: "X", O: "O2.5", N: "NG", P: "P", G: over ? "O2.5" : "NG", A: over ? "NG" : "O2.5", T, U, M, C };
     out.push({ m, g, consigliata: qf >= FAVORITA[0] && qf <= FAVORITA[1], ruoli, es: Object.fromEntries([...new Set(Object.values(ruoli))].map((id) => [id, { p: id[0] === "C" ? m.es[id].p : p(id), q: id === "P" ? QUOTA_PARI : m.es[id].q }])) });
