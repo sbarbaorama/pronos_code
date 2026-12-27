@@ -757,11 +757,18 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 }
 /* Girevole: partite con le quote, poi le bollette */
 .gi-tb{background:var(--card);border:1px solid var(--line);border-radius:4px}
-.gi-p{display:grid;grid-template-columns:18px 38px minmax(130px,1fr) minmax(0,3fr);gap:10px;align-items:center;padding:7px 10px}.gi-p+.gi-p{border-top:1px solid var(--line2)}
+.gi-p{display:grid;grid-template-columns:18px 38px minmax(110px,1fr) minmax(0,2.8fr);gap:8px;align-items:center;padding:5px 10px}.gi-p+.gi-p{border-top:1px solid var(--line2)}
 .gi-tb time,.gi-al time{font:600 13.5px/1.2 var(--stretto)}.gi-tb time small,.gi-al time small{display:block}
 .gi-n{min-width:0}.gi-n .lk{line-height:1.2;white-space:normal}.gi-n small{display:block}
 .gi-q{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}.gi-q label{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 4px;font-size:12.5px;min-width:0}.gi-q input{width:100%;padding:3px 6px;text-align:right;min-height:0}
-.gi-altre summary{cursor:pointer;font-weight:600;padding:8px 0}.gi-al{display:grid;grid-template-columns:18px 38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);cursor:pointer}.gi-al:hover{background:var(--hover)}
+.gi-tt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 10px;border-bottom:2px solid var(--filo)}.gi-tt b{flex:1 1 auto}.gi-tt button{padding:4px 10px;min-height:0;font-size:13px}.gi-tt .on,.gi-tt .on:hover:not(:disabled){background:var(--ink);color:var(--card);border-color:var(--ink)}
+.gi-w{container-type:inline-size}.gi-due{display:flex;flex-direction:column;gap:12px}.gi-tb{min-width:0}
+/* Il riepilogo sta a destra delle partite e delle bollette quando il pannello laterale e' chiuso o non c'e' */
+@container(min-width:700px){.senza-pannello .gi-due{display:grid;grid-template-columns:minmax(0,1fr) 250px;grid-template-rows:auto 1fr;align-items:start}.senza-pannello .gi-due .si-tel{grid-column:2;grid-row:1/3;position:sticky;top:108px;padding:10px 12px}.senza-pannello .gi-due .si-ri{gap:7px}.senza-pannello .gi-due .si-sp b{font-size:28px}.senza-pannello .gi-bo{grid-column:1;grid-row:2}
+@media(max-width:1199px){.gi-due{display:grid;grid-template-columns:minmax(0,1fr) 250px;grid-template-rows:auto 1fr;align-items:start}.gi-due .si-tel{grid-column:2;grid-row:1/3;position:sticky;top:108px;padding:10px 12px}.gi-due .si-ri{gap:7px}.gi-due .si-sp b{font-size:28px}.gi-bo{grid-column:1;grid-row:2}}}
+@media(min-width:701px){.gi-q b{flex:1 0 100%}.gi-q small{font-size:11px}.gi-q input{flex:1 1 40px;width:0;padding:2px 3px;font-size:13px}.gi-n small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.gi-altre{background:var(--sel);border-bottom:2px solid var(--filo);padding:8px 10px}#gir-lista{max-height:260px;overflow:auto;margin-top:6px}
+.gi-al{display:grid;grid-template-columns:18px 38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);cursor:pointer}.gi-al:hover{background:var(--hover)}
 .gi-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:8px}
 .gi-b{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .gi-b header{display:flex;gap:8px;align-items:baseline;border-bottom:2px solid var(--filo);padding-bottom:5px}.gi-b header b{font:700 20px/1 var(--stretto)}.gi-b header span{flex:1;font-size:13px;color:var(--muted)}.gi-b i{font-style:normal;font:700 14px var(--stretto)}
