@@ -25,6 +25,7 @@ const formaAttiva = () => (st.modo === "copertura" ? st.formaCop : st.forma);
 const nFisse = () => Math.min(st.f, st.n - 1);
 const attivo = () => state.vista === "costruttore" && state.creaModo === "sistema";
 export const sistemaAttivo = attivo;
+export const girevoleAttivo = () => state.vista === "costruttore" && state.creaModo === "girevole";
 const trova = (ref) => partite.find((m) => m.ref === ref);
 // La scelta delle coppie prova molte combinazioni e serve piu' volte a ogni disegno: si rifa' solo se cambiano dati, partite o modo.
 let memoria = { chi: null, lista: [] };
@@ -71,9 +72,9 @@ const stimata = (m, id) => /^[MT]/.test(id) && !quotaMia(m, id); // multi esiti 
 const quotaTesto = (m, id) => { const q = quota(m, id); return q ? `${stimata(m, id) ? "≈" : ""}${fmtN(q)}` : "–"; };
 const gambe = (s = scelte()) => partite.filter((m) => s[m.ref]?.ids.length).map((m) => { const ids = tuttiGliIds(m, s[m.ref]); return { m, ids, quote: ids.map((id) => quota(m, id)) }; });
 
-const pct = (p) => (p === null ? "–" : p <= 0 ? "mai" : p > 0.995 && p < 1 - 1e-9 ? "oltre 99%" : p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.01 ? `${fmtN(p * 100, 1)}%` : `1 su ${Math.round(1 / p).toLocaleString("it-IT")}`);
-const euro = (v) => (v === null ? "–" : `${v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
-const punti = (t) => esc(t.replaceAll(" / ", " · "));
+export const pct = (p) => (p === null ? "–" : p <= 0 ? "mai" : p > 0.995 && p < 1 - 1e-9 ? "oltre 99%" : p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.01 ? `${fmtN(p * 100, 1)}%` : `1 su ${Math.round(1 / p).toLocaleString("it-IT")}`);
+export const euro = (v) => (v === null ? "–" : `${v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
+export const punti = (t) => esc(t.replaceAll(" / ", " · "));
 
 // --- una partita -------------------------------------------------------------------------------
 function griglia(m, a) {
@@ -183,7 +184,7 @@ function htmlComandi(g) {
 }
 
 // --- riepilogo ---------------------------------------------------------------------------------
-const barra = (t, p) => `<div class="si-b"><div><span>${t}</span><b>${pct(p)}</b></div><u><i style="width:${p > 0 ? Math.max(p * 100, 0.6) : 0}%"></i></u></div>`;
+export const barra = (t, p) => `<div class="si-b"><div><span>${t}</span><b>${pct(p)}</b></div><u><i style="width:${p > 0 ? Math.max(p * 100, 0.6) : 0}%"></i></u></div>`;
 export function htmlRiepilogo() {
   const g = gambe(), c = conti(g, st.cent);
   if (!g.length) return '<div class="si-ri"><h3>Il tuo sistema</h3><p class="muted">Scegli le partite e i loro pronostici.</p></div>';
@@ -250,11 +251,11 @@ function barraTel() {
   return `<button type="button" class="si-barra" data-az="sis-giu"><span><small>${plur(c.partite, "partita", "partite")} · ${plur(c.colonne, "colonna", "colonne")}</small>Spesa ${euro(c.spesa)}</span><span><small>incasso massimo</small>${euro(c.colonne ? c.max : null)}</span></button>`;
 }
 
-// Le due schede di Crea bolletta. Su schermo largo, entrando in Sistema, il pannello a destra mostra il riepilogo.
-export const htmlSchede = () => `<div class="si-schede" role="tablist" aria-label="Tipo di bolletta">${[["multipla", "Multipla"], ["sistema", "Sistema"]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${state.creaModo === k}" class="${state.creaModo === k ? "on" : ""}" data-az="crea-modo" data-v="${k}">${t}</button>`).join("")}</div>`;
-// Da chiamare prima di disegnare il pannello: la scheda "sistema" esiste solo qui.
+// Le schede di Crea bolletta. Su schermo largo, entrando in Sistema o in Girevole, il pannello a destra mostra il riepilogo.
+export const htmlSchede = () => `<div class="si-schede" role="tablist" aria-label="Tipo di bolletta">${[["multipla", "Multipla"], ["sistema", "Sistema"], ["girevole", "Girevole"]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${state.creaModo === k}" class="${state.creaModo === k ? "on" : ""}" data-az="crea-modo" data-v="${k}">${t}</button>`).join("")}</div>`;
+// Da chiamare prima di disegnare il pannello: la scheda "sistema", con il riepilogo di Sistema o di Girevole, esiste solo qui.
 export function sistemaPannello() {
-  if (attivo()) { if (primaScheda === null) { primaScheda = state.scheda === "sistema" ? "multipla" : state.scheda; if (matchMedia("(min-width:1200px)").matches) state.scheda = "sistema"; } return; }
+  if (attivo() || girevoleAttivo()) { if (primaScheda === null) { primaScheda = state.scheda === "sistema" ? "multipla" : state.scheda; if (matchMedia("(min-width:1200px)").matches) state.scheda = "sistema"; } return; }
   if (state.scheda === "sistema") state.scheda = primaScheda || "multipla";
   primaScheda = null;
 }

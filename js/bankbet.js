@@ -54,7 +54,15 @@ function sceltaSistema(m, id) {
   if (id[0] === "C") return { m: "Corner", s: nomeEsito(m, id) };
   if (id === "GG" || id === "NG") return { m: "Goal/No goal", s: nomeEsito(m, id) };
   if (/^[OU]/.test(id)) return { m: "Over/Under", s: nomeEsito(m, id) };
+  if (id === "P") return { m: "Pari/Dispari", s: "Pari" };
   return { m: id.length === 1 ? "1X2" : "Doppia chance", s: id }; // 1, X, 2, 1X, X2, 12
+}
+// Una delle 12 bollette del metodo girevole: gambe = [{m, id, quota, p, stimata}], n = numero della bolletta, euro = puntata, prob = probabilita'.
+export function girevoleParams(gambe, n, euro, prob) {
+  const legs = gambe.map(({ m, id, quota }) => { const x = sceltaSistema(m, id); return { e: m.partita, m: x.m, s: x.s, o: quota, q: m.quando, sp: "Calcio", l: m.lega }; });
+  const p = slipParams(legs, new Date(), euro), giorno = p.date;
+  return { ...p, book: "Sisal", ev: `Girevole ${giorno.slice(8, 10)}/${giorno.slice(5, 7)}, bolletta ${n} di 12`, prob: String(Math.round(prob * 1000) / 10), tags: "girevole app",
+    note: gambe.some((g) => g.stimata) ? "alcune quote sono stimate: correggile con quelle di Sisal" : "" };
 }
 // Parametri per un sistema: gambe = [{m, ids, quote}], cent = euro a colonna, stimata(m, id) = quota non del bookmaker, vincere = probabilita' di
 // almeno una colonna. Una quota mancante parte come 0 e si scrive in BankBet.
