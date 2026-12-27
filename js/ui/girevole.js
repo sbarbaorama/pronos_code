@@ -5,7 +5,7 @@ import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { buildUrl, girevoleParams } from "../bankbet.js";
 import { partiteSistema } from "../sistema.js";
-import { VERSIONI, QUANTE, SCHEDINE, ALTE, GOL, MIN_BOLLETTA, ruoliDi, nome, partiteGirevole, calcolate as bolletteCalcolate, cambiaCasella, quanteAMano, contiGirevole, testoBolletta } from "../girevole.js";
+import { VERSIONI, QUANTE, SCHEDINE, ALTE, GOL, MIN_BOLLETTA, ruoliDi, nome, partiteGirevole, calcolate as bolletteCalcolate, cambiaCasella, quanteAMano, schedineConsigliate, contiGirevole, testoBolletta } from "../girevole.js";
 import { pct, euro, punti, barra } from "./sistema.js";
 
 const TITOLI = { multigol: ["Su misura", "scegli tu schedine e pronostici"], originale: ["Originale", "le 12 bollette del tuo Excel"] };
@@ -13,8 +13,8 @@ const NOMI_ALTE = { X: "X", M: "Multi esiti" }, NOMI_GOL = { T: "Multigol", A: "
 const MAX = Math.max(...QUANTE), MIN = Math.min(...QUANTE);
 
 // Quello che si ricorda nel browser. scelte = partite messe a mano, null = quelle proposte; quote = quelle di Sisal, per partita e pronostico;
-// mano = caselle delle bollette cambiate a mano; inviate = bollette gia' aperte in BankBet.
-const st = { versione: VERSIONI[0], n: 7, giorno: null, euro: 1, schedine: 7, alta: ALTE[0], gol: GOL[0], scelte: null, quote: {}, mano: {}, inviate: [], ...load("pronos.girevole", {}) };
+// tante = schedine scelte a mano, null = quelle consigliate; mano = caselle delle bollette cambiate a mano; inviate = bollette gia' aperte in BankBet.
+const st = { versione: VERSIONI[0], n: 7, giorno: null, euro: 1, tante: null, alta: ALTE[0], gol: GOL[0], scelte: null, quote: {}, mano: {}, inviate: [], ...load("pronos.girevole", {}) };
 const salva = () => save("pronos.girevole", st);
 let partite = [], calcolate = -1, cerca = "", elenco = false; // tutte le partite ancora da giocare, dalla favorita piu' probabile; elenco: quello delle altre partite e' aperto
 
@@ -50,7 +50,15 @@ const mia = (x, id) => st.quote[x.m.ref]?.[id] ?? null;
 const quota = (x, id) => mia(x, id) ?? x.es[id].q;
 const stimata = (x, id) => /^[PTM]/.test(id) && !mia(x, id); // Bet365 non da' alla VM le quote di pari, multigol e multi esiti
 const testoQuota = (x, id) => `${stimata(x, id) ? "≈" : ""}${fmtN(quota(x, id))}`;
-const conti = (g = giocate()) => contiGirevole(g, st, quota, st.euro);
+// Quante schedine conviene giocare con queste partite e queste quote: si ricalcola solo se cambiano.
+let consiglio = { chiave: "", n: 0 };
+function consigliate(g) {
+  const chiave = JSON.stringify([st.alta, st.gol, g.map((x) => [x.m.ref, x.ruoli, Object.keys(x.es).map((id) => [quota(x, id), x.es[id].p])])]);
+  if (consiglio.chiave !== chiave) consiglio = { chiave, n: schedineConsigliate(g, { ...st, versione: "multigol" }, quota) };
+  return consiglio.n;
+}
+const opzioni = (g) => ({ ...st, schedine: st.tante ?? consigliate(g) });
+const conti = (g = giocate()) => contiGirevole(g, opzioni(g), quota, st.euro);
 const firma = (g, b) => g.map((x, k) => `${x.m.ref}=${b.ids[k]}`).join("|");
 
 // --- pagina ------------------------------------------------------------------------------------
@@ -85,7 +93,7 @@ export function htmlRiepilogoGirevole() {
     doppia > 0 && `Le bollette ${chiavi.indexOf(chiavi[doppia]) + 1} e ${doppia + 1} sono uguali.`,g.length < MIN && `Con ${plur(g.length, "partita", "partite")} le bollette si somigliano troppo: ne servono almeno ${MIN}.`,
     st.euro < MIN_BOLLETTA && `Sotto ${euro(MIN_BOLLETTA)} a bolletta: è il minimo di Sisal per una multipla.`].filter(Boolean);
   return `<div class="si-ri"><h3>Le tue ${v.length} bollette</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>€ a bolletta<input inputmode="decimal" autocomplete="off" data-cambia="gir-euro" value="${fmtN(st.euro)}"></label></div>
-    <p class="muted">${plur(g.length, "partita", "partite")}, ${v.length} multiple separate</p>${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
+    <p class="muted">${plur(g.length, "partita", "partite")}, ${v.length} multiple separate</p>${st.versione === "originale" || g.length < MIN ? "" : `<p class="muted">${consigliate(g) === v.length ? `${v.length} è il numero consigliato` : `Il numero consigliato è ${consigliate(g)}`} per riprendere più spesso la spesa.</p>`}${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
     <h3>Quanto è probabile</h3>${barra("Vincere almeno una bolletta", c.almenoUna)}${barra("Riprendere la spesa", c.riprende)}${barra("Incassare 5 volte la spesa", c.cinque)}
     <div class="si-max"><span>In media torna<small>per ogni euro giocato</small></span><b class="${c.torna < 1 ? "neg" : "pos"}">${euro(c.torna)}</b></div>
     <div class="si-max"><span>Vincita di una bolletta</span><b>${euro(Math.min(...v))} – ${euro(Math.max(...v))}</b></div>
@@ -96,16 +104,18 @@ const chips = (l, sel, az) => `<div class="chips">${l.map(([v, t]) => `<button t
 function htmlComandi() {
   const g = giorni(), giorno = [["", "Tutti"], ...g.map((x) => [x, nomeGiorno(x)])], quante = QUANTE.map((n) => [String(n), String(n)]);
   const su = st.versione !== "originale";
-  const mie = su ? [["Schedine", "gir-schedine", SCHEDINE.map((k) => [String(k), String(k)]), String(st.schedine)], ["Quota alta", "gir-alta", ALTE.map((k) => [k, NOMI_ALTE[k]]), st.alta], ["Gol o corner", "gir-gol", GOL.map((k) => [k, NOMI_GOL[k]]), st.gol]] : [];
+  const schedine = ["Schedine", "gir-schedine", [["", `Consigliate (${consigliate(giocate())})`], ...SCHEDINE.map((k) => [String(k), String(k)])], String(st.tante ?? "")];
+  const mie = su ? [["Quota alta", "gir-alta", ALTE.map((k) => [k, NOMI_ALTE[k]]), st.alta], ["Gol o corner", "gir-gol", GOL.map((k) => [k, NOMI_GOL[k]]), st.gol]] : [];
+  const scelta = (az, l, v) => `<select data-cambia="gir-menu" data-a="${az}">${l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
   if (telefono()) {
     const campo = (t, h) => `<div><span class="et">${t}</span>${h}</div>`;
     return `<div class="intestazione"><h2>Bollette girevoli</h2><span class="conteggio">calcio</span></div>
       <div class="si-var gi-var">${VERSIONI.map((v) => `<button type="button" class="${st.versione === v ? "on" : ""}" aria-pressed="${st.versione === v}" data-az="gir-versione" data-v="${v}"><b>${TITOLI[v][0]}</b></button>`).join("")}</div>
-      <div class="si-com">${g.length > 1 ? campo("Giorno", chips(giorno, giornoAttivo(), "gir-giorno")) : ""}${campo("Partite consigliate", chips(quante, st.scelte ? "" : String(st.n), "gir-n"))}${mie.map(([t, az, l, x]) => campo(t, chips(l, x, az))).join("")}</div>`;
+      <div class="si-com">${g.length > 1 ? campo("Giorno", chips(giorno, giornoAttivo(), "gir-giorno")) : ""}${campo("Partite consigliate", chips(quante, st.scelte ? "" : String(st.n), "gir-n"))}${su ? `<label><span class="et">Schedine</span>${scelta(...schedine.slice(1))}</label>` : ""}${mie.map(([t, az, l, x]) => campo(t, chips(l, x, az))).join("")}</div>`;
   }
-  const menu = (t, az, l, v) => `<label>${t}<select data-cambia="gir-menu" data-a="${az}">${l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+  const menu = (t, az, l, v) => `<label>${t}${scelta(az, l, v)}</label>`;
   return `<div class="si-cm"><div class="si-md" role="group" aria-label="Versione del metodo">${VERSIONI.map((v) => `<button type="button" class="${st.versione === v ? "on" : ""}" aria-pressed="${st.versione === v}" title="${esc(TITOLI[v][1])}" data-az="gir-versione" data-v="${v}">${TITOLI[v][0]}</button>`).join("")}</div>
-    ${g.length > 1 ? menu("Giorno", "gir-giorno", giorno, giornoAttivo()) : ""}${menu("Partite", "gir-n", st.scelte ? [["", "a mano"], ...quante] : quante, st.scelte ? "" : String(st.n))}${mie.map(([t, az, l, x]) => menu(t, az, l, x)).join("")}${su ? "" : `<span class="muted">${esc(TITOLI.originale[1].replace(/^./, (x) => x.toUpperCase()))}.</span>`}</div>`;
+    ${g.length > 1 ? menu("Giorno", "gir-giorno", giorno, giornoAttivo()) : ""}${menu("Partite", "gir-n", st.scelte ? [["", "a mano"], ...quante] : quante, st.scelte ? "" : String(st.n))}${su ? menu(...schedine) : ""}${mie.map(([t, az, l, x]) => menu(t, az, l, x)).join("")}${su ? "" : `<span class="muted">${esc(TITOLI.originale[1].replace(/^./, (x) => x.toUpperCase()))}.</span>`}</div>`;
 }
 
 // Le altre partite del giorno, prima le consigliate e poi in ordine di orario: da qui si cambiano o si scelgono da zero.
@@ -121,7 +131,7 @@ export function renderGirevole(forza = false) {
   if (!box || (!forza && box.contains(a) && a.tagName === "INPUT" && a.type !== "checkbox")) return; // l'utente sta scrivendo
   leggi();
   if (!partite.length) { box.innerHTML = state.caricamento ? scheletro() : vuoto("Nessuna partita di calcio con le quote che servono."); return; }
-  const g = giocate(), c = conti(g), aMano = !!st.scelte, mano = quanteAMano(g, st), prima = bolletteCalcolate(g, st);
+  const g = giocate(), c = conti(g), aMano = !!st.scelte, mano = quanteAMano(g, opzioni(g)), prima = bolletteCalcolate(g, opzioni(g));
   const poche = !aMano && g.length < st.n ? `<div class="giallo">Ci sono solo ${plur(g.length, "partita consigliata", "partite consigliate")}${giornoAttivo() ? " in questo giorno: prova «Tutti» o aggiungine altre" : ": aggiungine altre dall'elenco"}.</div>` : "";
   box.innerHTML = `${htmlComandi()}${poche}<div class="gi-w"><div class="gi-due"><div class="gi-tb"><div class="gi-tt"><b>${aMano ? "Partite scelte da te" : "Partite consigliate"}: ${g.length}</b>
       ${aMano ? '<button type="button" data-az="gir-rifai">Torna alle consigliate</button>' : ""}${g.length ? '<button type="button" data-az="gir-zero">Scegli da zero</button>' : ""}<button type="button" class="${elenco ? "on" : ""}" aria-expanded="${elenco}" data-az="gir-elenco">Aggiungi partite</button></div>
@@ -147,11 +157,12 @@ function ridisegna(el = null) {
 azioni["gir-versione"] = (d, el) => { st.versione = d.v; ridisegna(el); };
 azioni["gir-giorno"] = (d, el) => { st.giorno = d.v; st.scelte = null; ridisegna(el); };
 azioni["gir-n"] = (d, el) => { if (!d.v) return; st.n = Number(d.v); st.scelte = null; ridisegna(el); };
-azioni["gir-schedine"] = (d, el) => { st.schedine = Number(d.v); ridisegna(el); };
+azioni["gir-schedine"] = (d, el) => { st.tante = d.v ? Number(d.v) : null; ridisegna(el); };
 azioni["gir-alta"] = (d, el) => { st.alta = d.v; ridisegna(el); };
 azioni["gir-gol"] = (d, el) => { st.gol = d.v; ridisegna(el); };
 azioni["gir-calcolate"] = (d, el) => {
-  for (const x of giocate()) for (let b = 0; b < 12; b++) st.mano = cambiaCasella(st.mano, st, x.m.ref, b, null);
+  const o = opzioni(giocate());
+  for (const x of giocate()) for (let b = 0; b < SCHEDINE.at(-1); b++) st.mano = cambiaCasella(st.mano, o, x.m.ref, b, null);
   ridisegna(el);
 };
 azioni["gir-rifai"] = (d, el) => { st.scelte = null; elenco = false; cerca = ""; ridisegna(el); };
@@ -166,9 +177,12 @@ cambi["gir-partita"] = (d, el) => {
   if (!el.checked) elenco = true; // tolta una partita, serve l'elenco per metterne un'altra
   ridisegna(el);
 };
+// Dopo una modifica o un invio il numero di schedine non cambia piu' da solo: le bollette devono restare quelle.
+const ferma = (o) => { if (o.versione !== "originale") st.tante = o.schedine; };
 cambi["gir-casella"] = (d, el) => {
-  const g = giocate(), n = Number(d.n), k = g.findIndex((x) => x.m.ref === d.ref);
-  if (k >= 0) st.mano = cambiaCasella(st.mano, st, d.ref, n, el.value === bolletteCalcolate(g, st)[n][k] ? null : el.value);
+  const g = giocate(), n = Number(d.n), k = g.findIndex((x) => x.m.ref === d.ref), o = opzioni(g);
+  ferma(o);
+  if (k >= 0) st.mano = cambiaCasella(st.mano, o, d.ref, n, el.value === bolletteCalcolate(g, o)[n][k] ? null : el.value);
   ridisegna(el);
 };
 // Una quota appena scritta: si aspetta che il fuoco sia passato alla casella dopo, cosi' con Tab se ne scrivono tante di fila.
@@ -190,6 +204,7 @@ azioni["gir-invia"] = (d, el) => {
   const g = giocate(), n = Number(d.n), lista = conti(g).lista, b = lista[n];
   if (g.length < 2 || firma(g, { ids: g.map(() => "") }) !== prima) { toast("Una partita è già iniziata: controlla le bollette aggiornate"); ridisegna(); return; }
   window.open(buildUrl(girevoleParams(g.map((x, k) => ({ m: x.m, id: b.ids[k], quota: quota(x, b.ids[k]), stimata: stimata(x, b.ids[k]) })), n + 1, lista.length, st.euro, b.p)), "_blank", "noopener");
+  ferma(opzioni(g));
   st.inviate = [...new Set([...st.inviate, firma(g, b)])];
   ridisegna(el);
 };

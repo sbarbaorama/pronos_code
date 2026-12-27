@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { partiteSistema } from "../js/sistema.js";
 import { somma } from "../js/mercati.js";
-import { ALTE, GOL, QUOTA_PARI, vince, grigliaQuote, partiteGirevole, bollette, cambiaCasella, quanteAMano, contiGirevole, testoBolletta } from "../js/girevole.js";
+import { SCHEDINE, ALTE, GOL, QUOTA_PARI, vince, grigliaQuote, partiteGirevole, bollette, cambiaCasella, quanteAMano, schedineConsigliate, contiGirevole, testoBolletta } from "../js/girevole.js";
 import { buildUrl, girevoleParams } from "../js/bankbet.js";
 
 const ESATTI = "E0-0=13;E1-0=8;E0-1=17;E1-1=8;E2-0=8;E0-2=34;E2-1=8.5;E1-2=17;E2-2=17;E3-0=12;E0-3=81;E3-1=13;E1-3=41;E3-2=26;E2-3=41;E3-3=51;E4-0=21;E4-1=23;E4-2=41;E0-4=151";
@@ -49,8 +49,8 @@ test("originale: le 12 colonne sono quelle del foglio Excel", () => {
   }
 });
 
-test("su misura con 7 o 10 bollette: ogni partita ha tutti e cinque i pronostici, la X una volta sola e in 3 bollette", () => {
-  for (const schedine of [7, 10]) for (const n of [6, 7, 8, 9]) {
+test("su misura da 5 a 16 bollette: ogni partita ha tutti e cinque i pronostici, la X una volta sola e in 3 bollette", () => {
+  for (const schedine of SCHEDINE.slice(1)) for (const n of [6, 7, 8, 9]) {
     const b = bollette(nove.slice(0, n), { ...MIA, schedine });
     assert.equal(b.length, schedine);
     assert.equal(new Set(b.map((ids) => ids.join())).size, schedine);
@@ -62,6 +62,8 @@ test("su misura con 7 o 10 bollette: ogni partita ha tutti e cinque i pronostici
       assert.ok(Math.min(...altre) >= 1 && Math.max(...altre) - Math.min(...altre) <= 1, `${schedine} bollette, partita ${k + 1}: ${altre}`);
     }
     for (const ids of b) assert.ok(new Set(ids).size >= 3);
+    // due bollette qualsiasi hanno in comune al massimo tre pronostici
+    b.forEach((x, i) => b.slice(0, i).forEach((y) => assert.ok(x.filter((id, k) => id === y[k]).length <= 3, `${n} partite, ${schedine} bollette`)));
   }
 });
 
@@ -88,6 +90,18 @@ test("una casella cambiata a mano vale solo per quella bolletta, quella partita 
   const c = contiGirevole(nove, { ...o, mano }, quota, 1).lista[1];
   assert.deepEqual([c.ids[2], c.mano], [nuovo, [2]]);
   vicino(c.p, c.ids.reduce((a, id, k) => a * nove[k].es[id].p, 1));
+});
+
+test("si consiglia il minor numero di schedine entro un punto dalla probabilita' piu' alta di riprendere la spesa", () => {
+  assert.deepEqual([SCHEDINE[0], SCHEDINE.at(-1), SCHEDINE.length], [4, 16, 13]);
+  for (const n of [6, 7, 9]) {
+    const p = nove.slice(0, n), r = SCHEDINE.map((schedine) => contiGirevole(p, { ...MIA, schedine }, quota, 1).riprende), c = schedineConsigliate(p, MIA, quota);
+    assert.equal(c, SCHEDINE.find((_, i) => r[i] >= Math.max(...r) - 0.01));
+    const mano = cambiaCasella({}, { ...MIA, schedine: c }, p[0].m.ref, 0, "P");
+    assert.equal(schedineConsigliate(p, { ...MIA, mano }, quota), c); // le caselle a mano non spostano il consiglio
+  }
+  assert.ok(schedineConsigliate(nove, MIA, quota) > schedineConsigliate(nove.slice(0, 6), MIA, quota));
+  assert.equal(schedineConsigliate([], MIA, quota), SCHEDINE[0]);
 });
 
 test("una casella a mano con un pronostico che non c'e' piu' torna a quello calcolato", () => {
