@@ -1,11 +1,11 @@
 // Pannello: multipla in costruzione, bollette salvate e richieste di analisi.
-import { $, esc, ico, state, save, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur } from "./base.js";
+import { $, esc, ico, state, save, load, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur } from "./base.js";
 import { riepilogo, toggleLeg, num } from "../slip.js";
 import { gambaDa } from "../builder.js";
 import { contrasta } from "../consenso.js";
 import { iniziata, safeHtml } from "../model.js";
-import { nomeDefault, nomeBolletta, stessaBolletta, nuovaBolletta, salvaBolletta, eliminaBolletta, segnaInviata, segnaEsito } from "../salvate.js";
-import { conEsiti } from "../storico.js";
+import { nomeDefault, nomeBolletta, statoBolletta, stessaBolletta, nuovaBolletta, salvaBolletta, eliminaBolletta, segnaInviata, segnaEsito } from "../salvate.js";
+import { conEsiti, serveCompleto } from "../storico.js";
 import { buildUrl, slipParams, MAX_GAMBE } from "../bankbet.js";
 import { messaggioErrore, etaRichiesta } from "../repo.js";
 import { htmlRiepilogo, sistemaAttivo, sistemaPannello, girevoleAttivo } from "./sistema.js";
@@ -60,17 +60,25 @@ function htmlMultipla() {
 
 function htmlSalvate() {
   if (!state.salvate.length) return '<div class="vuoto">Nessuna bolletta salvata.<br>Componi la multipla e premi «Salva bolletta».</div>';
-  return conEsiti(state.salvate, state.indiceEsiti).reverse().map((b) => {
-    const partite = b.gambe.filter((g, i) => !b.esiti[i] && iniziata(g.q)).length;
-    return `<div class="salvata"><div class="riga"><b>${esc(nomeBolletta(b))}</b>${badgeBolletta(b.esito)}</div>
-      <div class="s">${plur(b.gambe.length, "evento", "eventi")} · quota ${b.quota ? fmtN(b.quota) : "da inserire"}${b.puntata ? ` · ${fmtEuro(b.puntata)}` : ""} · salvata ${esc(fmtQuando(b.creata))}</div>
-      ${b.inviata ? `<div class="s pos">Inviata ${esc(fmtQuando(b.inviata))}</div>` : ""}${!b.inviata && partite ? `<div class="giallo">${plur(partite, "evento già iniziato", "eventi già iniziati")}</div>` : ""}
-      <details data-g="salv-${esc(b.id)}"><summary>Eventi ed esiti</summary>${b.gambe.map((g, i) => `<div class="gamba"><div class="t"><b>${esc(g.e)}</b><div class="s">${g.s ? `${esc(g.s)} · ` : ""}${esc(g.m)} · ${g.o > 1 ? fmtN(g.o) : "n.d."}${g.q ? ` · ${esc(fmtQuando(g.q))}` : ""}</div></div>
-        <select data-cambia="esito" data-id="${esc(b.id)}" data-i="${i}" aria-label="Esito di ${esc(g.e)}">${[["", `Automatico${!g.x && b.esiti[i] ? `: ${ESITI_M[b.esiti[i]]?.toLowerCase()}` : ""}`], ["won", "Vinto"], ["lost", "Perso"], ["void", "Rimborsato"]].map(([v, t]) => `<option value="${v}"${(g.x || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div>`).join("")}</details>
-      <div class="azioni"><button type="button" class="piccolo ${b.inviata ? "" : "primario"}" data-az="salvata-invia" data-id="${esc(b.id)}">${b.inviata ? "Rinvia" : "Invia a BankBet"}</button>
-      <button type="button" class="piccolo" data-az="salvata-apri" data-id="${esc(b.id)}">Riapri</button>
-      <button type="button" class="piccolo" data-az="salvata-elimina" data-id="${esc(b.id)}">Elimina</button></div></div>`;
+  const tutte = conEsiti(state.salvate, state.indiceEsiti).reverse().map((b) => ({ ...b, stato: statoBolletta(b) }));
+  const cerco = !state.storico && !state.storicoErrore && serveCompleto(state.salvate, state.indiceEsiti);
+  return STATI_SALVATE.map(([stato, titolo]) => {
+    const l = tutte.filter((b) => b.stato === stato);
+    return l.length ? `<h3 class="salv-gr">${titolo} (${l.length})</h3>${stato === "daSegnare" && cerco ? '<p class="aiuto">Cerco gli esiti nello storico…</p>' : ""}${l.map(htmlSalvata).join("")}` : "";
   }).join("");
+}
+const STATI_SALVATE = [["aperta", "Da giocare o in corso"], ["daSegnare", "Esito da segnare"], ["chiusa", "Chiuse"]];
+// Il pulsante principale segue lo stato: inviare finche' non e' iniziata, segnare l'esito quando e' finita, niente se e' chiusa.
+function htmlSalvata(b) {
+  const partite = b.gambe.filter((g, i) => !b.esiti[i] && iniziata(g.q)).length;
+  return `<div class="salvata"><div class="riga"><b>${esc(nomeBolletta(b))}</b>${b.esito || (b.stato === "aperta" && partite) ? badgeBolletta(b.esito) : ""}</div>
+    <div class="s">${plur(b.gambe.length, "evento", "eventi")} · quota ${b.quota ? fmtN(b.quota) : "da inserire"}${b.puntata ? ` · ${fmtEuro(b.puntata)}` : ""} · salvata ${esc(fmtQuando(b.creata))}</div>
+    ${b.inviata ? `<div class="s pos">Inviata ${esc(fmtQuando(b.inviata))}</div>` : ""}${b.stato === "aperta" && !b.inviata && partite ? `<div class="giallo">${plur(partite, "evento già iniziato", "eventi già iniziati")}</div>` : ""}
+    <details data-g="salv-${esc(b.id)}"><summary>Eventi ed esiti</summary>${b.gambe.map((g, i) => `<div class="gamba"><div class="t"><b>${esc(g.e)}</b><div class="s">${g.s ? `${esc(g.s)} · ` : ""}${esc(g.m)} · ${g.o > 1 ? fmtN(g.o) : "n.d."}${g.q ? ` · ${esc(fmtQuando(g.q))}` : ""}</div></div>
+      <select data-cambia="esito" data-id="${esc(b.id)}" data-i="${i}" aria-label="Esito di ${esc(g.e)}">${[["", `Automatico${!g.x && b.esiti[i] ? `: ${ESITI_M[b.esiti[i]]?.toLowerCase()}` : ""}`], ["won", "Vinto"], ["lost", "Perso"], ["void", "Rimborsato"]].map(([v, t]) => `<option value="${v}"${(g.x || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div>`).join("")}</details>
+    <div class="azioni">${b.stato === "aperta" ? `<button type="button" class="piccolo ${b.inviata || partite ? "" : "primario"}" data-az="salvata-invia" data-id="${esc(b.id)}">${b.inviata ? "Rinvia" : "Invia a BankBet"}</button>` : b.stato === "daSegnare" ? `<button type="button" class="piccolo primario" data-az="salvata-esito" data-id="${esc(b.id)}">Segna l'esito</button>` : ""}
+    <button type="button" class="piccolo" data-az="salvata-apri" data-id="${esc(b.id)}">Riapri</button>
+    <button type="button" class="piccolo" data-az="salvata-elimina" data-id="${esc(b.id)}">Elimina</button></div></div>`;
 }
 
 const statoRich = (r) => (r.stato && r.stato !== "in_attesa" ? r.stato : etaRichiesta(r.id) > SCADENZA ? "scaduta" : "in_attesa");
@@ -87,8 +95,21 @@ function htmlRichieste() {
       ${r.risposta ? `<details data-g="rich-${esc(r.id)}"${r.nuova ? " open" : ""}><summary>${st === "pronta" ? "Vedi pronostico" : "Dettaglio"}</summary><pre class="risposta">${safeHtml(r.risposta)}</pre></details>` : ""}</div>`; }).join("")}`;
 }
 
+// Su schermo largo la colonna si apre da sola quando ha qualcosa da mostrare (un evento nella multipla, il riepilogo di
+// Sistema o Girevole) e resta chiusa se e' vuota. "voluto": aperta con un clic anche se vuota. "chiuso": chiusa con un clic
+// mentre era piena; vale finche' non si comincia una multipla nuova.
+let voluto = false, chiuso = load("pronos.pannelloChiuso", false), nPrima = state.legs.length;
+const pieno = () => state.legs.length > 0 || sistemaAttivo() || girevoleAttivo();
+const segnaChiuso = (v) => { if (chiuso !== v) { chiuso = v; save("pronos.pannelloChiuso", v); } };
+function colonna() {
+  if (!nPrima && state.legs.length) segnaChiuso(false);
+  nPrima = state.legs.length;
+  document.body.classList.toggle("senza-pannello", !(voluto || (pieno() && !chiuso)));
+}
+
 export function renderPannello() {
   sistemaPannello();
+  colonna();
   save("pronos.multipla", state.legs);
   const n = state.legs.length, nuove = richiesteNuove();
   $("n-top").textContent = n;
@@ -112,7 +133,7 @@ const largo = () => matchMedia("(min-width:1200px)").matches;
 export function pannello(apri, scheda = null) {
   if (scheda) state.scheda = scheda;
   document.body.classList.remove("lato-aperto");
-  if (largo()) { document.body.classList.toggle("senza-pannello", !apri); save("pronos.pannello", apri); } else document.body.classList.toggle("pannello-aperto", apri);
+  if (largo()) { voluto = apri; segnaChiuso(!apri && pieno()); } else document.body.classList.toggle("pannello-aperto", apri);
   if (apri && state.scheda === "richieste") { state.requests.forEach((r) => { delete r.nuova; }); save("pronos.richieste", state.requests); }
   disegna.multipla();
   disegna.nav?.();
@@ -166,6 +187,14 @@ azioni["salvata-invia"] = async (d) => {
   if (!b) return;
   window.open(buildUrl({ ...slipParams(b.gambe, new Date(), b.puntata), ...(b.gambe.length > 1 ? { ev: nomeBolletta(b) } : {}) }), "_blank", "noopener");
   await scrivi(() => segnaInviata(repo(), d.id), "", "Aperta in BankBet, ma non segnata come inviata");
+};
+// Apre gli eventi e mette il fuoco sul primo senza esito.
+azioni["salvata-esito"] = (d) => {
+  const det = $("pan-corpo").querySelector(`details[data-g="${CSS.escape(`salv-${d.id}`)}"]`);
+  if (!det) return;
+  det.open = true;
+  const b = conEsiti(state.salvate, state.indiceEsiti).find((x) => x.id === d.id), i = b ? b.esiti.findIndex((e) => !e) : 0;
+  (det.querySelectorAll("select")[Math.max(i, 0)])?.focus();
 };
 azioni["salvata-apri"] = (d) => {
   const b = trova(d.id), prima = state.legs;

@@ -46,14 +46,14 @@ export function renderOggi() {
   const scelti = conBollino(tutti, state.bollino), cons = taglia("consigli", scelti);
   const nb = (k) => conBollino(tutti, k).length;
   const filtri = `<div class="chips filtri-bollini" role="group" aria-label="Mostra solo">${[["", "Tutti", tutti.length], ...Object.entries(BOLLINI).map(([k, t]) => [k, t, nb(k)])]
-    .map(([k, t, n]) => `<button type="button" class="chip ${state.bollino === k ? "on" : ""}" aria-pressed="${state.bollino === k}" data-az="bollino" data-k="${k}">${esc(t)} <small>${n}</small></button>`).join("")}</div>`;
+    .map(([k, t, n]) => `<button type="button" class="chip ${state.bollino === k ? "on" : ""}${n || state.bollino === k ? "" : " zero"}" aria-pressed="${state.bollino === k}" data-az="bollino" data-k="${k}">${esc(t)} <small>${n}</small></button>`).join("")}</div>`;
   const riga = (p) => `<li><span>${ICONE[p.sport] || ""} <b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(nomeLega(p.lega))}</small></span>${(() => { const r = dellaVm(p.scelte) || p.scelte[0]; return `<span class="pick">${esc(r.selezione)} <small>${fmtPct(r.prob)}</small></span>`; })()}</li>`;
   const elenco = (l) => `<ul class="elenco">${l.map(riga).join("")}</ul>`;
   const conta = lista().filter((x) => x.righe.length);
   const oggiNome = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   if (!(state.giornoOggi in GIORNI)) state.giornoOggi = "";
   const giorni = `<div class="chips giorni" role="group" aria-label="Partite di">${Object.entries(GIORNI)
-    .map(([k, t]) => `<button type="button" class="chip ${state.giornoOggi === k ? "on" : ""}" aria-pressed="${state.giornoOggi === k}" data-az="giorno-oggi" data-k="${k}">${esc(t)}</button>`).join("")}</div>`;
+    .map(([k, t]) => `<button type="button" class="chip ${state.giornoOggi === k ? "on" : ""}" aria-pressed="${state.giornoOggi === k}" data-az="giorno-oggi" data-k="${k}">${esc(t).replace(" i giorni", '<span class="lungo"> i giorni</span>')}</button>`).join("")}</div>`;
   box.innerHTML = `<div class="intestazione"><h2>Oggi</h2><span class="conteggio">${esc(oggiNome)}</span><span class="grow"></span>${giorni}${chipInCorso(state.giornoOggi === "domani" ? 0 : state.nInCorsoViste)}
       <button type="button" class="no-tel" data-az="oggi-csv" title="Scarica tutti gli elenchi di Oggi, anche le voci oltre il numero mostrato">Esporta CSV</button></div>
     <p class="sommario ${st.vecchio ? "allerta" : ""}"><span><b>${prossime.length}</b> partite da giocare</span>${live.length ? `<span><b>${live.length}</b> in corso</span>` : ""}<span><b>${tutti.length}</b> consigli</span><span><b>${contro.length}</b> in contrasto</span>
@@ -232,16 +232,18 @@ function pannelloTipi(poco, doc) {
     const freccia = d >= 5 ? ' <span class="pos" title="Meglio della media del periodo">▲</span>' : d <= -5 ? ' <span class="neg" title="Peggio della media del periodo">▼</span>' : "";
     return `${fmtPct(r.pct)}<small class="tp-n"> su ${r.chiusi}</small>${freccia}`;
   };
-  const celle = (x) => `<td class="num">${x.chiusi}</td><td class="num${x.pct !== null ? " barra" : ""}" style="--b:${x.pct ?? 0}%">${fmtPct(x.pct, 1)}</td><td class="num">${fmtPct(x.previsti, 1)}</td><td class="num">${tend(x)}</td><td class="num ${clsV(x.profitto)}"${x.conQuota && x.conQuota < x.chiusi ? ` title="Su ${x.conQuota} giocate con quota"` : ""}>${utile(x)}</td><td class="num ${clsV(x.roi)}">${fmtV(x.roi)}</td>`;
+  // sul telefono le colonne Chiusi e Ultimi 7 gg non ci stanno: scendono in piccolo sotto il tipo e sotto i centrati
+  const chiusiTel = (x) => `<small class="tel muted">${plur(x.chiusi, "chiuso", "chiusi")}</small>`;
+  const celle = (x) => `<td class="num no-tel-col">${x.chiusi}</td><td class="num${x.pct !== null ? " barra" : ""}" style="--b:${x.pct ?? 0}%">${fmtPct(x.pct, 1)}${x.recenti.chiusi ? `<small class="tel muted">7 gg ${tend(x)}</small>` : ""}</td><td class="num">${fmtPct(x.previsti, 1)}</td><td class="num no-tel-col">${tend(x)}</td><td class="num ${clsV(x.profitto)}"${x.conQuota && x.conQuota < x.chiusi ? ` title="Su ${x.conQuota} giocate con quota"` : ""}>${utile(x)}</td><td class="num ${clsV(x.roi)}">${fmtV(x.roi)}</td>`;
   let sport = "";
   const corpo = righe.map((r) => {
     const k = `${r.sport}|${r.tipo}`, su = aperti.has(k), testa = r.sport !== sport ? `<tr class="tp-sport"><th colspan="7">${ICONE[r.sport] || ""} ${esc(SPORT_TIPI[r.sport] || r.sport)}</th></tr>` : "";
     sport = r.sport;
     const apri = r.esiti.length > 1 ? `<button type="button" class="tp-apri" data-az="tipo-apri" data-v="${esc(k)}" aria-expanded="${su}">${esc(r.tipo)}<small>${r.esiti.length} esiti ${su ? "▴" : "▾"}</small></button>` : esc(r.tipo);
-    return `${testa}<tr title="Da: ${esc(r.fonti.join(", "))}"><td class="forte">${apri}${poco(r.chiusi)}</td>${celle(r)}</tr>${su ? r.esiti.map((e) => `<tr class="tp-esito"><td>${esc(e.esito)}${poco(e.chiusi)}</td>${celle(e)}</tr>`).join("") : ""}`;
+    return `${testa}<tr title="Da: ${esc(r.fonti.join(", "))}"><td class="forte">${apri}${poco(r.chiusi)}${chiusiTel(r)}</td>${celle(r)}</tr>${su ? r.esiti.map((e) => `<tr class="tp-esito"><td>${esc(e.esito)}${poco(e.chiusi)}${chiusiTel(e)}</td>${celle(e)}</tr>`).join("") : ""}`;
   }).join("");
   return `<section class="blocco"><h3>Andamento per tipo di scommessa</h3><p class="aiuto">Tutti i pronostici chiusi di Betwin, BasketBet, VolleyBet, bollette miste, TotalCorner e mercati dell'app, insieme per sport e tipo. Tocca un tipo per vedere i singoli esiti (Over 2.5, 1, Goal...). Centrati su vinte e perse (i nulli non contano); utile e ROI solo sulle giocate con quota, 1 unità ciascuna.${dal ? ` Dati dal ${esc(fmtQuando(dal))}.` : ""}</p>
-    ${righe.length ? `<div class="tabella-box auto"><table class="griglia tipi"><thead><tr><th>Tipo</th><th class="num">Chiusi</th><th class="num">Centrati</th><th class="num">Previsti</th><th class="num" title="Centrati negli ultimi 7 giorni; la freccia se si scostano di 5 punti o più dal periodo">Ultimi 7 gg</th><th class="num" title="In unità">Utile</th><th class="num">ROI</th></tr></thead><tbody>${corpo}</tbody></table></div>` : vuoto("Nessun pronostico chiuso in questo periodo.")}</section>`;
+    ${righe.length ? `<div class="tabella-box auto"><table class="griglia tipi"><thead><tr><th>Tipo</th><th class="num no-tel-col">Chiusi</th><th class="num">Centrati</th><th class="num">Previsti</th><th class="num no-tel-col" title="Centrati negli ultimi 7 giorni; la freccia se si scostano di 5 punti o più dal periodo">Ultimi 7 gg</th><th class="num" title="In unità">Utile</th><th class="num">ROI</th></tr></thead><tbody>${corpo}</tbody></table></div>` : vuoto("Nessun pronostico chiuso in questo periodo.")}</section>`;
 }
 azioni["tipo-apri"] = (d) => { aperti.has(d.v) ? aperti.delete(d.v) : aperti.add(d.v); renderStorico(); };
 

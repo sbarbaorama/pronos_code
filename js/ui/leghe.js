@@ -39,8 +39,7 @@ export function renderStriscia() {
   $("n-leghe").textContent = n;
   $("b-leghe").classList.toggle("on", n > 0);
   $("b-leghe").setAttribute("aria-label", n ? `Campionati: ${plur(n, "scelto", "scelti")}` : "Campionati: tutti");
-  // sul computer la striscia c'e' solo col filtro attivo (il pulsante e' in alto); sul telefono c'e' sempre, compatta,
-  // perche' in alto non c'e' posto: e' lei il pulsante
+  // la striscia si vede solo col filtro attivo (il pulsante e' in alto)
   box.hidden = !VALE.includes(state.vista);
   box.classList.toggle("vuota", !n);
   if (box.hidden) { box.innerHTML = ""; return; }

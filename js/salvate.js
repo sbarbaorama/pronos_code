@@ -1,4 +1,5 @@
 // Bollette salvate nel repo dati (bollette_salvate.json), da inviare a BankBet in un secondo momento.
+import { finita } from "./model.js";
 import { totalOdds, gambaPulita, importo } from "./slip.js";
 
 export const FILE_SALVATE = "bollette_salvate.json";
@@ -42,6 +43,11 @@ export function stessaBolletta(salvate, legs) {
   const k = (l) => `${l.e}|${l.m}|${l.s}`.toLowerCase(), mia = legs.map(k).sort().join("\n");
   return [...salvate].reverse().find((b) => b.gambe.length === legs.length && b.gambe.map(k).sort().join("\n") === mia) || null;
 }
+
+// Stato di una bolletta con il suo esito (vedi conEsiti): "chiusa" se l'esito c'e', "daSegnare" se tutte le partite sono
+// finite ma l'esito non si sa, altrimenti "aperta" (anche quando manca l'orario di una partita).
+export const statoBolletta = (b, adesso = new Date()) =>
+  (b.esito ? "chiusa" : b.gambe.length && b.gambe.every((g) => finita(g.q, adesso)) ? "daSegnare" : "aperta");
 
 // Esito di una gamba segnato a mano: "won", "lost", "void" oppure "" per tornare all'esito automatico.
 export const segnaEsito = (repo, id, n, esito) => aggiorna(repo, id, (b) => ({ ...b, gambe: b.gambe.map((g, i) => {

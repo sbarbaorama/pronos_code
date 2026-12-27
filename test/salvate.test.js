@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Repo } from "../js/repo.js";
-import { nomeDefault, nomeBolletta, stessaBolletta, nuovaBolletta, caricaSalvate, salvaBolletta, eliminaBolletta, segnaInviata, FILE_SALVATE } from "../js/salvate.js";
+import { nomeDefault, nomeBolletta, stessaBolletta, nuovaBolletta, caricaSalvate, salvaBolletta, eliminaBolletta, segnaInviata, statoBolletta, FILE_SALVATE } from "../js/salvate.js";
 
 const GAMBE = [{ e: "Inter - Genoa", m: "Over/Under", s: "Over 1.5", o: 1.2, extra: "x" }, { e: "Roma - Milan", m: "1X2", s: "Roma", o: 1.5 }];
 const NOW = new Date(2026, 10, 28, 17, 10);
@@ -71,4 +71,13 @@ test("stessaBolletta trova la salvata con gli stessi eventi in qualunque ordine,
   assert.equal(stessaBolletta(salvate, [a]).id, "3");
   assert.equal(stessaBolletta(salvate, [a, { ...c, s: "C" }]), null);
   assert.equal(stessaBolletta([], [a]), null);
+});
+
+test("statoBolletta: chiusa con l'esito, da segnare solo se tutte le partite sono finite", () => {
+  const ora = new Date(2026, 11, 27, 18, 0), b = (esito, ...q) => ({ esito, gambe: q.map((x) => ({ q: x })) });
+  assert.equal(statoBolletta(b("lost", "2026-12-27 15:00", "2026-12-28 15:00"), ora), "chiusa");
+  assert.equal(statoBolletta(b(null, "2026-12-26 15:00", "2026-12-27 12:00"), ora), "daSegnare");
+  assert.equal(statoBolletta(b(null, "2026-12-26 15:00", "2026-12-27 17:30"), ora), "aperta"); // la seconda e' in corso
+  assert.equal(statoBolletta(b(null, "2026-12-28 15:00"), ora), "aperta");
+  assert.equal(statoBolletta(b(null, "2026-12-26 15:00", undefined), ora), "aperta"); // manca un orario
 });

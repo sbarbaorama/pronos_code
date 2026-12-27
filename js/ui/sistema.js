@@ -236,16 +236,22 @@ export function renderSistema(forza = false) {
     <div class="si-at"><h3 class="si-alt" id="sis-na">${titoloAltre(e.n)}</h3>${zero ? htmlCerca() : ""}</div><div id="sis-altre">${e.altre}</div><div id="sis-tel" class="si-tel">${htmlRiepilogo()}</div>`;
   else box.innerHTML = `<div class="intestazione"><h2>Bolletta a sistema</h2><span class="conteggio">calcio</span></div>
     <div class="si-var">${MODI.map(([k, t, d]) => `<button type="button" class="${st.modo === k ? "on" : ""}" aria-pressed="${st.modo === k}" data-az="sis-modo" data-v="${k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>
-    <div class="si-com">${g.length > 1 ? campo("Giorno", chips(sceltaGiorni(g), giornoAttivo(), "sis-giorno")) : ""}
+    <details class="rias" data-g="comandi"><summary><span>${esc(riassunto(g))}</span><b>Cambia</b></summary><div class="si-com">${g.length > 1 ? campo("Giorno", chips(sceltaGiorni(g), giornoAttivo(), "sis-giorno")) : ""}
       ${zero ? "" : campo("Partite", chips(sceltaPartite(), String(st.n), "sis-n")) + campo("Di cui fisse", chips(sceltaFisse(), String(nFisse()), "sis-f")) + (FORME[st.modo] ? campo("Esiti da giocare", chips(FORME[st.modo], formaAttiva(), "sis-forma")) : "")}
       ${st.modo === "copertura" ? campo("Copertura", chips(COPERTURE.map((t) => [t, t]), st.tipo, "sis-tipo")) : ""}
-      ${zero ? campo("Copertura", chips(ZERO_COP, st.zeroCop, "sis-zero-cop")) + campo(`Pronostici per partita${st.zeroCop === "con" ? ", copertura compresa" : ""}`, chips(ZERO_N, st.zeroN, "sis-zero-n")) + campo("Per le partite spuntate, tranne quelle impostate una per una", SUGGERISCI) : ""}
-      ${!zero && st.scelte ? campo("Hai cambiato la proposta", '<button type="button" class="chip" data-az="sis-rifai">Torna alla proposta</button>') : ""}</div>
-    ${Object.keys(scelte()).length ? '<p class="si-leg"><span>Pronostici che escono per ogni risultato (casa in verticale, ospite in orizzontale):</span><span><i class="h0"></i>nessuno</span><span><i class="h1"></i>1</span><span><i class="h2"></i>2</span><span><i class="h3"></i>3 o più</span></p>' : ""}
-    <div id="sis-dentro">${e.dentro}</div><div id="sis-tel" class="si-tel">${htmlRiepilogo()}</div>
+      ${zero ? campo("Copertura", chips(ZERO_COP, st.zeroCop, "sis-zero-cop")) + campo(`Pronostici per partita${st.zeroCop === "con" ? ", copertura compresa" : ""}`, chips(ZERO_N, st.zeroN, "sis-zero-n")) : ""}</div></details>
+    ${zero ? `<div class="si-com">${campo("Per le partite spuntate, tranne quelle impostate una per una", SUGGERISCI)}</div>` : st.scelte ? '<div class="si-com"><button type="button" class="chip" data-az="sis-rifai">Torna alla proposta</button></div>' : ""}
+    <div id="sis-dentro">${e.dentro}</div>${Object.keys(scelte()).length ? '<p class="si-leg"><span>Nella griglia di ogni partita, quanti pronostici escono per ogni risultato (casa in verticale, ospite in orizzontale):</span><span><i class="h0"></i>nessuno</span><span><i class="h1"></i>1</span><span><i class="h2"></i>2</span><span><i class="h3"></i>3 o più</span></p>' : ""}<div id="sis-tel" class="si-tel">${htmlRiepilogo()}</div>
     <h3 class="si-alt" id="sis-na">${titoloAltre(e.n)}</h3>${zero ? htmlCerca() : ""}<div id="sis-altre">${e.altre}</div>
     ${barraTel()}`;
   box.querySelectorAll("details[data-g]").forEach((d) => { if (aperte.has(d.dataset.g)) d.open = true; });
+}
+// Le impostazioni in una riga, per il telefono: "Oggi · 5 partite · nessuna fissa · misto 3 e 2".
+function riassunto(g) {
+  const min = (t) => t.replace(/^./, (c) => c.toLowerCase()), nome = (l, v) => min(l.find(([k]) => k === v)?.[1] || "");
+  const giorno = giornoAttivo() || (g.length === 1 ? g[0] : ""), f = nFisse();
+  return [giorno ? nomeGiorno(giorno) : "Tutti i giorni", ...(st.modo === "zero" ? [nome(ZERO_COP, st.zeroCop), `${st.zeroN} pronostici per partita`]
+    : [plur(st.n, "partita", "partite"), f ? plur(f, "fissa", "fisse") : "nessuna fissa", FORME[st.modo] && nome(FORME[st.modo], formaAttiva()), st.modo === "copertura" && min(st.tipo)])].filter(Boolean).join(" · ");
 }
 function barraTel() {
   const c = conti(gambe(), st.cent);
