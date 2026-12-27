@@ -66,7 +66,7 @@ function riga(x) {
 const altra = (x) => `<label class="gi-al">${spunta(x, false)}${ora(x)}<span class="tronca"><b>${esc(x.m.partita)}</b> <small>${esc(nomeLega(x.m.lega))}</small></span><span class="muted">${x.consigliata ? "<b>consigliata</b> · " : ""}${x.ruoli.F} a ${fmtN(quota(x, x.ruoli.F))}</span></label>`;
 function bolletta(g, b, n) {
   const fatta = st.inviate.includes(firma(g, b));
-  return `<article class="gi-b"><header><b>${n + 1}</b><span>${b.favorite ? "Favorite" : "Girevole"}</span><i>quota ${fmtN(b.quota)}</i></header>
+  return `<article class="gi-b"><header><b>${n + 1}</b><span>${{ favorite: "Favorite", girevole: "Girevole", mista: "Mista", alta: st.alta === "M" ? "Mista con multi esiti" : "Mista con la X" }[b.tipo]}</span><i>quota ${fmtN(b.quota)}</i></header>
     <ul>${g.map((x, k) => `<li><span class="tronca">${esc(x.m.partita)}</span><b>${scritta(x, b.ids[k])}</b><i>${testoQuota(x, b.ids[k])}</i></li>`).join("")}</ul>
     <p>Vincita <b>${euro(b.vincita)}</b><span>${pct(b.p)}</span></p>
     <footer><button type="button" data-az="gir-invia" data-n="${n}">${fatta ? "✓ Inviata" : "Invia a BankBet"}</button><button type="button" data-az="gir-copia" data-n="${n}" aria-label="Copia la bolletta ${n + 1}">Copia</button></footer></article>`;

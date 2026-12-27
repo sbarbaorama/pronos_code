@@ -49,15 +49,21 @@ test("originale: le 12 colonne sono quelle del foglio Excel", () => {
   }
 });
 
-test("su misura: niente doppia chance ne' pari, 4, 7 o 10 bollette tutte diverse", () => {
-  const r = nove[0].ruoli;
-  for (const n of SCHEDINE) {
-    const b = bollette(nove, { ...MIA, schedine: n });
-    assert.equal(b.length, n);
-    assert.equal(new Set(b.map((x) => x.join())).size, n);
-    assert.equal(b.filter((x) => x.every((id) => id === r.F)).length, 1);
+test("su misura: 4, 7 o 10 bollette miste tutte diverse, con la X una volta sola in 2, 3 o 4 di loro", () => {
+  const r = nove[0].ruoli, volte = { 4: 2, 7: 3, 10: 4 };
+  for (const tante of SCHEDINE) for (const n of [6, 7, 8, 9]) {
+    const b = bollette(nove.slice(0, n), { ...MIA, schedine: tante }), x = b.map((ids) => ids.filter((id) => id === "X").length);
+    assert.equal(b.length, tante);
+    assert.equal(new Set(b.map((ids) => ids.join())).size, tante);
+    assert.equal(x.filter(Boolean).length, volte[tante]); assert.equal(Math.max(...x), 1);
+    assert.equal(new Set(b.map((ids) => ids.indexOf("X")).filter((k) => k >= 0)).size, volte[tante]); // su partite diverse
+    for (const ids of b) assert.ok(new Set(ids).size >= 3 && !ids.includes(r.D));
   }
-  assert.deepEqual([...new Set(bollette(nove, MIA).flat())].sort(), [r.F, r.G, r.T, r.U, "X"].sort());
+  // con sette partite ogni bolletta senza X ha un segno, due pronostici sui gol e quattro multigol
+  const mista = bollette(nove.slice(0, 7), { ...MIA, schedine: 7 })[1], conta = (id) => mista.filter((y) => y === id).length;
+  assert.deepEqual([r.F, r.G, r.T, r.U].map(conta), [1, 2, 2, 2]);
+  assert.deepEqual(contiGirevole(nove, { ...MIA, schedine: 4 }, quota, 1).lista.map((y) => y.tipo), ["alta", "mista", "alta", "mista"]);
+  assert.deepEqual(contiGirevole(nove, ORIGINALE, quota, 1).lista.slice(0, 5).map((y) => y.tipo), ["favorite", "girevole", "girevole", "girevole", "favorite"]);
 });
 
 test("su misura: multi esiti, No Goal e corner prendono il posto di X e multigol; se mancano restano quelli", () => {
@@ -65,7 +71,7 @@ test("su misura: multi esiti, No Goal e corner prendono il posto di X e multigol
   assert.equal(con.ruoli.C, "C+8.5"); assert.equal(senza.ruoli.C, senza.ruoli.T);
   assert.ok(con.ruoli.M[0] === "M" && con.es[con.ruoli.M].q >= 3.5);
   assert.deepEqual([con.ruoli.G, con.ruoli.A].sort(), ["NG", "O2.5"]);
-  const b = bollette([con], { ...MIA, alta: "M", gol: "C" }).flat();
+  const b = bollette(Array(7).fill(con), { ...MIA, alta: "M", gol: "C" }).flat();
   assert.ok(b.includes("C+8.5") && b.includes(con.ruoli.M) && !b.includes("X") && !b.includes(con.ruoli.T));
   vicino(con.es["C+8.5"].p, 1 / 1.6 / (1 / 1.6 + 1 / 2.2));
 });

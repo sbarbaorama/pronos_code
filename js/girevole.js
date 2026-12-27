@@ -1,7 +1,7 @@
 // Metodo girevole: piu' bollette sulle stesse partite, con i pronostici che girano da una all'altra (dal foglio Excel di Stefano).
 // Funzioni pure, usate da js/ui/girevole.js. "Originale" e' il foglio: 12 bollette in tre gruppi da quattro, in ogni gruppo la prima e' tutta di
-// favorite, le altre tre si scambiano gli altri pronostici. "Su misura" (codice "multigol") toglie la doppia chance: le tre bollette di favorite
-// diventano uguali e ne resta una, percio' sono 10, o 7 e 4 con meno gruppi. Non sono un sistema: si giocano come multiple separate.
+// favorite, le altre tre si scambiano gli altri pronostici. "Su misura" (codice "multigol") non usa la doppia chance e mescola in ogni bolletta segno,
+// gol e multigol: 4, 7 o 10 bollette, la X solo in alcune. Non sono un sistema: si giocano come multiple separate.
 // I codici dei pronostici sono quelli di js/sistema.js, piu' "P" = pari (somma dei gol pari).
 import { vince as vinceSistema, nomeEsito } from "./sistema.js";
 import { somma } from "./mercati.js";
@@ -23,10 +23,22 @@ const SCHEMA = [0, 1, 3, 2, 6, 5, 4, 8, 7].map((k) => FOGLIO[k]);
 // Su misura: segno (F), il piu' probabile fra Over 2.5 e No Goal (G), un multigol (U) e due scelte dell'utente. alta: "X" o "M" (multi esiti);
 // gol: "T" (il multigol piu' probabile), "A" (l'altro fra No Goal e Over 2.5) o "C" (Over corner).
 export const ALTE = ["X", "M"], GOL = ["T", "A", "C"];
-const cambi = (o) => (o.versione === "originale" ? {} : { D: "F", O: "G", N: o.gol, P: "U", X: o.alta });
 export const ruoliDi = (o) => (o.versione === "originale" ? ["F", "D", "O", "N", "P", "X"] : ["F", "G", o.gol, "U", o.alta]);
-// Le colonne del foglio da giocare. Senza doppia chance la quinta e la nona sono uguali alla prima.
-const colonne = (o) => (o.versione === "originale" ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [0, 1, 2, 3, 5, 6, 7, 9, 10, 11].slice(0, o.schedine));
+// La bolletta mista: un segno, due pronostici sui gol e quattro fra multigol e la scelta dell'utente (S), che scorrono di una partita a ogni
+// bolletta. Dopo sette bollette si ricomincerebbe uguale: le successive prendono la fila a passo doppio.
+const FILA = [..."FGSUGSU"];
+// In quante bollette entra la quota alta: un pronostico solo, su partite diverse. Su 112 favorite di dicembre 2026, con 7 partite e 7 bollette, ne
+// vince almeno una il 24% delle volte senza X, il 20% con la X in 3 e l'11% con la X in tutte.
+const CON_ALTA = { 4: 2, 7: 3, 10: 4 };
+// I ruoli di ogni bolletta: [[ruolo di ogni partita], ...]
+function ruoliBollette(o, n) {
+  if (o.versione === "originale") return Array.from({ length: 12 }, (_, b) => SCHEMA.slice(0, n).map((r) => r[b]));
+  const alte = CON_ALTA[o.schedine];
+  return Array.from({ length: o.schedine }, (_, b) => {
+    const alta = b % 2 === 0 && b / 2 < alte ? Math.floor(((b / 2) * n) / alte) : -1;
+    return Array.from({ length: n }, (_, k) => { const r = FILA[(k * (b < FILA.length ? 1 : 2) + b) % FILA.length]; return k === alta ? o.alta : r === "S" ? o.gol : r; });
+  });
+}
 
 export const vince = (id, i, j, c = null) => (id === "P" ? (i + j) % 2 === 0 : vinceSistema(id, i, j, c));
 export const nome = (m, id) => (id === "P" ? "Pari" : nomeEsito(m, id));
@@ -73,12 +85,12 @@ export function partiteGirevole(partite) {
 }
 
 // Le bollette, ognuna con un pronostico per partita: [[codice, ...], ...]. Le partite sono al massimo nove. o = {versione, schedine, alta, gol}.
-export const bollette = (partite, o) => colonne(o).map((b) => partite.map((x, k) => { const r = SCHEMA[k][b]; return x.ruoli[cambi(o)[r] ?? r]; }));
+export const bollette = (partite, o) => ruoliBollette(o, partite.length).map((l) => l.map((r, k) => partite[k].ruoli[r]));
 
 // I conti, esatti: per ogni risultato di ogni partita si guarda quali bollette restano vive. quota(x, codice), euro = puntata di ogni bolletta.
-// I corner non dipendono dai gol. {spesa, lista: [{ids, quota, vincita, p, favorite}], almenoUna, riprende, cinque, torna}: torna = quanto rientra in media per ogni euro giocato.
+// I corner non dipendono dai gol. {spesa, lista: [{ids, quota, vincita, p, tipo}], almenoUna, riprende, cinque, torna}: torna = quanto rientra in media per ogni euro giocato.
 export function contiGirevole(partite, o, quota, euro) {
-  const col = bollette(partite, o);
+  const col = bollette(partite, o), alta = ruoliBollette(o, partite.length).map((l) => l.includes(o.alta));
   let vive = new Map([[2 ** col.length - 1, 1]]);
   partite.forEach((x, k) => {
     const esiti = new Map(), dopo = new Map(), angoli = col.some((ids) => ids[k][0] === "C") ? x.m.c : [[null, 1]];
@@ -90,7 +102,7 @@ export function contiGirevole(partite, o, quota, euro) {
     for (const [a, pa] of vive) for (const [b, pb] of esiti) dopo.set(a & b, (dopo.get(a & b) || 0) + pa * pb);
     vive = dopo;
   });
-  const lista = col.map((ids) => { const q = ids.reduce((a, id, k) => a * quota(partite[k], id), 1); return { ids, quota: q, vincita: q * euro, p: 0, favorite: partite.every((x, k) => ids[k] === x.ruoli.F || ids[k] === x.ruoli.D) }; });
+  const lista = col.map((ids, n) => { const q = ids.reduce((a, id, k) => a * quota(partite[k], id), 1); return { ids, quota: q, vincita: q * euro, p: 0, tipo: o.versione !== "originale" ? (alta[n] ? "alta" : "mista") : n % 4 ? "girevole" : "favorite" }; });
   const spesa = col.length * euro, c = { spesa, lista, almenoUna: 0, riprende: 0, cinque: 0, torna: 0 };
   if (!partite.length) return c;
   for (const [b, p] of vive) {
