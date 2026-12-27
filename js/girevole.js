@@ -50,13 +50,13 @@ export function grigliaQuote(m) {
   return g.map((r) => r.map((p) => p / t));
 }
 
-// Le partite adatte: una favorita con quota da 1,20 a 1,65 e tutti i pronostici che servono. [{m, g, ruoli: {F, D, ...}, es: {codice: {p, q}}}],
-// dalla favorita piu' probabile. Le probabilita' vengono dalle quote, non dalla VM.
-export function adatteGirevole(partite) {
+// Le partite che hanno tutti i pronostici che servono: [{m, g, consigliata, ruoli: {F, D, ...}, es: {codice: {p, q}}}], dalla favorita piu' probabile.
+// Si consigliano quelle con la favorita a quota da 1,20 a 1,65; le altre si possono scegliere a mano. Le probabilita' vengono dalle quote, non dalla VM.
+export function partiteGirevole(partite) {
   const out = [];
   for (const m of partite) {
     const casa = m.es["1"].q <= m.es["2"].q, F = casa ? "1" : "2", D = casa ? "1X" : "X2", qf = m.es[F].q;
-    if (!(qf >= FAVORITA[0] && qf <= FAVORITA[1]) || !(m.es[D].q > 1)) continue;
+    if (!(qf > 1) || !(m.es[D].q > 1)) continue;
     const g = grigliaQuote(m);
     if (!g) continue;
     const p = (id) => somma(g, (i, j) => vince(id, i, j));
@@ -67,7 +67,7 @@ export function adatteGirevole(partite) {
     const M = Object.keys(m.es).filter((id) => id[0] === "M" && m.es[id].q >= MULTI_ESITI).map((id) => [id, p(id)]).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "X";
     const C = Object.keys(m.es).filter((id) => id.startsWith("C+") && m.es[id].p >= CORNER.p && m.es[id].q >= CORNER.q).sort((a, b) => m.es[b].p - m.es[a].p)[0] ?? T;
     const ruoli = { F, D, X: "X", O: "O2.5", N: "NG", P: "P", G: over ? "O2.5" : "NG", A: over ? "NG" : "O2.5", T, U, M, C };
-    out.push({ m, g, ruoli, es: Object.fromEntries([...new Set(Object.values(ruoli))].map((id) => [id, { p: id[0] === "C" ? m.es[id].p : p(id), q: id === "P" ? QUOTA_PARI : m.es[id].q }])) });
+    out.push({ m, g, consigliata: qf >= FAVORITA[0] && qf <= FAVORITA[1], ruoli, es: Object.fromEntries([...new Set(Object.values(ruoli))].map((id) => [id, { p: id[0] === "C" ? m.es[id].p : p(id), q: id === "P" ? QUOTA_PARI : m.es[id].q }])) });
   }
   return out.sort((a, b) => b.es[b.ruoli.F].p - a.es[a.ruoli.F].p);
 }

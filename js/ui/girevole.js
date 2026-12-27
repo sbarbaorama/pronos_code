@@ -1,11 +1,11 @@
 // Crea bolletta, scheda «Girevole»: le partite con i loro pronostici, le bollette e il riepilogo dei conti.
-import { $, esc, state, load, save, azioni, cambi, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, plur } from "./base.js";
+import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { buildUrl, girevoleParams } from "../bankbet.js";
 import { partiteSistema } from "../sistema.js";
-import { VERSIONI, QUANTE, SCHEDINE, ALTE, GOL, MIN_BOLLETTA, ruoliDi, nome, adatteGirevole, contiGirevole, testoBolletta } from "../girevole.js";
+import { VERSIONI, QUANTE, SCHEDINE, ALTE, GOL, MIN_BOLLETTA, ruoliDi, nome, partiteGirevole, contiGirevole, testoBolletta } from "../girevole.js";
 import { pct, euro, punti, barra } from "./sistema.js";
 
 const TITOLI = { multigol: ["Su misura", "scegli tu schedine e pronostici"], originale: ["Originale", "le 12 bollette del tuo Excel"] };
@@ -16,13 +16,13 @@ const MAX = Math.max(...QUANTE), MIN = Math.min(...QUANTE);
 // inviate = bollette gia' aperte in BankBet.
 const st = { versione: VERSIONI[0], n: 7, giorno: null, euro: 1, schedine: 7, alta: ALTE[0], gol: GOL[0], scelte: null, quote: {}, inviate: [], ...load("pronos.girevole", {}) };
 const salva = () => save("pronos.girevole", st);
-let partite = [], calcolate = -1; // tutte le partite adatte ancora da giocare, dalla favorita piu' probabile
+let partite = [], calcolate = -1, cerca = "", elenco = false; // tutte le partite ancora da giocare, dalla favorita piu' probabile; elenco: quello delle altre partite e' aperto
 
 function leggi() {
   if (calcolate !== state.calcolato) {
     calcolate = state.calcolato;
     const tutte = partiteSistema(state.grezze), vive = new Set(tutte.map((m) => m.ref));
-    partite = adatteGirevole(filtraPerLega(tutte, new Set(state.legheSel)));
+    partite = partiteGirevole(filtraPerLega(tutte, new Set(state.legheSel)));
     // quote e bollette inviate di partite che non ci sono piu' si dimenticano (senza dati non si tocca niente)
     if (vive.size) {
       st.quote = Object.fromEntries(Object.entries(st.quote).filter(([ref]) => vive.has(ref)));
@@ -36,13 +36,13 @@ const giorni = () => [...new Set(partite.map((x) => x.m.giorno))].sort();
 function giornoAttivo() {
   const g = giorni();
   if (st.giorno === "" || g.includes(st.giorno)) return st.giorno;
-  return g.find((x) => partite.filter((y) => y.m.giorno === x).length >= st.n) ?? "";
+  return g.find((x) => partite.filter((y) => y.consigliata && y.m.giorno === x).length >= st.n) ?? "";
 }
 const delGiorno = () => { const g = giornoAttivo(); return g ? partite.filter((x) => x.m.giorno === g) : partite; };
 // Le partite giocate, in ordine di orario: da quest'ordine dipende come girano i pronostici.
 function giocate() {
-  if (st.scelte && partite.length && !partite.some((x) => st.scelte.includes(x.m.ref))) st.scelte = null; // erano di ieri
-  const l = st.scelte ? partite.filter((x) => st.scelte.includes(x.m.ref)) : delGiorno().slice(0, st.n);
+  if (st.scelte?.length && partite.length && !partite.some((x) => st.scelte.includes(x.m.ref))) st.scelte = null; // erano di ieri
+  const l = st.scelte ? partite.filter((x) => st.scelte.includes(x.m.ref)) : delGiorno().filter((x) => x.consigliata).slice(0, st.n);
   return [...l].sort((a, b) => a.m.quando.localeCompare(b.m.quando) || a.m.partita.localeCompare(b.m.partita, "it"));
 }
 const mia = (x, id) => st.quote[x.m.ref]?.[id] ?? null;
@@ -63,7 +63,7 @@ function riga(x) {
   return `<div class="gi-p">${spunta(x, true)}${ora(x)}<div class="gi-n">${linkPartita(x.m.ref, x.m.partita)}<small>${esc(nomeLega(x.m.lega))}</small></div>
     <div class="gi-q">${[...new Set(ruoliDi(st).map((r) => x.ruoli[r]))].map((id) => `<label title="${esc(nome(x.m, id))}"><b>${breve(x, id)}</b><small>${Math.round(x.es[id].p * 100)}%</small><input inputmode="decimal" autocomplete="off" data-cambia="gir-quota" data-ref="${esc(x.m.ref)}" data-id="${esc(id)}" value="${mia(x, id) ? fmtN(mia(x, id)) : ""}" placeholder="${testoQuota(x, id)}" aria-label="${esc(`Quota di Sisal per ${nome(x.m, id)}, ${x.m.partita}`)}"></label>`).join("")}</div></div>`;
 }
-const altra = (x) => `<label class="gi-al">${spunta(x, false)}${ora(x)}<span class="tronca"><b>${esc(x.m.partita)}</b> <small>${esc(nomeLega(x.m.lega))}</small></span><span class="muted">${x.ruoli.F} a ${fmtN(quota(x, x.ruoli.F))}</span></label>`;
+const altra = (x) => `<label class="gi-al">${spunta(x, false)}${ora(x)}<span class="tronca"><b>${esc(x.m.partita)}</b> <small>${esc(nomeLega(x.m.lega))}</small></span><span class="muted">${x.consigliata ? "<b>consigliata</b> · " : ""}${x.ruoli.F} a ${fmtN(quota(x, x.ruoli.F))}</span></label>`;
 function bolletta(g, b, n) {
   const fatta = st.inviate.includes(firma(g, b));
   return `<article class="gi-b"><header><b>${n + 1}</b><span>${b.favorite ? "Favorite" : "Girevole"}</span><i>quota ${fmtN(b.quota)}</i></header>
@@ -90,29 +90,38 @@ function htmlComandi() {
   const g = giorni(), giorno = [["", "Tutti"], ...g.map((x) => [x, nomeGiorno(x)])], quante = QUANTE.map((n) => [String(n), String(n)]);
   const su = st.versione !== "originale";
   const mie = su ? [["Schedine", "gir-schedine", SCHEDINE.map((k) => [String(k), String(k)]), String(st.schedine)], ["Quota alta", "gir-alta", ALTE.map((k) => [k, NOMI_ALTE[k]]), st.alta], ["Gol o corner", "gir-gol", GOL.map((k) => [k, NOMI_GOL[k]]), st.gol]] : [];
-  const rifai = st.scelte ? '<button type="button" class="si-rf" data-az="gir-rifai">Torna alla proposta</button>' : "";
   if (telefono()) {
     const campo = (t, h) => `<div><span class="et">${t}</span>${h}</div>`;
     return `<div class="intestazione"><h2>Bollette girevoli</h2><span class="conteggio">calcio</span></div>
       <div class="si-var gi-var">${VERSIONI.map((v) => `<button type="button" class="${st.versione === v ? "on" : ""}" aria-pressed="${st.versione === v}" data-az="gir-versione" data-v="${v}"><b>${TITOLI[v][0]}</b></button>`).join("")}</div>
-      <div class="si-com">${g.length > 1 ? campo("Giorno", chips(giorno, giornoAttivo(), "gir-giorno")) : ""}${campo("Partite", chips(quante, String(st.n), "gir-n"))}${mie.map(([t, az, l, x]) => campo(t, chips(l, x, az))).join("")}${rifai}</div>`;
+      <div class="si-com">${g.length > 1 ? campo("Giorno", chips(giorno, giornoAttivo(), "gir-giorno")) : ""}${campo("Partite consigliate", chips(quante, st.scelte ? "" : String(st.n), "gir-n"))}${mie.map(([t, az, l, x]) => campo(t, chips(l, x, az))).join("")}</div>`;
   }
   const menu = (t, az, l, v) => `<label>${t}<select data-cambia="gir-menu" data-a="${az}">${l.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
   return `<div class="si-cm"><div class="si-md" role="group" aria-label="Versione del metodo">${VERSIONI.map((v) => `<button type="button" class="${st.versione === v ? "on" : ""}" aria-pressed="${st.versione === v}" title="${esc(TITOLI[v][1])}" data-az="gir-versione" data-v="${v}">${TITOLI[v][0]}</button>`).join("")}</div>
-    ${g.length > 1 ? menu("Giorno", "gir-giorno", giorno, giornoAttivo()) : ""}${menu("Partite", "gir-n", quante, String(st.n))}${mie.map(([t, az, l, x]) => menu(t, az, l, x)).join("")}${rifai}${su ? "" : `<span class="muted">${esc(TITOLI.originale[1].replace(/^./, (x) => x.toUpperCase()))}.</span>`}</div>`;
+    ${g.length > 1 ? menu("Giorno", "gir-giorno", giorno, giornoAttivo()) : ""}${menu("Partite", "gir-n", st.scelte ? [["", "a mano"], ...quante] : quante, st.scelte ? "" : String(st.n))}${mie.map(([t, az, l, x]) => menu(t, az, l, x)).join("")}${su ? "" : `<span class="muted">${esc(TITOLI.originale[1].replace(/^./, (x) => x.toUpperCase()))}.</span>`}</div>`;
 }
+
+// Le altre partite del giorno, prima le consigliate e poi in ordine di orario: da qui si cambiano o si scelgono da zero.
+function htmlAltre(dentro) {
+  const q = cerca.trim().toLowerCase(), fuori = delGiorno().filter((x) => !dentro.has(x.m.ref));
+  const l = fuori.filter((x) => !q || `${x.m.partita} ${x.m.lega}`.toLowerCase().includes(q)).sort((a, b) => b.consigliata - a.consigliata || a.m.quando.localeCompare(b.m.quando) || a.m.partita.localeCompare(b.m.partita, "it"));
+  return l.map(altra).join("") || vuoto(q ? "Nessuna partita con questo nome." : "Nessun'altra partita.");
+}
+const dentroOra = () => new Set(giocate().map((x) => x.m.ref));
 
 export function renderGirevole(forza = false) {
   const box = $("cos-girevole"), a = document.activeElement;
   if (!box || (!forza && box.contains(a) && a.tagName === "INPUT" && a.type !== "checkbox")) return; // l'utente sta scrivendo
   leggi();
-  if (!partite.length) { box.innerHTML = state.caricamento ? scheletro() : vuoto("Nessuna partita adatta: serve una favorita con quota fra 1,20 e 1,65."); return; }
-  const g = giocate(), dentro = new Set(g.map((x) => x.m.ref)), fuori = delGiorno().filter((x) => !dentro.has(x.m.ref)), c = conti(g);
-  const poche = !st.scelte && g.length < st.n ? `<div class="giallo">Ci sono solo ${plur(g.length, "partita adatta", "partite adatte")}${giornoAttivo() ? " in questo giorno: prova «Tutti»" : ""}.</div>` : "";
-  box.innerHTML = `${htmlComandi()}${poche}<div class="gi-tb">${g.map(riga).join("") || vuoto("Nessuna partita scelta. Spunta una partita qui sotto.")}</div>
+  if (!partite.length) { box.innerHTML = state.caricamento ? scheletro() : vuoto("Nessuna partita di calcio con le quote che servono."); return; }
+  const g = giocate(), c = conti(g), aMano = !!st.scelte;
+  const poche = !aMano && g.length < st.n ? `<div class="giallo">Ci sono solo ${plur(g.length, "partita consigliata", "partite consigliate")}${giornoAttivo() ? " in questo giorno: prova «Tutti» o aggiungine altre" : ": aggiungine altre dall'elenco"}.</div>` : "";
+  box.innerHTML = `${htmlComandi()}${poche}<div class="gi-w"><div class="gi-due"><div class="gi-tb"><div class="gi-tt"><b>${aMano ? "Partite scelte da te" : "Partite consigliate"}: ${g.length}</b>
+      ${aMano ? '<button type="button" data-az="gir-rifai">Torna alle consigliate</button>' : ""}${g.length ? '<button type="button" data-az="gir-zero">Scegli da zero</button>' : ""}<button type="button" class="${elenco ? "on" : ""}" aria-expanded="${elenco}" data-az="gir-elenco">Aggiungi partite</button></div>
+      ${elenco ? `<div class="gi-altre"><input type="search" class="si-cerca" data-scrivi="gir-cerca" value="${esc(cerca)}" placeholder="Cerca squadra o campionato" aria-label="Cerca una partita da aggiungere"><div id="gir-lista">${htmlAltre(dentroOra())}</div></div>` : ""}
+      ${g.map(riga).join("") || vuoto("Nessuna partita scelta: spuntale nell'elenco.")}</div>
     <div id="gir-tel" class="si-tel">${htmlRiepilogoGirevole()}</div>
-    ${fuori.length ? `<details class="gi-altre" data-g="gir-altre"${box.querySelector(".gi-altre")?.open ? " open" : ""}><summary>Altre partite adatte: ${fuori.length}</summary>${fuori.map(altra).join("")}</details>` : ""}
-    ${g.length ? `<h3 class="si-alt">Le ${c.lista.length} bollette</h3><div class="gi-g">${c.lista.map((b, n) => bolletta(g, b, n)).join("")}</div>` : ""}`;
+    ${g.length > 1 ? `<div class="gi-bo"><h3 class="si-alt">Le ${c.lista.length} bollette</h3><div class="gi-g">${c.lista.map((b, n) => bolletta(g, b, n)).join("")}</div></div>` : ""}</div></div>`;
 }
 
 // --- azioni ------------------------------------------------------------------------------------
@@ -120,23 +129,30 @@ function ridisegna(el = null) {
   salva();
   const box = $("cos-girevole"), d = el?.dataset || {};
   const chi = d.az || d.cambia ? `[data-${d.az ? "az" : "cambia"}="${d.az || d.cambia}"]${["k", "n", "v", "a", "ref", "id"].filter((x) => d[x] !== undefined).map((x) => `[data-${x}="${CSS.escape(d[x])}"]`).join("")}` : null;
+  const su = box.querySelector("#gir-lista")?.scrollTop || 0;
   renderGirevole(true);
   if ($("pan-corpo").dataset.scheda === "sistema") $("pan-corpo").dataset.forza = "1";
   disegna.multipla();
+  const l = box.querySelector("#gir-lista");
+  if (l) l.scrollTop = su;
   if (chi) box.querySelector(chi)?.focus({ preventScroll: true });
 }
 azioni["gir-versione"] = (d, el) => { st.versione = d.v; ridisegna(el); };
 azioni["gir-giorno"] = (d, el) => { st.giorno = d.v; st.scelte = null; ridisegna(el); };
-azioni["gir-n"] = (d, el) => { st.n = Number(d.v); st.scelte = null; ridisegna(el); };
+azioni["gir-n"] = (d, el) => { if (!d.v) return; st.n = Number(d.v); st.scelte = null; ridisegna(el); };
 azioni["gir-schedine"] = (d, el) => { st.schedine = Number(d.v); ridisegna(el); };
 azioni["gir-alta"] = (d, el) => { st.alta = d.v; ridisegna(el); };
 azioni["gir-gol"] = (d, el) => { st.gol = d.v; ridisegna(el); };
-azioni["gir-rifai"] = (d, el) => { st.scelte = null; ridisegna(el); };
+azioni["gir-rifai"] = (d, el) => { st.scelte = null; elenco = false; cerca = ""; ridisegna(el); };
+azioni["gir-zero"] = (d, el) => { st.scelte = []; elenco = true; ridisegna(el); };
+azioni["gir-elenco"] = (d, el) => { elenco = !elenco; cerca = ""; ridisegna(el); };
+scritture["gir-cerca"] = (d, el) => { cerca = el.value; $("gir-lista").innerHTML = htmlAltre(dentroOra()); };
 cambi["gir-menu"] = (d, el) => azioni[d.a]({ v: el.value }, el);
 cambi["gir-partita"] = (d, el) => {
   const s = giocate().map((x) => x.m.ref);
   if (el.checked && s.length >= MAX) { toast(`Il metodo arriva a ${MAX} partite: togline prima una`); el.checked = false; return; }
   st.scelte = el.checked ? [...s, d.k] : s.filter((ref) => ref !== d.k);
+  if (!el.checked) elenco = true; // tolta una partita, serve l'elenco per metterne un'altra
   ridisegna(el);
 };
 // Una quota appena scritta: si aspetta che il fuoco sia passato alla casella dopo, cosi' con Tab se ne scrivono tante di fila.

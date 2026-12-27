@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { partiteSistema } from "../js/sistema.js";
 import { somma } from "../js/mercati.js";
-import { SCHEDINE, ALTE, GOL, QUOTA_PARI, vince, grigliaQuote, adatteGirevole, bollette, contiGirevole, testoBolletta } from "../js/girevole.js";
+import { SCHEDINE, ALTE, GOL, QUOTA_PARI, vince, grigliaQuote, partiteGirevole, bollette, contiGirevole, testoBolletta } from "../js/girevole.js";
 import { buildUrl, girevoleParams } from "../js/bankbet.js";
 
 const ESATTI = "E0-0=13;E1-0=8;E0-1=17;E1-1=8;E2-0=8;E0-2=34;E2-1=8.5;E1-2=17;E2-2=17;E3-0=12;E0-3=81;E3-1=13;E1-3=41;E3-2=26;E2-3=41;E3-3=51;E4-0=21;E4-1=23;E4-2=41;E0-4=151";
 const BASE = { Date: "2026-12-27 15:00", League: "Serie B", Away: "Ospite", "O1.5": "78", "O2.5": "55", "O3.5": "32", "GG %": "50", "xG H": "2", "xG A": "0.9",
   "Q.1": "1.45", "Q.X": "4.4", "Q.2": "6.5", "Q.1X": "1.11", "Q.X2": "2.6", "Q.12": "1.18", "Q.O1.5": "1.22", "Q.U1.5": "4.2", "Q.O2.5": "1.75", "Q.U2.5": "2.1", "Q.O3.5": "2.9", "Q.U3.5": "1.4", "Q.GG": "1.95", "Q.NG": "1.8", "Q.altre": ESATTI };
 const partite = (...x) => { const col = ["Home", ...Object.keys(BASE)]; return partiteSistema([{ id: "calcio_dati", colonne: col, righe: x.map((y) => col.map((c) => ({ ...BASE, ...y })[c] ?? "")) }]); };
-const nove = adatteGirevole(partite(..."ABCDEFGHI".split("").map((h) => ({ Home: h }))));
+const nove = partiteGirevole(partite(..."ABCDEFGHI".split("").map((h) => ({ Home: h }))));
 const ORIGINALE = { versione: "originale" }, MIA = { versione: "multigol", schedine: 10, alta: "X", gol: "T" };
 const quota = (x, id) => x.es[id].q;
 const vicino = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) < d, `${a} diverso da ${b}`);
@@ -28,8 +28,9 @@ test("la griglia riproduce le quote tolto il margine; senza una quota non c'e'",
   assert.equal(grigliaQuote(partite({ Home: "Casa", "Q.O3.5": "" })[0]), null);
 });
 
-test("partite adatte: una favorita da 1,20 a 1,65, in casa o fuori, dalla piu' probabile", () => {
-  const l = adatteGirevole(partite({ Home: "Casa" }, { Home: "Fuori", "Q.1": "7", "Q.X": "4.6", "Q.2": "1.35", "Q.1X": "2.7", "Q.X2": "1.08" }, { Home: "Pari", "Q.1": "2.5", "Q.2": "2.8" }, { Home: "Troppo", "Q.1": "1.1" }));
+test("si consigliano le favorite da 1,20 a 1,65, in casa o fuori; le altre si possono scegliere", () => {
+  const tutte = partiteGirevole(partite({ Home: "Casa" }, { Home: "Fuori", "Q.1": "7", "Q.X": "4.6", "Q.2": "1.35", "Q.1X": "2.7", "Q.X2": "1.08" }, { Home: "Pari", "Q.1": "2.5", "Q.2": "2.8" }, { Home: "Troppo", "Q.1": "1.1" }, { Home: "Senza", "Q.GG": "" })), l = tutte.filter((x) => x.consigliata);
+  assert.deepEqual(tutte.map((x) => x.m.casa), ["Troppo", "Fuori", "Casa", "Pari"]);
   assert.deepEqual(l.map((x) => [x.m.casa, x.ruoli.F, x.ruoli.D]), [["Fuori", "2", "X2"], ["Casa", "1", "1X"]]);
   assert.equal(l[0].es.P.q, QUOTA_PARI);
   assert.ok(l.every((x) => x.ruoli.T[0] === "T" && x.ruoli.U[0] === "T" && x.ruoli.T !== x.ruoli.U));
@@ -60,7 +61,7 @@ test("su misura: niente doppia chance ne' pari, 4, 7 o 10 bollette tutte diverse
 });
 
 test("su misura: multi esiti, No Goal e corner prendono il posto di X e multigol; se mancano restano quelli", () => {
-  const con = adatteGirevole(partite({ Home: "A", "Q.altre": `${ESATTI};C+8.5=1.6;C-8.5=2.2;C+9.5=2;C-9.5=1.75` }))[0], senza = adatteGirevole(partite({ Home: "A" }))[0];
+  const con = partiteGirevole(partite({ Home: "A", "Q.altre": `${ESATTI};C+8.5=1.6;C-8.5=2.2;C+9.5=2;C-9.5=1.75` }))[0], senza = partiteGirevole(partite({ Home: "A" }))[0];
   assert.equal(con.ruoli.C, "C+8.5"); assert.equal(senza.ruoli.C, senza.ruoli.T);
   assert.ok(con.ruoli.M[0] === "M" && con.es[con.ruoli.M].q >= 3.5);
   assert.deepEqual([con.ruoli.G, con.ruoli.A].sort(), ["NG", "O2.5"]);
@@ -70,7 +71,7 @@ test("su misura: multi esiti, No Goal e corner prendono il posto di X e multigol
 });
 
 test("conti con i corner: la probabilita' di ogni bolletta e' il prodotto delle sue", () => {
-  const due = adatteGirevole(partite(...["A", "B"].map((Home) => ({ Home, "Q.altre": `${ESATTI};C+8.5=1.6;C-8.5=2.2` }))));
+  const due = partiteGirevole(partite(...["A", "B"].map((Home) => ({ Home, "Q.altre": `${ESATTI};C+8.5=1.6;C-8.5=2.2` }))));
   for (const alta of ALTE) for (const gol of GOL) for (const x of contiGirevole(due, { ...MIA, alta, gol }, quota, 1).lista) vicino(x.p, due[0].es[x.ids[0]].p * due[1].es[x.ids[1]].p);
 });
 
