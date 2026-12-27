@@ -1,27 +1,34 @@
-// Metodo girevole: 12 bollette sulle stesse partite, con i pronostici che girano da una bolletta all'altra (dal foglio Excel di Stefano).
-// Funzioni pure, usate da js/ui/girevole.js. Le 12 bollette sono tre gruppi da quattro: in ogni gruppo la prima e' tutta di favorite, le altre
-// tre si scambiano gli altri pronostici. Non sono un sistema: si giocano come 12 multiple separate.
+// Metodo girevole: piu' bollette sulle stesse partite, con i pronostici che girano da una all'altra (dal foglio Excel di Stefano).
+// Funzioni pure, usate da js/ui/girevole.js. "Originale" e' il foglio: 12 bollette in tre gruppi da quattro, in ogni gruppo la prima e' tutta di
+// favorite, le altre tre si scambiano gli altri pronostici. "Su misura" (codice "multigol") toglie la doppia chance: le tre bollette di favorite
+// diventano uguali e ne resta una, percio' sono 10, o 7 e 4 con meno gruppi. Non sono un sistema: si giocano come multiple separate.
 // I codici dei pronostici sono quelli di js/sistema.js, piu' "P" = pari (somma dei gol pari).
 import { vince as vinceSistema, nomeEsito } from "./sistema.js";
 import { somma } from "./mercati.js";
 
 export const VERSIONI = ["multigol", "originale"];
 export const QUANTE = [6, 7, 8, 9];
-export const BOLLETTE = 12;
+export const SCHEDINE = [4, 7, 10];
 export const MIN_BOLLETTA = 1; // euro, minimo di Sisal per una multipla (guida scommesse, dicembre 2026)
 export const QUOTA_PARI = 1.85; // Bet365 non da' il pari/dispari alla VM: nel foglio di Stefano stava fra 1,83 e 1,87
 const FAVORITA = [1.2, 1.65]; // quota della favorita; nel foglio di Stefano fra 1,23 e 1,56
 const MULTIGOL = [1.35, 2.1];
+const MULTI_ESITI = 3.5; // quota minima del gruppo: prende il posto della X
+const CORNER = { p: 0.5, q: 1.4 };
 
 // Le righe del foglio, una per partita: F = segno della favorita, D = doppia chance, O = Over 2.5, N = No Goal, P = pari, X = pareggio.
 const FOGLIO = ["DONX FOPN FPON", "FNOP DXON FNPO", "DNXO FPNO FONP", "FOPN FPON DONX", "DXON FNPO FNOP", "FPNO FONP DNXO", "FPON DONX FOPN", "FNPO FNOP DXON", "FONP DNXO FPNO"].map((r) => [...r.replaceAll(" ", "")]);
 // Con meno di nove partite le righe si prendono in quest'ordine: doppie chance e X restano divise fra i tre gruppi.
 const SCHEMA = [0, 1, 3, 2, 6, 5, 4, 8, 7].map((k) => FOGLIO[k]);
-// Con multigol: il piu' probabile fra Over 2.5 e No Goal (G) e due multigol (T, U) al posto dell'altro e del pari.
-const CAMBI = { originale: {}, multigol: { O: "G", N: "T", P: "U" } };
-export const ruoliDi = (versione) => (versione === "multigol" ? ["F", "D", "G", "T", "U", "X"] : ["F", "D", "O", "N", "P", "X"]);
+// Su misura: segno (F), il piu' probabile fra Over 2.5 e No Goal (G), un multigol (U) e due scelte dell'utente. alta: "X" o "M" (multi esiti);
+// gol: "T" (il multigol piu' probabile), "A" (l'altro fra No Goal e Over 2.5) o "C" (Over corner).
+export const ALTE = ["X", "M"], GOL = ["T", "A", "C"];
+const cambi = (o) => (o.versione === "originale" ? {} : { D: "F", O: "G", N: o.gol, P: "U", X: o.alta });
+export const ruoliDi = (o) => (o.versione === "originale" ? ["F", "D", "O", "N", "P", "X"] : ["F", "G", o.gol, "U", o.alta]);
+// Le colonne del foglio da giocare. Senza doppia chance la quinta e la nona sono uguali alla prima.
+const colonne = (o) => (o.versione === "originale" ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [0, 1, 2, 3, 5, 6, 7, 9, 10, 11].slice(0, o.schedine));
 
-export const vince = (id, i, j) => (id === "P" ? (i + j) % 2 === 0 : vinceSistema(id, i, j));
+export const vince = (id, i, j, c = null) => (id === "P" ? (i + j) % 2 === 0 : vinceSistema(id, i, j, c));
 export const nome = (m, id) => (id === "P" ? "Pari" : nomeEsito(m, id));
 
 // La griglia dei risultati della VM riportata a quello che dicono le quote Bet365 tolto il margine: segno, numero di gol e Goal / No Goal si
@@ -55,32 +62,36 @@ export function adatteGirevole(partite) {
     const p = (id) => somma(g, (i, j) => vince(id, i, j));
     const [T, U] = Object.keys(m.es).filter((id) => id[0] === "T" && m.es[id].q >= MULTIGOL[0] && m.es[id].q <= MULTIGOL[1]).map((id) => [id, p(id)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
     if (!U) continue;
-    const ruoli = { F, D, X: "X", O: "O2.5", N: "NG", P: "P", G: p("O2.5") >= p("NG") ? "O2.5" : "NG", T, U };
-    out.push({ m, g, ruoli, es: Object.fromEntries([...new Set(Object.values(ruoli))].map((id) => [id, { p: p(id), q: id === "P" ? QUOTA_PARI : m.es[id].q }])) });
+    const over = p("O2.5") >= p("NG");
+    // senza multi esiti o corner adatti resta il pronostico che avrebbero sostituito
+    const M = Object.keys(m.es).filter((id) => id[0] === "M" && m.es[id].q >= MULTI_ESITI).map((id) => [id, p(id)]).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "X";
+    const C = Object.keys(m.es).filter((id) => id.startsWith("C+") && m.es[id].p >= CORNER.p && m.es[id].q >= CORNER.q).sort((a, b) => m.es[b].p - m.es[a].p)[0] ?? T;
+    const ruoli = { F, D, X: "X", O: "O2.5", N: "NG", P: "P", G: over ? "O2.5" : "NG", A: over ? "NG" : "O2.5", T, U, M, C };
+    out.push({ m, g, ruoli, es: Object.fromEntries([...new Set(Object.values(ruoli))].map((id) => [id, { p: id[0] === "C" ? m.es[id].p : p(id), q: id === "P" ? QUOTA_PARI : m.es[id].q }])) });
   }
   return out.sort((a, b) => b.es[b.ruoli.F].p - a.es[a.ruoli.F].p);
 }
 
-// Le 12 bollette, ognuna con un pronostico per partita: [[codice, ...], ...]. Le partite sono al massimo nove.
-export const bollette = (partite, versione) => Array.from({ length: BOLLETTE }, (_, b) => partite.map((x, k) => { const r = SCHEMA[k][b]; return x.ruoli[CAMBI[versione][r] ?? r]; }));
+// Le bollette, ognuna con un pronostico per partita: [[codice, ...], ...]. Le partite sono al massimo nove. o = {versione, schedine, alta, gol}.
+export const bollette = (partite, o) => colonne(o).map((b) => partite.map((x, k) => { const r = SCHEMA[k][b]; return x.ruoli[cambi(o)[r] ?? r]; }));
 
 // I conti, esatti: per ogni risultato di ogni partita si guarda quali bollette restano vive. quota(x, codice), euro = puntata di ogni bolletta.
-// {spesa, lista: [{ids, quota, vincita, p}], almenoUna, riprende, cinque, torna}: torna = quanto rientra in media per ogni euro giocato.
-export function contiGirevole(partite, versione, quota, euro) {
-  const col = bollette(partite, versione);
-  let vive = new Map([[2 ** BOLLETTE - 1, 1]]);
+// I corner non dipendono dai gol. {spesa, lista: [{ids, quota, vincita, p, favorite}], almenoUna, riprende, cinque, torna}: torna = quanto rientra in media per ogni euro giocato.
+export function contiGirevole(partite, o, quota, euro) {
+  const col = bollette(partite, o);
+  let vive = new Map([[2 ** col.length - 1, 1]]);
   partite.forEach((x, k) => {
-    const esiti = new Map(), dopo = new Map();
-    x.g.forEach((r, i) => r.forEach((p, j) => {
+    const esiti = new Map(), dopo = new Map(), angoli = col.some((ids) => ids[k][0] === "C") ? x.m.c : [[null, 1]];
+    x.g.forEach((r, i) => r.forEach((p, j) => { for (const [c, pc] of angoli) {
       let b = 0;
-      col.forEach((ids, n) => { if (vince(ids[k], i, j)) b |= 1 << n; });
-      esiti.set(b, (esiti.get(b) || 0) + p);
-    }));
+      col.forEach((ids, n) => { if (vince(ids[k], i, j, c)) b |= 1 << n; });
+      esiti.set(b, (esiti.get(b) || 0) + p * pc);
+    } }));
     for (const [a, pa] of vive) for (const [b, pb] of esiti) dopo.set(a & b, (dopo.get(a & b) || 0) + pa * pb);
     vive = dopo;
   });
-  const lista = col.map((ids) => { const q = ids.reduce((a, id, k) => a * quota(partite[k], id), 1); return { ids, quota: q, vincita: q * euro, p: 0 }; });
-  const spesa = BOLLETTE * euro, c = { spesa, lista, almenoUna: 0, riprende: 0, cinque: 0, torna: 0 };
+  const lista = col.map((ids) => { const q = ids.reduce((a, id, k) => a * quota(partite[k], id), 1); return { ids, quota: q, vincita: q * euro, p: 0, favorite: partite.every((x, k) => ids[k] === x.ruoli.F || ids[k] === x.ruoli.D) }; });
+  const spesa = col.length * euro, c = { spesa, lista, almenoUna: 0, riprende: 0, cinque: 0, torna: 0 };
   if (!partite.length) return c;
   for (const [b, p] of vive) {
     let v = 0;
@@ -93,6 +104,6 @@ export function contiGirevole(partite, versione, quota, euro) {
   return c;
 }
 
-// Testo da copiare: le 12 bollette una sotto l'altra.
+// Testo da copiare di una bolletta.
 const it = (x) => x.toFixed(2).replace(".", ",");
-export const testoBolletta = (partite, x, n) => `Bolletta ${n + 1} (quota ${it(x.quota)})\n${partite.map(({ m }, k) => `${m.partita}: ${nome(m, x.ids[k])}`).join("\n")}`;
+export const testoBolletta = (partite, x, n) => `Bolletta ${n + 1} (quota ${it(x.quota)})\n${partite.map(({ m }, k) => `${m.partita}: ${x.ids[k][0] === "M" ? `Multi esiti ${x.ids[k][1]} ` : ""}${nome(m, x.ids[k]).replaceAll(" / ", "/")}`).join("\n")}`;

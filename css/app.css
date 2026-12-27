@@ -755,20 +755,20 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
   .si-barra{position:fixed;left:0;right:0;bottom:calc(54px + env(safe-area-inset-bottom));z-index:20;display:flex;justify-content:space-between;gap:8px;padding:9px 14px;border:0;border-radius:0;text-align:left;font:700 16px var(--stretto)}
   .si-barra,.si-barra:hover:not(:disabled){background:var(--ink);color:var(--card)}.si-barra small{color:inherit;display:block;opacity:.8}.si-barra span+span{text-align:right}
 }
-/* Girevole: partite con le quote, poi le 12 bollette */
+/* Girevole: partite con le quote, poi le bollette */
 .gi-tb{background:var(--card);border:1px solid var(--line);border-radius:4px}
 .gi-p{display:grid;grid-template-columns:18px 38px minmax(130px,1fr) minmax(0,3fr);gap:10px;align-items:center;padding:7px 10px}.gi-p+.gi-p{border-top:1px solid var(--line2)}
 .gi-tb time,.gi-al time{font:600 13.5px/1.2 var(--stretto)}.gi-tb time small,.gi-al time small{display:block}
 .gi-n{min-width:0}.gi-n .lk{line-height:1.2;white-space:normal}.gi-n small{display:block}
-.gi-q{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.gi-q label{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 4px;font-size:12.5px;min-width:0}.gi-q input{width:100%;padding:3px 6px;text-align:right;min-height:0}
+.gi-q{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}.gi-q label{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 4px;font-size:12.5px;min-width:0}.gi-q input{width:100%;padding:3px 6px;text-align:right;min-height:0}
 .gi-altre summary{cursor:pointer;font-weight:600;padding:8px 0}.gi-al{display:grid;grid-template-columns:18px 38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);cursor:pointer}.gi-al:hover{background:var(--hover)}
 .gi-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:8px}
 .gi-b{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .gi-b header{display:flex;gap:8px;align-items:baseline;border-bottom:2px solid var(--filo);padding-bottom:5px}.gi-b header b{font:700 20px/1 var(--stretto)}.gi-b header span{flex:1;font-size:13px;color:var(--muted)}.gi-b i{font-style:normal;font:700 14px var(--stretto)}
-.gi-b ul{list-style:none;margin:0;padding:0;font-size:13px}.gi-b li{display:grid;grid-template-columns:minmax(0,1fr) auto 42px;gap:8px;padding:2px 0}.gi-b li i{text-align:right;font-weight:500}
+.gi-b ul{list-style:none;margin:0;padding:0;font-size:13px}.gi-b li{display:grid;grid-template-columns:minmax(0,1fr) fit-content(58%) 42px;gap:8px;padding:2px 0}.gi-b li b{text-align:right}.gi-b li i{text-align:right;font-weight:500}
 .gi-b p{display:flex;gap:6px;margin:auto 0 0;font-size:13px}.gi-b p span{margin-left:auto;color:var(--muted)}.gi-b footer{display:flex;gap:6px}.gi-b footer button:first-child{flex:1}
 .gi-var{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:700px){
-  .gi-p{grid-template-columns:22px 38px minmax(0,1fr)}.gi-p input[type=checkbox]{width:20px;height:20px}.gi-q{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.gi-q input{font-size:16px;min-height:38px}
+  .gi-p{grid-template-columns:22px 38px minmax(0,1fr)}.gi-p input[type=checkbox]{width:20px;height:20px}.gi-q{grid-column:1/-1;grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.gi-q input{font-size:16px;min-height:38px}
   .gi-b li{padding:4px 0}.gi-b footer button{min-height:42px}
 }
