@@ -1,14 +1,14 @@
 // Metodo girevole: piu' bollette sulle stesse partite, con i pronostici che girano da una all'altra (dal foglio Excel di Stefano).
 // Funzioni pure, usate da js/ui/girevole.js. "Originale" e' il foglio: 12 bollette in tre gruppi da quattro, in ogni gruppo la prima e' tutta di
 // favorite, le altre tre si scambiano gli altri pronostici. "Su misura" (codice "multigol") non usa la doppia chance e mescola in ogni bolletta segno,
-// gol, multigol e X: 4, 7 o 10 bollette, la X solo in alcune. Non sono un sistema: si giocano come multiple separate.
+// gol, multigol e X: da 4 a 16 bollette, la X solo in alcune. Non sono un sistema: si giocano come multiple separate.
 // I codici dei pronostici sono quelli di js/sistema.js, piu' "P" = pari (somma dei gol pari).
 import { vince as vinceSistema, nomeEsito } from "./sistema.js";
 import { somma } from "./mercati.js";
 
 export const VERSIONI = ["multigol", "originale"];
 export const QUANTE = [6, 7, 8, 9];
-export const SCHEDINE = [4, 7, 10];
+export const SCHEDINE = Array.from({ length: 13 }, (_, i) => i + 4);
 export const MIN_BOLLETTA = 1; // euro, minimo di Sisal per una multipla (guida scommesse, dicembre 2026)
 export const QUOTA_PARI = 1.85; // Bet365 non da' il pari/dispari alla VM: nel foglio di Stefano stava fra 1,83 e 1,87
 const FAVORITA = [1.2, 1.65]; // quota della favorita; nel foglio di Stefano fra 1,23 e 1,56
@@ -25,7 +25,7 @@ const SCHEMA = [0, 1, 3, 2, 6, 5, 4, 8, 7].map((k) => FOGLIO[k]);
 export const ALTE = ["X", "M"], GOL = ["T", "A", "C"];
 export const ruoliDi = (o) => (o.versione === "originale" ? ["F", "D", "O", "N", "P", "X"] : ["F", "G", o.gol, "U", o.alta]);
 // Si parte dalla partita: prima la quota alta, una volta sola, poi gli altri quattro a turno nelle bollette che restano, sfasati da una partita
-// all'altra. Con 7 o 10 bollette ogni partita ha cosi' tutti e cinque i pronostici.
+// all'altra. Da 5 bollette in su ogni partita ha cosi' tutti e cinque i pronostici.
 const ALTRI = ["F", "G", "T", "U"];
 // Le quote alte stanno insieme in tre bollette: su 100 gruppi di favorite di dicembre 2026, con 7 partite e 7 bollette, ne vince almeno una il 17%
 // delle volte, contro l'11% con una X in ogni bolletta. Con 4 bollette cinque pronostici non ci stanno: la quota alta entra solo in due partite.
@@ -37,7 +37,7 @@ function ruoliPartita(o, k, n) {
   return Array.from({ length: o.schedine }, (_, b) => {
     if (b === alta) return o.alta;
     // con 4 bollette la quota alta prende il posto di uno dei quattro
-    const j = o.schedine > ALTRI.length ? i++ : b, passo = [k, -k, k >> 1][j >> 2];
+    const j = o.schedine > ALTRI.length ? i++ : b, passo = [k, -k, k >> 1, k + (k >> 1)][j >> 2];
     return ALTRI[(((j + passo) % 4) + 4) % 4].replace("T", o.gol);
   });
 }
@@ -134,6 +134,14 @@ export function contiGirevole(partite, o, quota, euro) {
     c.torna += (p * v) / spesa;
   }
   return c;
+}
+
+// Quante schedine giocare: il minor numero entro un punto dalla probabilita' piu' alta di riprendere la spesa. Il ritorno per euro resta quasi uguale con
+// tutte: su 105 gruppi di favorite di dicembre 2026 la probabilita' tocca il massimo con 9 schedine per 6 partite, 11 per 7, 16 per 8 e per 9.
+export function schedineConsigliate(partite, o, quota) {
+  if (!partite.length) return SCHEDINE[0];
+  const p = SCHEDINE.map((schedine) => contiGirevole(partite, { ...o, schedine, mano: null }, quota, 1).riprende), migliore = Math.max(...p);
+  return SCHEDINE.find((_, i) => p[i] >= migliore - 0.01);
 }
 
 // Testo da copiare di una bolletta.
