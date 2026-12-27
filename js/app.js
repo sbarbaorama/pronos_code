@@ -7,7 +7,7 @@ import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaP
 import { abbinaTutte } from "./abbina.js";
 import { decoraLeghe, indicePaesi, legaClassifica } from "./bandiere.js";
 import { tuttePartite } from "./tutte.js";
-import { conMercati, conOverUnder, conSegni } from "./mercati.js";
+import { conMercati, conProbabilitaUniche, conOverUnder, conSegni } from "./mercati.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
@@ -40,7 +40,7 @@ if (!VISTE[state.vista]) state.vista = "oggi";
 // Tutto quello che deriva dai dati grezzi: sezioni con le posizioni, scelte, partite, consenso.
 function ricalcola() {
   const adesso = new Date(), extra = { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa };
-  const vm = buildSections(state.feed, state.pron);
+  const vm = conProbabilitaUniche(buildSections(state.feed, state.pron)); // calcio: le stesse probabilita' dappertutto
   // mercati calcolati dall'app (doppia chance, multigol, under, primo tempo, esatto, set, handicap) dai numeri della VM
   const costruite = conSegni(conMercati(vm));
   // calcio: il campionato con bandiera e sigla del paese, come nelle scelte

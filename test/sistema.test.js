@@ -32,18 +32,19 @@ test("la quota di un gruppo e' stimata dai risultati esatti, e manca se ne manca
   assert.equal(quotaGruppo("4-4 / Altro", { "4-4": 100 }), null);
 });
 
-test("partiteSistema: probabilita' della VM, quote mancanti null, senza xG la partita non c'e'", () => {
+test("partiteSistema: una sola griglia per tutte le probabilita'; senza una quota quelle della VM, quote mancanti null, senza xG la partita non c'e'", () => {
   assert.equal(M.ref, "calcio|2026-12-27|casa - ospite");
-  vicino(M.es.GG.p, 0.6); vicino(M.es.NG.p, 0.4); vicino(M.es["U2.5"].p, 0.45);
+  for (const [id, e] of Object.entries(M.es)) if (id[0] !== "C") vicino(e.p, p((i, j) => vince(id, i, j)));
   vicino(M.es["1X"].p, M.es["1"].p + M.es.X.p);
   assert.equal(partiteSistema(feed(riga("Casa", { "xG H": "" }))).length, 0);
   const [s] = partiteSistema(feed(riga("Casa", { "Q.GG": "", "Q.altre": "" })));
+  vicino(s.es.GG.p, 0.6); vicino(s.es.NG.p, 0.4); vicino(s.es["U2.5"].p, 0.45);
   assert.equal(s.es.GG.q, null); assert.equal(s.es[G4].q, null);
 });
 
-test("il segno 1X2 viene dalla VM anche quando sta nella sezione Segno 2", () => {
+test("senza quote il segno 1X2 viene dalla VM, anche quando sta nella sezione Segno 2", () => {
   const s2 = { id: "calcio_segno2", colonne: ["Date", "Home", "Away", "1 %", "X %", "2 %"], righe: [["2026-12-27 15:00", "Casa", "Ospite", "10", "20", "70"]] };
-  vicino(partiteSistema([...feed(riga("Casa")), s2])[0].es["2"].p, 0.7);
+  vicino(partiteSistema([...feed(riga("Casa", { "Q.GG": "" })), s2])[0].es["2"].p, 0.7);
 });
 
 test("Escono insieme: i tre pronostici possono uscire tutti e il favorevole e' almeno al 60%", () => {
@@ -52,6 +53,15 @@ test("Escono insieme: i tre pronostici possono uscire tutti e il favorevole e' a
   assert.ok(M.es[x.ids[0]].p >= 0.6 && M.es[x.ids[0]].q >= 1.25);
   vicino(x.voto, analisi(M, x.ids).tutti);
   assert.ok(x.voto > 0.1);
+});
+
+test("Escono insieme: il pronostico sui gol ha almeno il 50% e prende il risultato previsto, senno' la partita non si propone", () => {
+  // Woking - Yeovil, 28/12/2026: previsto 1-2, ma usciva No Goal al 33%
+  const P = ["1.0", "1.4", "2.2"].flatMap((h) => ["0.6", "1.1", "2.0"].map((a) => partiteSistema(feed(riga(`${h} ${a}`, { "xG H": h, "xG A": a })))[0]));
+  const proposte = P.map((m) => [m, proponiInsieme(m)]).filter(([, x]) => x);
+  assert.ok(proposte.length);
+  for (const [m, { ids }] of proposte) { assert.ok(m.es[ids[1]].p >= 0.5); for (const id of ids) assert.ok(vince(id, ...esatto(m))); }
+  for (const m of P) { const f = migliorFissa(m); if (f && f[0] !== "C") assert.ok(vince(f, ...esatto(m))); for (const id of alternative(m, [])) if (id[0] === "T") assert.ok(vince(id, ...esatto(m))); }
 });
 
 const esatto = (m) => m.esatto[0].split("-").map(Number);
@@ -75,10 +85,10 @@ test("Con copertura: un pronostico affidabile sui gol e un multi esiti a quota a
   assert.ok(M.es[a].p >= 0.5 && M.es[a].q >= 1.5 && M.es[b].p >= 0.15 && M.es[b].q >= 3.5);
   assert.ok(![...SEGNI, "O3.5"].includes(a) && a[0] !== "M" && b[0] === "M");
   vicino(voto, p((i, j) => vince(a, i, j) && vince(b, i, j)) * (M.es[a].q + M.es[b].q));
-  // con lo stesso gruppo nessun altro pronostico ammesso ha un voto migliore
+  // nessun altro pronostico ammesso e' piu' probabile
   for (const [x, ex] of Object.entries(M.es)) {
     if (SEGNI.includes(x) || x[0] === "M" || x[0] === "C" || x === "O3.5" || ex.p * ex.q > 1.25 || !(ex.p >= 0.5 && ex.q >= 1.5) || !vince(x, ...esatto(M))) continue;
-    assert.ok(p((i, j) => vince(x, i, j) && vince(b, i, j)) * (ex.q + M.es[b].q) <= voto + 1e-9);
+    assert.ok(ex.p <= M.es[a].p + 1e-9);
   }
   assert.ok(M.es[a].p * M.es[a].q <= 1.25 && M.es[b].p * M.es[b].q <= 1.25); // stime troppo lontane dalla quota escluse
   // una partita chiusa e una aperta non ricevono gli stessi pronostici

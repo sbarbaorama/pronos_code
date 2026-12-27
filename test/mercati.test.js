@@ -271,3 +271,25 @@ test("segno 2: la sezione resta, vuota, nei giorni senza partite; senza segno 1 
   assert.deepEqual(conSegni([{ ...s1, colonne: [], righe: [] }]).map((s) => s.id), ["calcio_segno1", "calcio_segno2"]);
   assert.deepEqual(conSegni([FAV]), [FAV]);
 });
+
+// le stesse righe e gli stessi valori nel test di betting_max (tests/test_mercati.py)
+test("probabilita' uniche: media fra xG e quote, uguali in ogni sezione e nell'archivio della VM", async () => {
+  const { modelloCalcio, conProbabilitaUniche, sezioniCalcio, righe } = await import("../js/mercati.js");
+  const d = { Date: "2026-12-28 21:45", League: "Primeira Liga", Home: "FC Porto", Away: "Nacional", "O1.5": "80.2", "O2.5": "57.8", "O3.5": "35.4", "GG %": "39.9", "xG H": "2.37", "xG A": "0.54",
+    "Q.1": "1.09", "Q.X": "11", "Q.2": "19", "Q.O1.5": "1.08", "Q.U1.5": "7", "Q.O2.5": "1.36", "Q.U2.5": "3.1", "Q.O3.5": "1.91", "Q.U3.5": "1.91", "Q.GG": "2.3", "Q.NG": "1.57" };
+  const m = modelloCalcio(d);
+  assert.ok(m.unica);
+  const luogo = ["2026-12-28 21:45", "FC Porto", "Nacional"];
+  const s = [{ id: "calcio_dati", colonne: Object.keys(d), righe: [Object.values(d)] }, { id: "calcio_over15", colonne: ["Date", "Home", "Away", "O1.5"], righe: [[...luogo, "90"], ["2026-12-28 15:00", "Altra", "Partita", "85"]] },
+    { id: "calcio_goal", colonne: ["Date", "Home", "Away", "Pick", "Prob %", "Q.fair", "Q.Bet365", "Valore %"], righe: [[...luogo, "Goal", "55", "1.82", "2.3", "26.5"]] }];
+  const u = conProbabilitaUniche(s), per = (id) => righe([...u, ...sezioniCalcio(u)].find((x) => x.id === id))[0];
+  assert.deepEqual([per("calcio_doppia")["Prob. 1X %"], ...["O1.5", "O2.5", "O3.5", "GG %"].map((c) => Number(per("calcio_dati")[c])), per("calcio_primo_tempo")["Prob. O0.5 1T %"], per("calcio_esatto")["Prob %"]], [94.6, 83.1, 62.6, 41.6, 39.6, 75.3, 14.2]);
+  assert.equal(per("calcio_over")["Prob. O2.5 %"], Number(per("calcio_dati")["O2.5"]));
+  assert.equal(per("calcio_over15")["O1.5"], per("calcio_dati")["O1.5"]);
+  assert.equal(u[1].righe[1][3], "85"); // senza dati resta quella della VM
+  // Goal sotto il 50%: la scelta passa a No Goal, con la sua quota
+  const g = per("calcio_goal");
+  assert.equal(g.Pick, "No Goal"); assert.equal(g["Q.Bet365"], "1.57"); assert.equal(Number(g["Prob %"]), Math.round((100 - per("calcio_dati")["GG %"]) * 10) / 10);
+  // rifarlo non cambia niente
+  assert.deepEqual(conProbabilitaUniche(u), u);
+});
