@@ -173,6 +173,7 @@ export function renderPartita() {
   const dati = righeDellaPartita(p.ref);
   $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${quandoHtml(p.quando)} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
     <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>${bottoniCl}
+    ${tt?.meteo ? `<h4>Meteo previsto</h4>${tt.meteo}` : ""}
     ${numeri ? `<h4>I numeri del modello</h4>${numeri}` : ""}
     ${tt?.pron ? `<h4>Il pronostico di «Tutte le partite»</h4><div class="par-tutte">${tt.pron}</div>` : ""}
     <h4>Mercati <small>${plur(p.scelte.length, "scelta", "scelte")}</small></h4>${mercati || vuoto("Nessun pronostico delle sezioni su questa partita.")}
