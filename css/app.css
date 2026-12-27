@@ -682,7 +682,7 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 .si-schede{display:flex;border-bottom:3px solid var(--filo)}
 .si-schede button{border:0;border-radius:3px 3px 0 0;background:none;font:700 15px/1 var(--stretto);text-transform:uppercase;letter-spacing:.05em;padding:12px 18px}
 .si-schede .on,.si-schede .on:hover:not(:disabled),.si-var .on,.si-var .on:hover:not(:disabled),.si-mk .on,.si-mk .on:hover:not(:disabled){background:var(--ink);color:var(--card);border-color:var(--ink)}
-.si-var{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.si-var{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .si-var button{text-align:left;padding:10px 12px;font-weight:500;line-height:1.3}.si-var b{display:block;font-size:15px}.si-var small{color:inherit;opacity:.8}
 .si-com{display:flex;flex-wrap:wrap;gap:10px 26px}.si-com .et{display:block;font-size:12px;color:var(--muted);margin:0 0 5px}
 .si-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}.si-leg i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:5px}

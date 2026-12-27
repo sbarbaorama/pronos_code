@@ -9,7 +9,7 @@ import { griglia, somma, gruppiMulti, MULTI_ESITI, num, righe, chiave, indice1x2
 
 export const SEMPLICI = ["1", "X", "2", "1X", "X2", "12", "GG", "NG", "O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5"];
 const SEGNI = new Set(SEMPLICI.slice(0, 6));
-export const MODI = ["insieme", "copertura", "zero"];
+export const MODI = ["insieme", "copertura", "alta", "zero"];
 export const COPERTURE = ["Equilibrata", "Copre di più", "Quota più alta"];
 const MULTIGOL = ["1-2", "1-3", "1-4", "1-5", "2-3", "2-4", "2-5", "3-4", "3-5", "3-6", "4-6"];
 // Margine messo sulle quote stimate del multigol, che Bet365 non fornisce
@@ -156,6 +156,29 @@ export function proponiCoppia(m) {
   }
   return best;
 }
+// "Probabile + quota alta": un pronostico probabile come una fissa (gol, segno o over corner) e un multi esiti a quota da 4 a 6,5 che possa uscire
+// insieme a lui. Il migliore senza corner e il migliore con i corner si confrontano su quanto spesso ne esce almeno uno, che e' cio' che tiene
+// vivo il sistema. Il voto, probabilita' che ne esca almeno uno x le due quote x probabilita' della quota alta, mette in cima le partite che pagano di piu'. I corner non dipendono dai gol: se salta il punteggio, spesso il corner resta.
+const COLPO = { q: 4, max: 6.5, insieme: 0.1 };
+const altiDi = (m) => Object.keys(m.es).filter((id) => id[0] === "M" && m.es[id].q >= COLPO.q && m.es[id].q <= COLPO.max && credibile(m.es[id]));
+const probabiliDi = (m, conCorner) => Object.keys(m.es).filter((id) => id[0] !== "M" && !id.startsWith("C-") && corner(id) === conCorner && m.es[id].p >= FISSA.p && m.es[id].q >= FISSA.q && credibile(m.es[id]));
+// Le coppie ammesse fra i pronostici dati, dalla migliore: uno = probabilita' che ne esca almeno uno.
+function coppieAlte(m, probabili, alti) {
+  return probabili.flatMap((a) => alti.map((b) => {
+    const x = m.es[a], y = m.es[b], tutti = corner(a) ? x.p * y.p : somma(m.g, (i, j) => vince(a, i, j) && vince(b, i, j)), uno = x.p + y.p - tutti;
+    return { ids: [a, b], tutti, uno, voto: uno * x.q * y.p * y.q };
+  })).filter((c) => c.tutti >= COLPO.insieme && 1 - c.uno >= SCOPERTO_MIN).sort((a, b) => b.voto - a.voto);
+}
+export function proponiAlta(m) {
+  const alti = altiDi(m), [gol] = coppieAlte(m, probabiliDi(m, false), alti), [angoli] = coppieAlte(m, probabiliDi(m, true), alti);
+  const x = !gol || angoli?.uno > gol.uno ? angoli : gol;
+  return x ? { ids: x.ids, voto: x.voto } : null;
+}
+// Altri pronostici probabili da mettere accanto alla stessa quota alta: due fra gol e segni e un corner.
+export function alternativeAlta(m, ids) {
+  const alti = ids.filter((id) => id[0] === "M").slice(0, 1);
+  return [[false, 2], [true, 1]].flatMap(([c, n]) => coppieAlte(m, probabiliDi(m, c).filter((id) => !ids.includes(id)), alti).slice(0, n).map((x) => x.ids[0]));
+}
 // "Da zero", su richiesta: n pronostici per una partita gia' scelta, null se non ce ne sono di adatti. Con la copertura n la comprende e gli altri
 // sono quelli di proponiCoppia(); senza, il terzo e' un pronostico semplice che puo' uscire insieme alla coppia e non ripete la stessa scommessa.
 // Se manca un terzo adatto o nessuna copertura conviene, i pronostici sono meno di n.
@@ -183,8 +206,9 @@ function proponiTerzo(m, [a, b]) {
 // La fissa di una partita: il pronostico piu' probabile fra segni, doppie chance, gol e corner, almeno al 65% e con quota da 1,25. null se non c'e'.
 export const migliorFissa = (m) => Object.keys(m.es).filter((id) => id[0] !== "M" && m.es[id].p >= FISSA.p && m.es[id].q >= FISSA.q && credibile(m.es[id])).sort((a, b) => m.es[b].p - m.es[a].p || m.es[b].q - m.es[a].q)[0] ?? null;
 
+const PROPONI = { insieme: proponiInsieme, copertura: proponiCoppia, alta: proponiAlta };
 // Le partite adatte a un modo, dalla migliore: [{m, ids, voto}].
-export const adatte = (partite, modo) => partite.map((m) => ({ m, ...(modo === "copertura" ? proponiCoppia(m) : proponiInsieme(m)) }))
+export const adatte = (partite, modo) => partite.map((m) => ({ m, ...PROPONI[modo]?.(m) }))
   .filter((x) => x.ids).sort((a, b) => b.voto - a.voto);
 
 // I pronostici di partenza: n partite; forma "2" = due esiti, "3" = tre, "misto" = tre sulle prime tre partite.
