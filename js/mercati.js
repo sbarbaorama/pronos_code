@@ -407,6 +407,9 @@ function simile(a, b) {
 }
 const minuti = (q) => { const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(q ?? "")); return m ? [m[1], Number(m[2]) * 60 + Number(m[3])] : null; };
 
+// Corner fatti e subiti a partita dalle due squadre, dalla VM; con un feed di prima dell'aggiornamento non ci sono.
+export const CORNER_SQUADRE = ["Corner fatti casa", "Corner subiti casa", "Corner fatti ospite", "Corner subiti ospite"];
+
 // traccia (facoltativa) riceve le coppie [partita dell'app, partita di TotalCorner]: serve a controllare gli abbinamenti.
 export function sezioneCorner(sections, traccia = null) {
   const sc = sections.find((s) => s.id === "calcio_corner");
@@ -414,6 +417,7 @@ export function sezioneCorner(sections, traccia = null) {
   if (!sc || !dati.length) return null;
   const per = new Map();
   for (const d of dati) { const t = minuti(d.Date); if (t) per.set(t[0], [...(per.get(t[0]) || []), [t[1], d]]); }
+  const medie = CORNER_SQUADRE.filter((c) => sc.colonne.includes(c));
   const out = [], usate = new Set();
   for (const r of righe(sc)) {
     const t = minuti(r.date);
@@ -425,10 +429,10 @@ export function sezioneCorner(sections, traccia = null) {
     usate.add(d);
     traccia?.push([`${d.Home} - ${d.Away}`, `${r.home} - ${r.away}`]);
     out.push([d.Date, d.League, d.Home, d.Away, r["Linea book"], r["Corner attesi"], r.Over, r["Prob. over %"], r.Under, r["Prob. under %"],
-      r["Prob. O8.5 %"], r["Prob. O9.5 %"], r["Prob. O10.5 %"]]);
+      r["Prob. O8.5 %"], r["Prob. O9.5 %"], r["Prob. O10.5 %"], ...medie.map((c) => r[c])]);
   }
   return sezione("calcio_corner", "Calcio: corner", "calcio", [...BASE, "Linea book", "Corner attesi", "Over", "Prob. over %", "Under", "Prob. under %",
-    "Prob. O8.5 %", "Prob. O9.5 %", "Prob. O10.5 %"], out);
+    "Prob. O8.5 %", "Prob. O9.5 %", "Prob. O10.5 %", ...medie], out);
 }
 
 // Tutte le sezioni calcolate dall'app.

@@ -16,6 +16,15 @@ test("menu Colonne: niente campi gia' in tabella, in ogni sezione", () => {
   assert.deepEqual(disponibili({ ...s("tutte_calcio", "Data", "Pos. casa", "xG casa"), tutte: [] }), []);
 });
 
+test("corner: fatti e subiti delle squadre accesi di partenza, sempre con un decimale", async () => {
+  const { formatCell } = await import("../js/model.js");
+  state.colExtra = {};
+  const s = { id: "calcio_corner", colonne: ["Home", "Linea book", "Corner fatti casa", "Corner subiti casa", "Corner fatti ospite", "Corner subiti ospite"] };
+  assert.deepEqual(extraDi(s), s.colonne.slice(2));
+  assert.deepEqual(extraDi({ id: "calcio_corner", colonne: ["Home", "Linea book"] }), []);
+  assert.equal(formatCell("Corner fatti casa", "5.0").text, "5,0");
+});
+
 test("una colonna scelta in passato e ora tolta dal menu non resta in tabella", () => {
   state.colExtra = { calcio_esatto: ["Home", "Scelta", "Secondo"] };
   const multi = { id: "calcio_multi_esiti", colonne: ["Home", "Scelta", "Quota equa", "Secondo", "Gruppo 1"] };

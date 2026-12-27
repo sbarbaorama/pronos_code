@@ -204,6 +204,7 @@ export function formatCell(col, value) {
   if (PICK.test(col)) return { text: v, cls: `forte pick${/^goal$/i.test(v) ? " goal" : /^no goal$/i.test(v) ? " nogoal" : ""}` };
   if (/equa$/i.test(col) && NUM.test(v)) return { text: toNum(v).toFixed(2).replace(".", ","), cls: "num" };
   if (QUOTA.test(col) && (!v || NUM.test(v))) return { text: v ? toNum(v).toFixed(2).replace(".", ",") : "", cls: "num quota" };
+  if (/^corner (fatti|subiti)/i.test(col) && NUM.test(v)) return { text: toNum(v).toFixed(1).replace(".", ","), cls: "num" };
   if (NUM.test(v)) {
     const n = toNum(v), p1 = Math.round(n * 10) / 10;
     if (/^valore/i.test(col)) return { text: `${n > 0 ? "+" : ""}${it(p1, 1)}%`, cls: n >= 0 ? "num pos" : "num neg" };
@@ -215,7 +216,8 @@ export function formatCell(col, value) {
 }
 
 const LABELS = { date: "Data", data: "Data", league: "Lega", league_name: "Lega", home: "Casa", home_team: "Casa",
-  away: "Ospite", away_team: "Ospite", favorite_team: "Favorita", favorite_prob: "Prob. fav.", favorite: "Fav." };
+  away: "Ospite", away_team: "Ospite", favorite_team: "Favorita", favorite_prob: "Prob. fav.", favorite: "Fav.",
+  "corner fatti casa": "Fatti casa", "corner subiti casa": "Subiti casa", "corner fatti ospite": "Fatti osp.", "corner subiti ospite": "Subiti osp." };
 
 export function label(col) {
   const k = String(col).toLowerCase();
@@ -255,7 +257,7 @@ export function notaSezione(id, sport) {
   if (id === "calcio_multi_esiti") return "I cinque «Risultato esatto multi esiti» di Sisal, solo tempi regolamentari. La probabilità di un gruppo è la somma di quelle dei suoi punteggi, dagli stessi calcoli del risultato esatto; «Altro» sono i punteggi con almeno 5 gol di una squadra. Una riga per partita con il gruppo più probabile: «Il migliore» confronta tutti e cinque, e vince quasi sempre il 4 o il 5 perché hanno i gruppi più larghi (che di norma pagano meno); gli altri pulsanti mostrano un solo multi esiti. Il secondo e il terzo si aggiungono da «Colonne». In «Dettagli» ci sono tutti i gruppi con la quota equa (100 / probabilità): un gruppo conviene quando la quota di Sisal è più alta della sua quota equa. Le quote di Sisal non vengono scaricate: si scrivono a mano nella multipla. Gli esiti sono nello Storico.";
   if (id === "volley_set") return "Calcolata dall'app dalla probabilità di vittoria di «Tutte le partite»: la probabilità di vincere un set che la rende, poi 3-0, 3-1, 3-2 e i mercati sui set. La quota è equa, non del bookmaker. Gli esiti sono nello Storico.";
   if (id === "basket_handicap") return "Calcolata dall'app dallo scarto previsto delle favorite e dal totale delle linee alternative (distribuzione normale). La quota è equa, non del bookmaker. Gli esiti sono nello Storico.";
-  if (id === "calcio_corner") return "Corner attesi dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle due squadre (25%). Over e Under: la linea più lontana con almeno l'80%. Sulle ultime tre settimane le probabilità sono risultate giuste, ma la linea del bookmaker resta difficile da battere. Solo le partite presenti anche in «Dati delle partite». La quota è quella Bet365 della stessa linea, dove Betwin l'ha scaricata; altrimenti è equa. Gli esiti sono nello Storico.";
+  if (id === "calcio_corner") return "Corner attesi dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle due squadre (25%). Over e Under: la linea più lontana con almeno l'80%. Corner fatti e subiti: la media a partita di ogni squadra nelle sue ultime 15 partite (almeno 5, altrimenti la cella è vuota), in casa e fuori insieme. Sulle ultime tre settimane le probabilità sono risultate giuste, ma la linea del bookmaker resta difficile da battere. Solo le partite presenti anche in «Dati delle partite». La quota è quella Bet365 della stessa linea, dove Betwin l'ha scaricata; altrimenti è equa. Gli esiti sono nello Storico.";
   if (sport === "volley") return "Nella pallavolo le quote del bookmaker non ci sono sempre: gli eventi senza quota restano fuori dal totale.";
   return "";
 }

@@ -38,6 +38,7 @@ nel `localStorage` del browser.
   i gruppi con la quota equa da confrontare con quella del bookmaker.
   `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice
   (entrambe con probabilità di almeno il 50%, o senza probabilità).
+  «Corner» mostra anche i corner fatti e subiti a partita da ognuna delle due squadre (ultime 15 partite, almeno 5): si tolgono da «Colonne»; sul telefono sono nella scheda della partita.
 - **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.
 - **Crea bolletta**: tipi di scommessa per sport (per esempio solo 1X2 nel calcio e testa a testa nella pallavolo), filtri (salvabili con un nome) su tutte le scelte e **Bolletta automatica** a partire da una quota.
 - **Crea bolletta, scheda «Sistema»**: più pronostici per ogni partita di calcio, una colonna per combinazione. «Escono insieme», «Con copertura» e «Probabile + quota alta» partono da una proposta, «Da zero» lascia scegliere

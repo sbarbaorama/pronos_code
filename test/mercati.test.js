@@ -145,6 +145,17 @@ test("corner: restano le partite dell'app, con i suoi nomi; abbreviazioni e trad
   const pool = buildPool([s]);
   assert.equal(pool.length, 6);
   assert.ok(pool.every((x) => x.mercato === "Corner" && x.partita !== "Man City - Chelsea"));
+  assert.ok(!s.colonne.includes("Corner fatti casa"));   // feed di prima dell'aggiornamento della VM
+});
+
+test("corner: fatti e subiti delle due squadre passano dalla VM alla sezione dell'app", async () => {
+  const { sezioneCorner, CORNER_SQUADRE } = await import("../js/mercati.js");
+  const dati = sec("calcio_dati", ["Date", "League", "Home", "Away"], [["2026-12-12 15:00", "Serie A", "Cagliari", "Venezia"]]);
+  const tc = sec("calcio_corner", ["date", "home", "away", "Over", "Prob. over %", "match_id", ...CORNER_SQUADRE],
+    [["2026-12-12 15:00", "Cagliari", "Venezia", "Over 6.5 corner", "83", "9", "5.8", "4.0", "", ""]]);
+  const s = sezioneCorner([dati, tc]);
+  assert.deepEqual(CORNER_SQUADRE.map((c) => s.righe[0][s.colonne.indexOf(c)]), ["5.8", "4.0", "", ""]);
+  assert.equal(buildPool([s]).length, 1);
 });
 
 test("doppia chance e under: quota del bookmaker dove c'e' (colonne Q.* di calcio_dati), con il valore", () => {
