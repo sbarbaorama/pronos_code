@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { archivio, inFila, perTipologia, perEsito, giorni, giornoIniziale, tipoDi, conta } from "../js/archivio.js";
+import { archivio, conMesi, daMese, inFila, perTipologia, perEsito, giorni, giornoIniziale, tipoDi, conta } from "../js/archivio.js";
 
 const mk = (chiave, mercato, selezione, prob, esito, risultato = "2-0", extra = {}) => ({ id: `mk-${chiave}`, progetto: "mercati", tipo: "singola", sport: "Calcio", quando: "2026-12-26T13:30", giorno: "2026-12-26",
   evento: "Aston Villa - Leeds", comp: "Premier League", risultato, scelte: [{ chiave, mercato, selezione, prob, quota: null, esito }], ...extra });
@@ -63,4 +63,17 @@ test("conti, esiti e giorni", () => {
   assert.deepEqual(perEsito(perTipologia(inFila(a))[0].righe).map((e) => [e.esito, e.vinti, e.chiusi]), [["1", 1, 1]]);
   assert.equal(tipoDi("Over/Under", "Over 2.5"), "Over/Under 2.5");
   assert.deepEqual([archivio(null).partite, archivio({}).altri], [[], []]);
+});
+
+test("mesi passati: pronostici.json vale per i giorni che copre, prima valgono i file dei mesi", () => {
+  const riga = (giorno, esito) => ["mercati", "singola", "Calcio", `${giorno}T15:00`, giorno, "Roma - Lazio", "Serie A", [["over25", "Over/Under", "Over 2.5", 60, 1.8, esito, "2-1"], ["pt_o05", "Primo tempo", "Over 0.5 1T", 70, null, 0, "2-1 (1T 0-0)"]]];
+  const file = [{ righe: [riga("2026-11-30", 1)] }, { righe: [riga("2026-12-20", 1), riga("2026-12-26", 0)] }];
+  assert.deepEqual(daMese(file[0]).map((x) => [x.scelte[0].esito, x.risultato]), [["won", "2-1"], ["lost", "2-1 (1T 0-0)"]]);
+  const vivo = doc(doppie());
+  const gg = (mese) => archivio(conMesi(vivo, file, mese)).partite.map((p) => `${p.giorno} ${p.partita}`);
+  assert.deepEqual(gg(""), ["2026-11-30 Roma - Lazio", "2026-12-20 Roma - Lazio", "2026-12-26 Aston Villa - Leeds"]);
+  assert.deepEqual(gg("2026-11"), ["2026-11-30 Roma - Lazio"]);
+  const [p] = archivio(conMesi(vivo, file, "2026-11")).partite;
+  assert.deepEqual([p.risultato, p.primoTempo, p.conto.vinti, p.conto.chiusi], ["2-1", "0-0", 1, 2]);
+  assert.deepEqual(archivio(conMesi(null, file, "2026-12")).partite.length, 2);
 });

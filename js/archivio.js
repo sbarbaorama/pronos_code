@@ -18,6 +18,22 @@ export const COLONNE = {
 };
 const LIVE = "Live · ";
 
+// --- mesi passati --------------------------------------------------------------------------------
+// La VM tiene i pronostici chiusi in storico/AAAA-MM.json (core/storico.py), una riga per partita:
+// [progetto, tipo, sport, quando, giorno, evento, comp, [[chiave, mercato, selezione, prob, quota, esito, risultato], ...]].
+const ESITO = ["lost", "won", "void"];
+export const daMese = (file) => (file?.righe || []).flatMap(([progetto, tipo, sport, quando, giorno, evento, comp, scelte]) =>
+  scelte.map(([chiave, mercato, selezione, prob, quota, esito, risultato]) => ({ progetto, tipo, sport, quando, giorno, evento, comp, risultato, scelte: [{ chiave, mercato, selezione, prob, quota, esito: ESITO[esito] }] })));
+
+// Un documento come pronostici.json con i mesi passati e, per i giorni che copre, pronostici.json stesso (piu' fresco e
+// con le partite ancora da finire). mese = "2026-12", oppure "" per tutti.
+export function conMesi(doc, file, mese = "") {
+  const vivi = Object.entries(doc?.progetti || {}).flatMap(([progetto, s]) => (s?.pronostici || []).map((it) => ({ ...it, progetto })));
+  const dal = vivi.reduce((a, it) => (it.giorno && it.giorno < a ? it.giorno : a), "9999"), progetti = {};
+  for (const it of [...file.flatMap(daMese).filter((x) => x.giorno < dal), ...vivi]) if (String(it.giorno || "").startsWith(mese)) (progetti[it.progetto] ??= { pronostici: [] }).pronostici.push(it);
+  return { progetti };
+}
+
 // Tipo di un pronostico: il mercato, con la linea per gli Over/Under dei gol.
 export function tipoDi(mercato, selezione) {
   const linea = mercato === "Over/Under" && /^(?:Over|Under) (\d+(?:\.\d+)?)$/.exec(String(selezione ?? "").trim());
