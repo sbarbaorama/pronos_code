@@ -26,6 +26,7 @@ const nFisse = () => Math.min(st.f, st.n - 1);
 const attivo = () => state.vista === "costruttore" && state.creaModo === "sistema";
 export const sistemaAttivo = attivo;
 export const girevoleAttivo = () => state.vista === "costruttore" && state.creaModo === "girevole";
+export const multiAttivo = () => state.vista === "costruttore" && state.creaModo === "multiesiti";
 const trova = (ref) => partite.find((m) => m.ref === ref);
 // La scelta delle coppie prova molte combinazioni e serve piu' volte a ogni disegno: si rifa' solo se cambiano dati, partite o modo.
 let memoria = { chi: null, lista: [] };
@@ -186,6 +187,8 @@ function htmlComandi(g) {
 
 // --- riepilogo ---------------------------------------------------------------------------------
 export const barra = (t, p) => `<div class="si-b"><div><span>${t}</span><b>${pct(p)}</b></div><u><i style="width:${p > 0 ? Math.max(p * 100, 0.6) : 0}%"></i></u></div>`;
+// Quanto si incassa se esce una colonna sola, dalla peggiore alla migliore. Con una colonna in tutto e' gia' l'incasso massimo.
+export const unaColonna = (c) => (c.colonne > 1 && c.una ? `<div class="si-max"><span>Se indovini una sola colonna<small>vincita minima e massima</small></span><b>${euro(c.una[0]) === euro(c.una[1]) ? euro(c.una[0]) : `${euro(c.una[0])} – ${euro(c.una[1])}`}</b></div>` : "");
 export function htmlRiepilogo() {
   const g = gambe(), c = conti(g, st.cent);
   if (!g.length) return '<div class="si-ri"><h3>Il tuo sistema</h3><p class="muted">Scegli le partite e i loro pronostici.</p></div>';
@@ -197,7 +200,7 @@ export function htmlRiepilogo() {
   return `<div class="si-ri"><h3>Il tuo sistema</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>€ a colonna<input inputmode="decimal" autocomplete="off" data-cambia="sis-cent" value="${fmtN(st.cent)}"></label></div>
     <p class="muted">${g.map((x) => x.ids.length).join(" × ")} = ${plur(c.colonne, "colonna", "colonne")}${fisse ? `, ${plur(fisse, "fissa", "fisse")}` : ""}</p>${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
     <h3>Quanto è probabile</h3>${barra("Vincere almeno una colonna", c.vincere)}${barra("Riprendere la spesa", c.riprendere)}${barra("Incassare 10 volte la spesa", c.dieci)}
-    <div class="si-max"><span>Incasso massimo<small>${c.pMax === null ? "" : pct(c.pMax)}</small></span><b class="${c.max !== null && c.max < c.spesa ? "neg" : "pos"}">${euro(c.max)}</b></div>
+    ${unaColonna(c)}<div class="si-max"><span>Incasso massimo<small>${c.pMax === null ? "" : pct(c.pMax)}</small></span><b class="${c.max !== null && c.max < c.spesa ? "neg" : "pos"}">${euro(c.max)}</b></div>
     <button type="button" class="primario" data-az="sis-invia" ${c.partite < 2 ? "disabled" : ""}>Invia a BankBet</button>
     <button type="button" data-az="sis-copia">Copia le giocate</button>
     <p class="nota">${stimate ? "≈ quota di multi esiti e multigol stimata dalle quote Bet365. " : ""}Prima di giocare controlla le quote su Sisal.</p></div>`;
@@ -258,11 +261,11 @@ function barraTel() {
   return `<button type="button" class="si-barra" data-az="sis-giu"><span><small>${plur(c.partite, "partita", "partite")} · ${plur(c.colonne, "colonna", "colonne")}</small>Spesa ${euro(c.spesa)}</span><span><small>incasso massimo</small>${euro(c.colonne ? c.max : null)}</span></button>`;
 }
 
-// Le schede di Crea bolletta. Su schermo largo, entrando in Sistema o in Girevole, il pannello a destra mostra il riepilogo.
-export const htmlSchede = () => `<div class="si-schede" role="tablist" aria-label="Tipo di bolletta">${[["multipla", "Multipla"], ["sistema", "Sistema"], ["girevole", "Girevole"]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${state.creaModo === k}" class="${state.creaModo === k ? "on" : ""}" data-az="crea-modo" data-v="${k}">${t}</button>`).join("")}</div>`;
-// Da chiamare prima di disegnare il pannello: la scheda "sistema", con il riepilogo di Sistema o di Girevole, esiste solo qui.
+// Le schede di Crea bolletta. Su schermo largo, entrando in Sistema, Girevole o Multi esiti, il pannello a destra mostra il riepilogo.
+export const htmlSchede = () => `<div class="si-schede" role="tablist" aria-label="Tipo di bolletta">${[["multipla", "Multipla"], ["sistema", "Sistema"], ["girevole", "Girevole"], ["multiesiti", "Multi esiti"]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${state.creaModo === k}" class="${state.creaModo === k ? "on" : ""}" data-az="crea-modo" data-v="${k}">${t}</button>`).join("")}</div>`;
+// Da chiamare prima di disegnare il pannello: la scheda "sistema", con il riepilogo di Sistema, Girevole o Multi esiti, esiste solo qui.
 export function sistemaPannello() {
-  if (attivo() || girevoleAttivo()) { if (primaScheda === null) { primaScheda = state.scheda === "sistema" ? "multipla" : state.scheda; if (matchMedia("(min-width:1200px)").matches) state.scheda = "sistema"; } return; }
+  if (attivo() || girevoleAttivo() || multiAttivo()) { if (primaScheda === null) { primaScheda = state.scheda === "sistema" ? "multipla" : state.scheda; if (matchMedia("(min-width:1200px)").matches) state.scheda = "sistema"; } return; }
   if (state.scheda === "sistema") state.scheda = primaScheda || "multipla";
   primaScheda = null;
 }

@@ -10,7 +10,7 @@ import { tuttePartite } from "./tutte.js";
 import { conMercati, conProbabilitaUniche, conOverUnder, conSegni } from "./mercati.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { METEO, sezioneMeteo } from "./ui/meteo.js";
-import { FILE_LIVE, leggiLive } from "./live.js";
+import { FILE_LIVE, leggiLive, conLive } from "./live.js";
 import { caricaLuoghi } from "./meteo.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
@@ -86,10 +86,12 @@ function ricalcola() {
 }
 
 // Esiti dal file completo, se letto, con sopra quelli del file leggero, che puo' essere piu' recente.
-let delCompleto = { doc: null, indice: new Map() };
+// Il calcio di oggi si chiude gia' con i risultati live.
+let delCompleto = { doc: null, finite: "", indice: new Map() };
 function tuttiGliEsiti() {
-  if (delCompleto.doc !== state.storico) delCompleto = { doc: state.storico, indice: indiceEsiti(state.storico) };
-  return new Map([...delCompleto.indice, ...indiceEsiti(state.pron)]);
+  const finite = state.live?.finite || "";
+  if (delCompleto.doc !== state.storico || delCompleto.finite !== finite) delCompleto = { doc: state.storico, finite, indice: indiceEsiti(conLive(state.storico, state.live)) };
+  return new Map([...delCompleto.indice, ...indiceEsiti(conLive(state.pron, state.live))]);
 }
 
 let ultimi = {}, inCorso = false, ultimaLettura = 0;
@@ -128,11 +130,11 @@ async function refresh(aMano = false) {
   }
   // anche senza novita' le partite che iniziano vanno segnate "in corso" e quelle finite tolte
   const prima = `${state.pool.length}|${state.nInCorso}`;
-  ricalcola();
   // un risultato nuovo ridisegna solo dove si vede: Crea bolletta e gli altri strumenti restano fermi
   const live = leggiLive(ultimi.lv?.data), fermi = state.live?.vecchio !== live.vecchio || state.live?.per.size !== live.per.size;
   state.live = live;
-  if ((liveNuovo || fermi) && ["oggi", "sezione"].includes(state.vista)) cambiato = true;
+  ricalcola();
+  if ((liveNuovo || fermi) && ["oggi", "sezione", "archivio"].includes(state.vista)) cambiato = true;
   if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
 }
 

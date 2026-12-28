@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { partiteSistema } from "../js/sistema.js";
 import { somma, griglia, grigliaQuote } from "../js/mercati.js";
-import { SCHEDINE, ALTE, GOL, QUOTA_PARI, vince, partiteGirevole, bollette, cambiaCasella, quanteAMano, schedineConsigliate, contiGirevole, testoBolletta } from "../js/girevole.js";
+import { SCHEDINE, ALTE, GOL, GIRI, ESEMPIO, TIPI, QUANTE_ZERO, schedineDi, QUOTA_PARI, vince, partiteGirevole, bollette, cambiaCasella, quanteAMano, schedineConsigliate, contiGirevole, testoBolletta } from "../js/girevole.js";
 import { buildUrl, girevoleParams } from "../js/bankbet.js";
 
 const ESATTI = "E0-0=13;E1-0=8;E0-1=17;E1-1=8;E2-0=8;E0-2=34;E2-1=8.5;E1-2=17;E2-2=17;E3-0=12;E0-3=81;E3-1=13;E1-3=41;E3-2=26;E2-3=41;E3-3=51;E4-0=21;E4-1=23;E4-2=41;E0-4=151";
@@ -172,4 +172,33 @@ test("BankBet riceve una multipla Sisal con numero, puntata e nomi dei mercati",
   assert.ok(Math.abs(Number(p.odds) - x.quota) < 0.01 && p.note.includes("stimate"));
   assert.ok(buildUrl(p).includes("book=Sisal"));
   assert.match(testoBolletta(nove, x, 3), /^Bolletta 4 \(quota [\d,]+\)\nA - Ospite: X\n/);
+});
+
+const ZERO = (n, schedine) => ({ versione: "zero", tipi: ESEMPIO[n], schedine });
+test("da zero: ogni partita ha tutti i pronostici scelti, divisi alla pari, e nessuna bolletta e' uguale a un'altra", () => {
+  for (const g of GIRI) for (const n of QUANTE_ZERO) for (const schedine of schedineDi(ZERO(g))) {
+    const b = bollette(nove.slice(0, n), ZERO(g, schedine));
+    assert.equal(b.length, schedine);
+    assert.equal(new Set(b.map((ids) => ids.join())).size, schedine, `${g} pronostici, ${n} partite, ${schedine} bollette`);
+    for (let k = 0; k < n; k++) {
+      const volte = ESEMPIO[g].map((t) => b.filter((ids) => ids[k] === nove[k].ruoli[t]).length);
+      assert.ok(Math.min(...volte) >= 1 && Math.max(...volte) - Math.min(...volte) <= 1, `${g} ${n} ${schedine}: ${volte}`);
+    }
+  }
+});
+
+test("da zero: le schedine consigliate dipendono da pronostici e partite, mai meno dei pronostici", () => {
+  assert.deepEqual(GIRI.map((g) => schedineDi(ZERO(g))[0]), GIRI);
+  const c = (g, n) => schedineConsigliate(nove.slice(0, n), ZERO(g), quota);
+  for (const g of GIRI) for (const n of [4, 9]) assert.ok(c(g, n) >= g && c(g, n) <= 16);
+  assert.equal(schedineConsigliate([], ZERO(6), quota), 6);
+  assert.ok(contiGirevole(nove, ZERO(5, 5), quota, 1).lista.every((x) => x.tipo === "zero"));
+});
+
+test("da zero: ogni tipo ha un pronostico in ogni partita e le modifiche a mano valgono solo per quel giro", () => {
+  for (const x of nove) for (const t of Object.keys(TIPI)) assert.ok(x.es[x.ruoli[t]]?.q > 1 && x.es[x.ruoli[t]].p > 0, t);
+  const o = ZERO(5, 7), mano = cambiaCasella({}, o, nove[0].m.ref, 0, "X");
+  assert.equal(bollette(nove, { ...o, mano })[0][0], "X");
+  assert.equal(quanteAMano(nove, { ...ZERO(6, 7), mano }), 0);
+  assert.equal(quanteAMano(nove, { ...MIA, schedine: 7, mano }), 0);
 });

@@ -290,16 +290,23 @@ export function analisi(m, ids, quote = []) {
 
 // I conti del sistema. gambe = [{m, ids, quote: [..]}] (quota null = manca), cent = euro a colonna. Se manca una quota gli incassi e le
 // probabilita' che ne dipendono sono null. Partite indipendenti tra loro; dentro una partita conta il risultato.
+// una = [min, max], la vincita quando esce una colonna sola: in ogni partita contano solo i pronostici che possono uscire senza gli altri (un gruppo
+// tutto dentro "1" non esce mai da solo). null se una partita non ne ha.
 const MAX_VALORI = 3000;
 export function conti(gambe, cent) {
   const colonne = gambe.length ? gambe.reduce((a, x) => a * x.ids.length, 1) : 0, spesa = colonne * cent;
   const mancano = gambe.reduce((a, x) => a + x.quote.filter((q) => !(q > 1)).length, 0);
-  let vincere = colonne ? 1 : 0, max = 1, pMax = 1, colonnaMax = 1, dist = new Map([[1, 1]]);
+  let vincere = colonne ? 1 : 0, max = 1, pMax = 1, colonnaMax = 1, una = [1, 1], dist = new Map([[1, 1]]);
   for (const { m, ids, quote } of gambe) {
     vincere *= analisi(m, ids).almenoUno;
     if (mancano) continue;
-    const d = new Map();
-    ogniCaso(m, ids, (i, j, p, c) => { const v = ids.reduce((a, id, k) => a + (vince(id, i, j, c) ? quote[k] : 0), 0); d.set(v, (d.get(v) || 0) + p); });
+    const d = new Map(), sole = new Set();
+    ogniCaso(m, ids, (i, j, p, c) => {
+      const presi = quote.filter((_, k) => vince(ids[k], i, j, c)), v = presi.reduce((a, q) => a + q, 0);
+      if (presi.length === 1 && p > 0) sole.add(presi[0]);
+      d.set(v, (d.get(v) || 0) + p);
+    });
+    una = una && sole.size ? [una[0] * Math.min(...sole), una[1] * Math.max(...sole)] : null;
     const alto = Math.max(...d.keys());
     max *= alto; pMax *= d.get(alto); colonnaMax *= Math.max(...quote);
     // con tante partite i valori possibili diventano milioni: oltre MAX_VALORI si arrotonda a tre cifre
@@ -310,7 +317,7 @@ export function conti(gambe, cent) {
   const almeno = (x) => { let s = 0; for (const [v, p] of dist) if (v >= x * (1 - 1e-9)) s += p; return Math.min(1, s); };
   const noto = colonne > 0 && !mancano;
   return { partite: gambe.length, colonne, spesa, mancano, vincere, max: noto ? max * cent : null, pMax: noto ? pMax : null,
-    riprendere: noto ? almeno(colonne) : null, dieci: noto ? almeno(10 * colonne) : null, colonnaMax: noto ? colonnaMax * cent : null };
+    riprendere: noto ? almeno(colonne) : null, dieci: noto ? almeno(10 * colonne) : null, colonnaMax: noto ? colonnaMax * cent : null, una: noto && una ? una.map((x) => x * cent) : null };
 }
 
 // Le giocate alternative a un pronostico: il multigol e il corner piu' probabili, almeno al 50% e con quota da 1,50; il multigol prende il risultato esatto previsto.
