@@ -78,3 +78,9 @@ export function sistemaParams(gambe, cent, { stimata = () => false, vincere = nu
       p: ids.map((id, k) => ({ ...sceltaSistema(m, id), o: q[k] > 1 ? q[k] : 0, ...(q[k] > 1 && stimata(m, id) ? { x: 1 } : {}) })) }))),
   };
 }
+// Una bolletta di soli multi esiti: con una scelta per partita e' una multipla, altrimenti un sistema. gambe come sistemaParams, euro = puntata o euro a colonna.
+export function multiParams(gambe, euro, { stimata, vincere }) {
+  if (gambe.some((g) => g.ids.length > 1)) { const p = sistemaParams(gambe, euro, { stimata, vincere }); return { ...p, ev: p.ev.replace(/^Sistema/, "Multi esiti"), tags: "multi esiti app" }; }
+  const p = girevoleParams(gambe.map(({ m, ids, quote: q }) => ({ m, id: ids[0], quota: q[0], stimata: stimata(m, ids[0]) })), 1, 1, euro, vincere), g = p.date;
+  return { ...p, ev: `Multi esiti ${g.slice(8, 10)}/${g.slice(5, 7)} (${gambe.length} partite)`, tags: "multi esiti app" };
+}
