@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { partiteSistema, vince } from "../js/sistema.js";
+import { partiteSistema, vince, conti } from "../js/sistema.js";
 import { prima, seconda, punteggi, inComune, direzione, adatteMulti, contiMulti } from "../js/multiesiti.js";
 import { multiParams } from "../js/bankbet.js";
 
@@ -62,4 +62,15 @@ test("BankBet: una scelta per partita e' una multipla, due un sistema", () => {
   const una = multiParams(g(1), 1, { stimata: () => true, vincere: 0.05 }), due = multiParams(g(2), 0.1, { stimata: () => true, vincere: 0.1 });
   assert.deepEqual([una.ev, una.stake, una.book, una.mkt, JSON.parse(una.legs).length, JSON.parse(una.legs)[0].m.slice(0, 11), una.sis], ["Multi esiti 29/12 (3 partite)", "1.00", "Sisal", "", 3, "Multi esiti", undefined]);
   assert.deepEqual([due.ev, due.mkt, due.col, JSON.parse(due.sis).map((x) => x.p.length)], ["Multi esiti 29/12 (3 partite)", "Sistema", "0.1", [2, 2, 2]]);
+});
+
+test("vincita con una sola colonna: la peggiore e la migliore fra quelle che possono uscire da sole", () => {
+  const [casa, fuori] = tutte, due = (m, ids, quote) => ({ m, ids, quote });
+  const c = conti([due(casa, ["M4|2-0 / 2-1 / 3-0 / 3-1", "M1|1-0 / 2-0 / 2-1"], [2, 3]), due(fuori, ["M4|0-2 / 1-2 / 0-3 / 1-3", "M1|0-1 / 0-2 / 1-2"], [2.5, 4])], 0.5);
+  assert.deepEqual(c.una, [2.5, 6]);
+  // 1-0 / 2-0 sta tutto dentro il segno 1: da solo puo' uscire solo il segno
+  assert.deepEqual(conti([due(casa, ["1", "M3|1-0 / 2-0"], [1.5, 4])], 1).una, [1.5, 1.5]);
+  assert.deepEqual(conti([due(casa, ["1"], [1.5])], 2).una, [3, 3]);
+  assert.equal(conti([due(casa, ["1", "1"], [1.5, 1.5])], 1).una, null); // escono sempre insieme
+  assert.equal(conti([due(casa, ["1"], [null])], 1).una, null);
 });

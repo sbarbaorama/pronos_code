@@ -8,7 +8,7 @@ import { buildUrl, multiParams } from "../bankbet.js";
 import { partiteSistema, analisi, mercatoEsito, testoGiocata, MIN_SISTEMA, MAX_COLONNA } from "../sistema.js";
 import { MIN_BOLLETTA } from "../girevole.js";
 import { QUANTE, punteggi, gruppi, seconda, inComune, direzione, adatteMulti, contiMulti } from "../multiesiti.js";
-import { pct, euro, barra, multiAttivo } from "./sistema.js";
+import { pct, euro, barra, unaColonna, multiAttivo } from "./sistema.js";
 
 const MAX = Math.max(...QUANTE);
 // Quello che si ricorda nel browser. scelte = partite messe a mano, null = quelle consigliate; per = scelte per partita; mie = {partita: {a, b}}, cio' che
@@ -89,7 +89,7 @@ export function htmlRiepilogoMulti() {
     <p class="muted">${sis ? `${g.map((x) => x.ids.length).join(" × ")} = ${plur(c.colonne, "colonna", "colonne")}` : `Multipla di ${plur(g.length, "partita", "partite")}`}</p>${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
     <h3>Quanto è probabile</h3>${barra(sis ? "Vincere almeno una colonna" : "Vincere", c.vincere)}${sis ? barra("Riprendere la spesa", c.riprendere) : ""}${barra("Incassare 10 volte la spesa", c.dieci)}
     <div class="si-max"><span>In media torna<small>per ogni euro giocato</small></span><b class="${c.torna < 1 ? "neg" : "pos"}">${euro(c.torna)}</b></div>
-    <div class="si-max"><span>Incasso massimo<small>${pct(c.pMax)}</small></span><b>${euro(c.max)}</b></div>
+    ${unaColonna(c)}<div class="si-max"><span>Incasso massimo<small>${pct(c.pMax)}</small></span><b>${euro(c.max)}</b></div>
     <button type="button" class="primario" data-az="mul-invia" ${g.length < 2 ? "disabled" : ""}>Invia a BankBet</button><button type="button" data-az="mul-copia">Copia le giocate</button>
     <p class="nota">≈ quota stimata dai risultati esatti di Bet365: scrivi quella di Sisal accanto alla scelta.</p></div>`;
 }

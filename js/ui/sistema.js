@@ -187,6 +187,8 @@ function htmlComandi(g) {
 
 // --- riepilogo ---------------------------------------------------------------------------------
 export const barra = (t, p) => `<div class="si-b"><div><span>${t}</span><b>${pct(p)}</b></div><u><i style="width:${p > 0 ? Math.max(p * 100, 0.6) : 0}%"></i></u></div>`;
+// Quanto si incassa se esce una colonna sola, dalla peggiore alla migliore. Con una colonna in tutto e' gia' l'incasso massimo.
+export const unaColonna = (c) => (c.colonne > 1 && c.una ? `<div class="si-max"><span>Se indovini una sola colonna<small>vincita minima e massima</small></span><b>${euro(c.una[0]) === euro(c.una[1]) ? euro(c.una[0]) : `${euro(c.una[0])} – ${euro(c.una[1])}`}</b></div>` : "");
 export function htmlRiepilogo() {
   const g = gambe(), c = conti(g, st.cent);
   if (!g.length) return '<div class="si-ri"><h3>Il tuo sistema</h3><p class="muted">Scegli le partite e i loro pronostici.</p></div>';
@@ -198,7 +200,7 @@ export function htmlRiepilogo() {
   return `<div class="si-ri"><h3>Il tuo sistema</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>€ a colonna<input inputmode="decimal" autocomplete="off" data-cambia="sis-cent" value="${fmtN(st.cent)}"></label></div>
     <p class="muted">${g.map((x) => x.ids.length).join(" × ")} = ${plur(c.colonne, "colonna", "colonne")}${fisse ? `, ${plur(fisse, "fissa", "fisse")}` : ""}</p>${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
     <h3>Quanto è probabile</h3>${barra("Vincere almeno una colonna", c.vincere)}${barra("Riprendere la spesa", c.riprendere)}${barra("Incassare 10 volte la spesa", c.dieci)}
-    <div class="si-max"><span>Incasso massimo<small>${c.pMax === null ? "" : pct(c.pMax)}</small></span><b class="${c.max !== null && c.max < c.spesa ? "neg" : "pos"}">${euro(c.max)}</b></div>
+    ${unaColonna(c)}<div class="si-max"><span>Incasso massimo<small>${c.pMax === null ? "" : pct(c.pMax)}</small></span><b class="${c.max !== null && c.max < c.spesa ? "neg" : "pos"}">${euro(c.max)}</b></div>
     <button type="button" class="primario" data-az="sis-invia" ${c.partite < 2 ? "disabled" : ""}>Invia a BankBet</button>
     <button type="button" data-az="sis-copia">Copia le giocate</button>
     <p class="nota">${stimate ? "≈ quota di multi esiti e multigol stimata dalle quote Bet365. " : ""}Prima di giocare controlla le quote su Sisal.</p></div>`;
