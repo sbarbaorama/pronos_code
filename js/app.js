@@ -24,9 +24,10 @@ import { renderSezione, lista, sezione, gruppoSezione } from "./ui/sezione.js";
 import { renderCostruttore, renderRisultati } from "./ui/costruttore.js";
 import { renderClassifiche } from "./ui/classifiche.js";
 import { renderOggi, renderStorico, renderPartita } from "./ui/pagine.js";
+import { renderArchivio } from "./ui/archivio.js";
 
-const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, classifiche: renderClassifiche, storico: renderStorico };
-const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"]];
+const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
+const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
 // Titolo di una sezione senza lo sport davanti ("Pallavolo: giocate piu' probabili" -> "Giocate più probabili").
 const titoloBreve = (s) => s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/\bpiu'/g, "più").replace(/^./, (c) => c.toUpperCase());
 const SPORT = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
@@ -34,7 +35,7 @@ const ICO_SPORT = { calcio: "calcio", basket: "basket", volley: "volley", misto:
 // scorciatoie dell'app installata: ?vista=costruttore
 const chiesta = new URLSearchParams(location.search).get("vista");
 if (VISTE[chiesta]) { state.vista = chiesta; history.replaceState(null, "", location.pathname); }
-if (!VISTE[state.vista]) state.vista = "oggi";
+if (!VISTE[state.vista] || (state.vista === "archivio" && telefono())) state.vista = "oggi"; // l'Archivio e' solo per schermi larghi
 
 // --- dati --------------------------------------------------------------------------------------
 // Tutto quello che deriva dai dati grezzi: sezioni con le posizioni, scelte, partite, consenso.
@@ -139,7 +140,7 @@ async function caricaStorico(forza = false) {
     state.indiceEsiti = tuttiGliEsiti();
     ridisegna();
   };
-  const ridisegna = () => { if (state.vista === "storico") renderVista(); renderPannello(); };
+  const ridisegna = () => { if (["storico", "archivio"].includes(state.vista)) renderVista(); renderPannello(); };
   try {
     if (!state.storico) mostra(await leggiCache("storico"));
     const p = await r.getJson("pronostici.json");
@@ -155,7 +156,7 @@ async function caricaStorico(forza = false) {
   }
   if (!state.storico) ridisegna();
 }
-const serveStorico = () => state.vista === "storico"
+const serveStorico = () => ["storico", "archivio"].includes(state.vista)
   || (state.scheda === "salvate" && pannelloAperto() && serveCompleto(state.salvate, state.indiceEsiti));
 azioni["storico-riprova"] = () => { state.storicoErrore = ""; renderVista(); caricaStorico(true); };
 
@@ -191,7 +192,7 @@ function renderNav() {
   renderStriscia();
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
   $("basso").innerHTML = [["vista", "oggi", "oggi", "Oggi"], ["vista", "sezione", "pronostici", "Pronostici"], ["vista", "costruttore", "crea", "Crea"], ["pannello", "", "multipla", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "altro", "Altro"]]
-    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["classifiche", "storico"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}">${ico(i)}<span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
+    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["classifiche", "storico", "archivio"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}">${ico(i)}<span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
 }
 
 function mostraVista() {

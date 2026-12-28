@@ -830,3 +830,37 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 .meteo .ico{width:14px;height:14px}.meteo-avv{color:var(--med);background:var(--med-bg);border-radius:3px;padding:0 5px;font-weight:600}
 .tutte-tab td.due small.meteo{white-space:normal;overflow:visible}
 .tutte-sc small.meteo{display:block}.meteo-sc{margin:2px 0}.meteo-sc+.nota a{color:inherit}
+/* Archivio: pronostici passati, partita per partita e tipo per tipo (solo su schermi larghi) */
+.ar-corpo,.ar-lista,#ar-lista{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ar-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.ar-barra input{flex:1 1 220px;max-width:340px;margin-left:auto}
+.ar-giorno{display:flex;gap:4px}
+.ar-tab td,.ar-tab th{padding:6px 5px}
+.ar-tab td.ar-p{white-space:normal;min-width:150px;padding-left:9px}
+.ar-tab .ar-p small,.ar-tab th small{display:block;font-weight:500}
+.ar-tab th small{text-transform:none;letter-spacing:0;color:inherit;opacity:.8}
+.ar-tab .ar-th{text-align:center}
+.ar-ris{font-weight:700;white-space:nowrap}.ar-n{white-space:nowrap}
+.ar-tab td.ar-c{text-align:center;white-space:nowrap;border-left:2px solid var(--card)}
+.ar-tab td.ar-c small{display:block;color:inherit;opacity:.85}
+.ar-tab tbody td.ar-c.won{background:var(--ok-bg);color:var(--ok)}
+.ar-tab tbody td.ar-c.lost{background:var(--no-bg);color:var(--no)}
+.ar-tab td.manca{color:var(--muted)}
+.ar-s{font-style:normal;font-weight:800;margin-right:3px}
+.ar-dett{padding:4px 4px 8px;white-space:normal}
+.ar-dett ul{columns:2;column-gap:28px;max-width:980px}
+.ar-dett li{display:grid;grid-template-columns:minmax(0,1.1fr) 16px minmax(0,1.3fr) 46px 46px;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--line2);break-inside:avoid}
+.ar-dett .num{text-align:right}.ar-dett .won .ar-s{color:var(--pos)}.ar-dett .lost .ar-s{color:var(--neg)}
+.ar-altre{align-self:center}
+.ar-due{display:grid;grid-template-columns:236px minmax(0,1fr);gap:22px;align-items:start}
+.ar-tipi{position:sticky;top:108px;max-height:calc(100dvh - 124px);overflow:auto;display:flex;flex-direction:column}
+.ar-tipi h4{padding:10px 6px 4px;font:700 12px var(--stretto);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--filo)}
+.ar-voce{display:grid;grid-template-columns:minmax(0,1fr) 40px 78px;gap:6px;align-items:baseline;flex:none;text-align:left;border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:6px;font-weight:500;background:linear-gradient(var(--barra),var(--barra)) 0 0/var(--b) 100% no-repeat}
+.ar-voce b,.ar-voce small{text-align:right;white-space:nowrap}
+.ar-voce.on,.ar-voce.on:hover:not(:disabled){background:var(--ink);color:var(--card)}.ar-voce.on small{color:inherit}
+.ar-lista>h3{font:800 22px/1 var(--testo);letter-spacing:-.01em}
+.ar-elenco td.ar-pk{white-space:normal}
+.chip small{font-weight:500}
+@media (max-width:900px){.ar-due{grid-template-columns:1fr}.ar-tipi{position:static;max-height:260px}}
+@media (max-width:700px){.lato .voce[data-v=archivio]{display:none}}
+#ar-lista .sommario b{color:inherit}
