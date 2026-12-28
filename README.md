@@ -5,6 +5,7 @@ Pagina statica (nessuna build) che legge dal repository privato GitHub in cui la
 - `sezioni.json` e `report/*.html`: i report del mattino (solo oggi e domani)
 - `pronostici_leggero.json`: bollette, esiti e rendimento, senza le singole scelte dei mercati calcolati
 - `pronostici.json`: lo stesso, completo (diversi MB): si legge solo aprendo lo Storico o per l'esito di una bolletta salvata
+- `live.json`: punteggio e minuto delle partite di calcio di oggi, ogni 5 minuti dalle 12:00 alle 23:55 (`betting_max/core/live.py`)
 - `richieste/<id>.json`: richieste di analisi scritte dall'app ed evase dalla VM ogni 2 minuti
 
 L'app scrive nello stesso repository `bollette_salvate.json` e `alias_squadre.json`.
@@ -31,6 +32,8 @@ nel `localStorage` del browser.
 
 - **Oggi**: i consigli della strategia, uno per partita, con bollini (molto probabile, valore, sezioni d'accordo) e
   l'andamento storico della stessa fascia di probabilità; a lato prossime partite, preferiti e contrasti. «Esporta CSV» scarica tutto.
+  «Risultati di oggi» ha il punteggio e il minuto delle partite di calcio iniziate, anche con «Senza in corso» acceso: prima quelle in gioco, poi le finite. Lo stesso risultato è in «Tutte le partite» e nella scheda della partita.
+  Se un risultato è fermo da più di 15 minuti, al posto del minuto c'è l'ora dell'ultimo dato. Non cambia i pronostici né gli esiti.
 - **Sezioni** (colonna a sinistra): tabelle ordinabili su PC, con colonne ridimensionabili trascinando il bordo
   dell'intestazione (doppio clic: adatta al nome più lungo), schede su telefono. Le partite iniziate sono nascoste: «Senza in corso» le mostra, segnate «in corso», per 2 ore dall'inizio. «Over / Under» riunisce
   Over 1.5, Over 2.5 / 3.5 e Under, più l'Over 3.5 dal 50%, con i pulsanti per vedere un solo lato o una sola linea. La Bolletta automatica non le usa.
