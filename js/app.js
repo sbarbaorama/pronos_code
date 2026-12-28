@@ -9,6 +9,8 @@ import { decoraLeghe, indicePaesi, legaClassifica } from "./bandiere.js";
 import { tuttePartite } from "./tutte.js";
 import { conMercati, conProbabilitaUniche, conOverUnder, conSegni } from "./mercati.js";
 import { sezioneTutte } from "./ui/tutte.js";
+import { METEO, sezioneMeteo } from "./ui/meteo.js";
+import { caricaLuoghi } from "./meteo.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
 import { parseDati } from "./dati.js";
@@ -70,8 +72,9 @@ function ricalcola() {
   // "Tutte le partite" di ogni sport, prima voce del suo gruppo nel menu
   const cl = { calcio: state.class, basket: state.class2.basket, volley: state.class2.volley, alias: state.aliasEff };
   const tutte = ["calcio", "basket", "volley"].map((sp) => sezioneTutte(sp, tuttePartite(sp, state.sections, state.partite, cl))).filter((x) => x.tutte.length);
+  const meteo = sezioneMeteo(tutte.find((x) => x.sport === "calcio")?.tutte || []);
   // partite in corso: contate sempre, tolte da sezioni, scelte e partite se il filtro e' acceso (scheda e multipla no)
-  state.sections = [...tutte, ...state.sections].map((s) => separaInCorso(s, state.senzaInCorso, adesso));
+  state.sections = [...tutte, ...(meteo ? [meteo] : []), ...state.sections].map((s) => separaInCorso(s, state.senzaInCorso, adesso));
   state.nInCorsoViste = state.partite.filter((p) => giocaOra(p.quando, adesso)).length;
   if (state.senzaInCorso) [state.pool, state.partite] = [state.pool, state.partite].map((l) => l.filter((x) => !giocaOra(x.quando, adesso)));
   state.indiceEsiti = tuttiGliEsiti();
@@ -101,15 +104,15 @@ async function refresh(aMano = false) {
   document.body.classList.add("caricando");
   let cambiato = false;
   try {
-    const [f, p, s, a] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
-      caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias)]);
+    const [f, p, s, a, l] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
+      caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi)]);
     if (r !== repo()) return; // le impostazioni sono cambiate nel frattempo
-    cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || state.offline || state.caricamento;
+    cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || state.offline || state.caricamento;
     ultimi = { f, p };
-    Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, offline: false });
+    Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, luoghi: l, offline: false });
     ultimaLettura = Date.now();
     warn(f ? "" : "sezioni.json non c'è: la VM lo pubblica dopo i report del mattino. Se manca sempre, controlla utente, repository e ramo in Impostazioni.");
-    if (cambiato) scriviCache("ultimo", { feed: state.feed, pron: state.pron, salvate: s, alias: Object.fromEntries(a) });
+    if (cambiato) scriviCache("ultimo", { feed: state.feed, pron: state.pron, salvate: s, alias: Object.fromEntries(a), luoghi: Object.fromEntries(l) });
     if (aMano) toast(cambiato ? "Dati aggiornati" : "Nessuna novità dalla VM");
   } catch (e) {
     cambiato ||= state.caricamento || !state.offline;
@@ -233,6 +236,7 @@ azioni.sezione = (d) => {
   if (s) { state.secSport = { ...state.secSport, [s.sport]: s.id }; save("pronos.secSport", state.secSport); }
   vai("sezione");
 };
+azioni["vai-meteo"] = () => { $("dlg-partita").close(); azioni.sezione({ v: METEO }); };
 // scheda di uno sport sul telefono: l'ultima sezione aperta di quello sport, altrimenti la prima con pronostici
 azioni["sport-tel"] = (d) => {
   const ss = lista().filter((s) => s.sport === d.v), u = ss.find((s) => s.id === state.secSport?.[d.v]);
@@ -314,7 +318,7 @@ form.addEventListener("submit", async (e) => {
   const nuovo = leggiForm();
   if (nuovo.owner !== state.cfg.owner || nuovo.repo !== state.cfg.repo || nuovo.branch !== state.cfg.branch) {
     await svuotaCache();
-    Object.assign(state, { feed: null, pron: null, storico: null, storicoErrore: "", salvate: [], alias: new Map() });
+    Object.assign(state, { feed: null, pron: null, storico: null, storicoErrore: "", salvate: [], alias: new Map(), luoghi: new Map() });
     provato = 0;
   }
   state.cfg = nuovo;
@@ -360,7 +364,7 @@ ricalcola();
 render();
 const nota = repo().ready ? await leggiCache("ultimo") : null;
 if (nota?.feed && !state.feed) {
-  Object.assign(state, { feed: nota.feed, pron: nota.pron, salvate: nota.salvate || [], alias: new Map(Object.entries(nota.alias || {})) });
+  Object.assign(state, { feed: nota.feed, pron: nota.pron, salvate: nota.salvate || [], alias: new Map(Object.entries(nota.alias || {})), luoghi: new Map(Object.entries(nota.luoghi || {})) });
   ricalcola();
   render();
 }

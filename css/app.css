@@ -829,4 +829,11 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 /* Meteo previsto delle partite di calcio */
 .meteo .ico{width:14px;height:14px}.meteo-avv{color:var(--med);background:var(--med-bg);border-radius:3px;padding:0 5px;font-weight:600}
 .tutte-tab td.due small.meteo{white-space:normal;overflow:visible}
-.tutte-sc small.meteo{display:block}.meteo-sc{margin:2px 0}.meteo-sc+.nota a{color:inherit}
+.tutte-sc small.meteo{display:block}.meteo-sc{margin:2px 0}.nota a{color:inherit}
+.mt-lista{display:grid;border:1px solid var(--line);border-radius:3px;background:var(--card);margin:12px 0}
+.mt-lista li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1fr);gap:4px 14px;align-items:center;padding:7px 10px;border-top:1px solid var(--line2)}
+.mt-lista li:first-child{border-top:0}.mt-lista small{display:block}
+.mt-citta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mt-cerca{display:flex;gap:6px}.mt-cerca input{flex:1 1 auto}.mt-luoghi{display:grid;gap:4px;margin-top:6px}.mt-luoghi button{text-align:left;white-space:normal}
+.mt-fare li:has(.mt-cerca){grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:start}
+@media (max-width:700px){.mt-lista li,.mt-fare li:has(.mt-cerca){grid-template-columns:1fr}.mt-cerca{flex-wrap:wrap}.mt-cerca input{flex-basis:100%}}

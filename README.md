@@ -63,6 +63,9 @@ nel `localStorage` del browser.
 - **Classifiche → Pallavolo**: le squadre scritte in modo diverso dalle fonti («Suhl W») si abbinano da sole quando il
   risultato è unico nello stesso campionato; i casi probabili sono da confermare, gli altri da abbinare a mano. Gli
   abbinamenti fatti a mano vincono sempre; «Non è giusto» toglie un abbinamento automatico.
+- **Calcio → Meteo**: il meteo previsto di ogni partita e la città da cui viene. Le città che la VM non trova si scelgono qui
+  («Cambia» corregge quelle sbagliate): l'abbinamento resta in `luoghi_squadre.json` nel repository dei dati e la VM lo usa
+  dal suo aggiornamento successivo.
 - **Cerca** (tasto `/`): partite e squadre ovunque.
 - Senza rete l'app mostra gli ultimi dati letti.
 

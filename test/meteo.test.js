@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cielo, corto, esteso, leggiMeteo } from "../js/meteo.js";
+import { cercaLuoghi, cielo, corto, esteso, leggiMeteo, luogoTesto, salvaLuogo } from "../js/meteo.js";
 import { tuttePartite } from "../js/tutte.js";
 
 const COL = ["Meteo città", "Meteo °C", "Meteo pioggia %", "Meteo mm", "Meteo vento", "Meteo raffiche", "Meteo codice", "Meteo ora", "Meteo avviso"];
@@ -32,4 +32,25 @@ test("meteo: in Tutte le partite non cambia i pronostici", () => {
   const [con] = tuttePartite("calcio", [{ id: "calcio_dati", colonne: [...base, ...COL], righe: [[...r, ...PIOGGIA]] }], []);
   assert.equal(con.meteo.citta, "Milan");
   assert.deepEqual([con.v, con.pron], [senza.v, senza.pron]);
+});
+
+test("meteo: citta' non trovata dalla VM (da abbinare)", () => {
+  assert.deepEqual(leggiMeteo(riga(["Wesham", "", "", "", "", "", "", "2026-12-28 11:20", ""])), { manca: true, citta: "Wesham" });
+});
+
+test("meteo: ricerca dei luoghi in due lingue, senza doppioni ne' aeroporti, dal piu' popoloso", async () => {
+  const x = (id, name, population, feature_code = "PPL") => ({ id, name, latitude: 1, longitude: 2, admin1: "Lombardia", admin2: name, country: "Italia", population, feature_code });
+  const luoghi = await cercaLuoghi(" Milano ", async (url) => ({ ok: true, json: async () => (url.includes("language=it") ? { results: [x(1, "Milano", 1371498), x(3, "Linate", null, "AIRP")] } : { results: [x(2, "Milan", 42), x(1, "Milan", 1371498)] }) }));
+  assert.deepEqual(luoghi.map((l) => l.nome), ["Milano", "Milan"]);
+  assert.equal(luogoTesto(luoghi[0]), "Milano, Lombardia, Italia · 1.371.498 ab.");
+  assert.deepEqual(await cercaLuoghi("zz", async () => ({ ok: true, json: async () => ({}) })), []);
+  await assert.rejects(cercaLuoghi("zz", async () => ({ ok: false, status: 429 })));
+});
+
+test("meteo: salvare e togliere una citta' non perde le altre", async () => {
+  let file = { 5: { nome: "Bari", lat: 41, lon: 16, squadra: "Bari" } };
+  const repo = { modificaJson: async (_p, fn) => (file = fn(file)) };
+  assert.deepEqual([...(await salvaLuogo(repo, "7", { nome: "Kirkham", lat: 53, lon: -2, squadra: "AFC Fylde" })).keys()], ["5", "7"]);
+  assert.deepEqual([...(await salvaLuogo(repo, "5", undefined)).keys()], ["7"]);
+  assert.equal(file[7].squadra, "AFC Fylde");
 });

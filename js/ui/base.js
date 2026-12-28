@@ -17,7 +17,7 @@ const filtri = load("pronos.filtri", {});
 export const state = {
   cfg: load("pronos.cfg", { owner: "", repo: "", token: "", branch: "main" }),
   feed: null, pron: null, storico: null, storicoErrore: "", grezze: [], sections: [], pool: [], indice: new Map(), partite: [], indiceEsiti: new Map(), reg: new Map(), leghe: new Map(),
-  alias: new Map(), dati: new Map(), class: { leghe: [], mappa: new Map() },
+  alias: new Map(), luoghi: new Map(), dati: new Map(), class: { leghe: [], mappa: new Map() },
   class2: { basket: { leghe: [], mappa: new Map() }, volley: { leghe: [], mappa: new Map() } },
   vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), secSport: load("pronos.secSport", {}), day: "", q: "", senzaCoppe: load("pronos.senzaCoppe", false), senzaInCorso: load("pronos.senzaInCorso", true), legheSel: load("pronos.leghe", []), elencoLeghe: [], poolTutto: [], partiteTutte: [], caricamento: true, offline: false,
   cl: { vista: "tutto", sport: "calcio", ...load("pronos.classifica", { lega: "" }) },
