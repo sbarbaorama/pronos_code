@@ -1,10 +1,12 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, quandoHtml, clsV, plur, ICONE, quotaOEqua, chipInCorso, bolliniHtml, fiducia } from "./base.js";
-import { statoDati, formatCell, nomeGiorno } from "../model.js";
+import { $, esc, ico, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, quandoHtml, quandoLive, liveHtml, liveDi, clsV, plur, ICONE, quotaOEqua, chipInCorso, bolliniHtml, fiducia } from "./base.js";
+import { statoDati, formatCell, nomeGiorno, legaDi } from "../model.js";
+import { filtraPerLega } from "../leghe.js";
 import { csvExcel, FONTI_SENZA_STORICO } from "../builder.js";
 import { posMercato } from "../tipi.js";
 import { elenchi, esportaOggi, conBollino, GIORNI } from "../oggi.js";
 import { BOLLINI, ORDINI, passa } from "../strategia.js";
+import { ordinaLive } from "../live.js";
 import { barra, attiva } from "./strategia.js";
 import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
@@ -25,7 +27,7 @@ const blocco = (titolo, nota, corpo, cls = "", scelta = "") => `<section class="
 const elenchiOggi = () => elenchi({ pool: state.pool, partite: state.partite, pref: state.pref, strategia: attiva(), giorno: state.giornoOggi });
 
 // Quante voci mostra ogni elenco di Oggi (0 = tutte); si sceglie dal menu dell'elenco e resta salvato.
-const QUANTE = { consigli: 10, inCorso: 8, prossime: 8, preferiti: 6, contro: 5 };
+const QUANTE = { live: 10, consigli: 10, inCorso: 8, prossime: 8, preferiti: 6, contro: 5 };
 const SCELTE_N = [5, 10, 20, 50, 0];
 const quante = (k) => state.oggiN?.[k] ?? QUANTE[k];
 const taglia = (k, l) => (quante(k) ? l.slice(0, quante(k)) : l);
@@ -34,6 +36,15 @@ const menuN = (k, totale) => (totale <= Math.min(5, QUANTE[k]) ? `<span class="c
   <select data-cambia="oggi-n" data-k="${k}">${[...new Set([QUANTE[k], ...SCELTE_N])].sort((a, b) => (a || 1e9) - (b || 1e9)).filter((n) => n === 0 || n < totale || n === quante(k))
     .map((n) => `<option value="${n}"${n === quante(k) ? " selected" : ""}>${n ? `${Math.min(n, totale)} di ${totale}` : `Tutte (${totale})`}</option>`).join("")}</select></label>`);
 
+// Risultati del calcio (live.json), con i campionati scelti nel filtro.
+function risultatiLive() {
+  const scelti = new Set(state.legheSel);
+  return filtraPerLega(ordinaLive(state.live).map((p) => ({ ...p, lega: legaDi(state.leghe, { quando: p.quando, evento: p.partita }) })), scelti);
+}
+const notaLive = () => `Calcio, aggiornati alle ${esc(state.live.ora)}.${state.live.vecchio ? " Alcuni sono fermi: accanto c'è l'ora dell'ultimo dato." : ""}`;
+const refDi = (p) => state.partiteTutte.find((x) => x.sport === "Calcio" && x.partita === p.partita && x.giorno === p.quando.slice(0, 10))?.ref;
+const rigaLive = (p) => { const ref = refDi(p); return `<li><span>${ref ? linkPartita(ref, p.partita) : `<b class="live-nome">${esc(p.partita)}</b>`}<small>${esc(p.quando.slice(11, 16))}${p.lega ? ` · ${esc(nomeLega(p.lega))}` : ""}</small></span>${liveHtml(p)}</li>`; };
+
 export function renderOggi() {
   const box = $("v-oggi");
   if (!state.feed) {
@@ -41,7 +52,9 @@ export function renderOggi() {
     return;
   }
   const st = statoDati(state.feed), { pool } = state, s = attiva();
-  const { consigli: tutti, contro, preferiti: pref, prossime, inCorso: live } = elenchiOggi();
+  const { consigli: tutti, contro, preferiti: pref, prossime, inCorso: iniziate } = elenchiOggi();
+  // calcio: i risultati della VM, anche con «Senza in corso» acceso; in «In corso» restano le partite senza risultato
+  const risultati = state.giornoOggi === "domani" ? [] : risultatiLive(), live = iniziate.filter((p) => !liveDi(p)), inCorso = iniziate.filter((p) => liveDi(p)?.gioca ?? true);
   if (state.bollino && !BOLLINI[state.bollino]) state.bollino = "";
   const scelti = conBollino(tutti, state.bollino), cons = taglia("consigli", scelti);
   const nb = (k) => conBollino(tutti, k).length;
@@ -56,12 +69,13 @@ export function renderOggi() {
     .map(([k, t]) => `<button type="button" class="chip ${state.giornoOggi === k ? "on" : ""}" aria-pressed="${state.giornoOggi === k}" data-az="giorno-oggi" data-k="${k}">${esc(t).replace(" i giorni", '<span class="lungo"> i giorni</span>')}</button>`).join("")}</div>`;
   box.innerHTML = `<div class="intestazione"><h2>Oggi</h2><span class="conteggio">${esc(oggiNome)}</span><span class="grow"></span>${giorni}${chipInCorso(state.giornoOggi === "domani" ? 0 : state.nInCorsoViste)}
       <button type="button" class="no-tel" data-az="oggi-csv" title="Scarica tutti gli elenchi di Oggi, anche le voci oltre il numero mostrato">Esporta CSV</button></div>
-    <p class="sommario ${st.vecchio ? "allerta" : ""}"><span><b>${prossime.length}</b> partite da giocare</span>${live.length ? `<span><b>${live.length}</b> in corso</span>` : ""}<span><b>${tutti.length}</b> consigli</span><span><b>${contro.length}</b> in contrasto</span>
+    <p class="sommario ${st.vecchio ? "allerta" : ""}"><span><b>${prossime.length}</b> partite da giocare</span>${inCorso.length ? `<span><b>${inCorso.length}</b> in corso</span>` : ""}${risultati.length ? `<button type="button" class="lk" data-az="vai-risultati">Risultati di oggi (${risultati.length})</button>` : ""}<span><b>${tutti.length}</b> consigli</span><span><b>${contro.length}</b> in contrasto</span>
       <span class="sommario-dati">${st.vecchio ? `${ico("attenzione")} ${esc(st.testo)} · ` : ""}${plur(pool.length, "scelta", "scelte")} da ${plur(conta.length, "sezione", "sezioni")}</span></p>
     ${barra()}
     <div class="oggi-griglia"><div>${blocco("La classifica dei consigli", `Una scelta per partita, in ordine di ${ORDINI[s.ordine].toLowerCase()}. I bollini dicono perché è lì, «Storico» come è andato il modello in quella fascia (sul telefono, toccando la partita). Sono stime dei modelli.`,
       `${filtri}${cons.length ? `${tabellaConsigli(cons)}<div class="schede oggi-schede">${cons.map((r, i) => cardScelta(r, "", true, i + 1)).join("")}</div>` : vuoto(tutti.length ? "Nessun consiglio con questo bollino." : 'Nessuna scelta rispetta la strategia. <button type="button" class="lk" data-az="strat-apri">Cambia i criteri</button>')}`, "consigli", menuN("consigli", scelti.length))}</div>
-    <div class="oggi-lato">${live.length ? blocco("In corso", "Restano qui per 2 ore dall'inizio.", elenco(taglia("inCorso", live)), "", menuN("inCorso", live.length)) : ""}
+    <div class="oggi-lato">${risultati.length ? blocco("Risultati di oggi", notaLive(), `<ul class="elenco el-live">${taglia("live", risultati).map(rigaLive).join("")}</ul>`, "calcio", menuN("live", risultati.length)) : ""}
+      ${live.length ? blocco("In corso", "Restano qui per 2 ore dall'inizio.", elenco(taglia("inCorso", live)), "", menuN("inCorso", live.length)) : ""}
       ${blocco("Il tabellino di oggi", "", prossime.length ? elenco(taglia("prossime", prossime)) : vuoto(state.giornoOggi === "domani" ? "Nessuna partita domani nei dati della VM." : "Nessuna partita ancora da giocare."), "", menuN("prossime", prossime.length))}
       ${pref.length ? blocco("I tuoi preferiti", "", elenco(taglia("preferiti", pref)), "", menuN("preferiti", pref.length)) : ""}
       ${contro.length ? blocco("Scelte che si contraddicono", "Sulla stessa partita due scelte, entrambe date almeno al 50%, non possono vincere insieme.", `<ul class="elenco">${taglia("contro", contro).map((p) => `<li><span>${linkPartita(p.ref, p.partita)}<small>${quandoHtml(p.quando)}</small></span><span class="contr-t">${esc([...new Set(p.scelte.filter((r) => r.contrasti.length).map((r) => r.selezione))].join(" / "))}</span></li>`).join("")}</ul>`, "", menuN("contro", contro.length)) : ""}</div></div>`;
@@ -71,6 +85,7 @@ azioni["oggi-csv"] = () => {
   const { colonne, righe } = esportaOggi(elenchiOggi(), attiva().nome);
   scarica(`oggi_${isoGiorno(new Date())}.csv`, csvExcel(colonne, righe), "text/csv;charset=utf-8");
 };
+azioni["vai-risultati"] = () => document.querySelector(".el-live")?.closest("section").scrollIntoView({ block: "center" });
 azioni["giorno-oggi"] = (d) => { state.giornoOggi = d.k || ""; save("pronos.giorno", state.giornoOggi); renderOggi(); };
 azioni.bollino = (d) => { state.bollino = state.bollino === d.k ? "" : d.k; save("pronos.bollino", state.bollino); renderOggi(); };
 cambi["oggi-n"] = (d, el) => { state.oggiN = { ...state.oggiN, [d.k]: Number(el.value) }; save("pronos.oggi", state.oggiN); renderOggi(); };
@@ -171,7 +186,7 @@ export function renderPartita() {
       <div class="s">${esc(r.fonti.join(" · "))}${r.equa ? ` · quota equa ${fmtN(r.equa)}` : ""}${r.contrasti?.length ? ` · <span class="contr-t">in contrasto con ${esc(r.contrasti.join(", "))}</span>` : ""}</div>${bolliniHtml(r)}${r.fonti.every((f) => FONTI_SENZA_STORICO.has(f)) ? storicoMercato(r) : fiducia(r)}</div></article>`;
   const mercati = ordinati.map(([m, l]) => `<section class="mercato"><h5>${esc(m)} <small>${l.length}</small></h5><div class="schede">${l.map(scelta).join("")}</div></section>`).join("");
   const dati = righeDellaPartita(p.ref);
-  $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${quandoHtml(p.quando)} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
+  $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${quandoLive(p)} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
     <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>${bottoniCl}
     ${tt?.meteo ? `<h4>Meteo previsto</h4>${tt.meteo}` : ""}
     ${numeri ? `<h4>I numeri del modello</h4>${numeri}` : ""}

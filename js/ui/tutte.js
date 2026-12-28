@@ -1,5 +1,5 @@
 // Vista "Tutte le partite" di uno sport: tabella su PC, schede sul telefono. I valori calcolati dall'app sono in corsivo matita.
-import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, quandoHtml, plur, spunta, chipCoppe, chipInCorso, soloInCorso, quotaCalc } from "./base.js";
+import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, quandoLive, plur, spunta, chipCoppe, chipInCorso, soloInCorso, quotaCalc } from "./base.js";
 import { filterRows, nomeGiorno, nomeLega, quanteInCorso } from "../model.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra } from "./colonne.js";
 import { applicaLarghezze, ico } from "./base.js";
@@ -95,7 +95,7 @@ function contenuto(sport, r, [k, , t, q], conNomi = false) {
   if (t === "pron") return pronHtml(r[k]);
   return "";
 }
-const partita = (r) => `${linkPartita(chiaveTutte(r), r.partita, r.partita)}<small>${quandoHtml(r.quando)} · ${esc(nomeLega(r.lega))}</small>${meteoRiga(r.meteo)}`;
+const partita = (sport, r) => `${linkPartita(chiaveTutte(r), r.partita, r.partita)}<small>${quandoLive({ ...r, sport })} · ${esc(nomeLega(r.lega))}</small>${meteoRiga(r.meteo)}`;
 const classeTd = (t) => (t === "pct" ? "num pq" : t === "xg" ? "num xg" : t === "num" ? "num" : t === "cl" ? "cl" : t === "pron" ? "pron" : "due");
 
 const valore = (r, k) => ({ partita: r.quando, cl: r.cl.c?.pos ?? r.v.posC, xg: vuota(r.v.xgC) ? null : r.v.xgC + r.v.xgO, pron: r.pron?.prob, vinc: r.vinc?.prob, ou: r.ou?.prob }[k] ?? r.v[k]);
@@ -116,11 +116,11 @@ export function renderTutte(sec) {
   const rows = ordina(sec, filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }).map(({ i }) => ({ i, r: sec.tutte[i] })), sort);
   const head = `<tr>${cols.map(([k, l, t]) => { const on = sort.col === k;
     return `<th class="${t === "pct" || t === "num" || t === "xg" ? "num" : ""}"${on ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="ordina-tutte" data-c="${k}" title="Ordina per ${esc(l)}"><span>${esc(l)}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("")}${extra.map((c) => thExtra(sec, c, sort, "ordina-tutte")).join("")}</tr>`;
-  const riga = ({ r, i }) => `<tr>${cols.map((c) => `<td class="${classeTd(c[2])}">${c[0] === "partita" ? partita(r) : contenuto(sport, r, c)}</td>`).join("")}${extra.map((c) => tdExtra(sec, sec.righe[i], c)).join("")}</tr>`;
+  const riga = ({ r, i }) => `<tr>${cols.map((c) => `<td class="${classeTd(c[2])}">${c[0] === "partita" ? partita(sport, r) : contenuto(sport, r, c)}</td>`).join("")}${extra.map((c) => tdExtra(sec, sec.righe[i], c)).join("")}</tr>`;
   const numerici = cols.filter(([, , t]) => ["pct", "xg", "num"].includes(t));
   // telefono: riga corta (ora, campionato, partita, il pronostico principale); il resto nella scheda della partita
   const princ = cols.find(([, , t]) => t === "pron");
-  const scheda = ({ r }) => `<article class="sc tutte-sc riga-p"><div class="sc-c"><div class="sc-m"><span>${quandoHtml(r.quando)}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
+  const scheda = ({ r }) => `<article class="sc tutte-sc riga-p"><div class="sc-c"><div class="sc-m"><span>${quandoLive({ ...r, sport })}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${linkPartita(chiaveTutte(r), r.partita, r.partita)}</div>${meteoRiga(r.meteo)}
     ${princ && r[princ[0]] ? `<div class="tutte-pron">${contenuto(sport, r, princ)}</div>` : ""}</div></article>`;
   const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita in questo giorno.")

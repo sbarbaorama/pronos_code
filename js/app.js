@@ -10,6 +10,7 @@ import { tuttePartite } from "./tutte.js";
 import { conMercati, conProbabilitaUniche, conOverUnder, conSegni } from "./mercati.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { METEO, sezioneMeteo } from "./ui/meteo.js";
+import { FILE_LIVE, leggiLive } from "./live.js";
 import { caricaLuoghi } from "./meteo.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
@@ -102,13 +103,14 @@ async function refresh(aMano = false) {
   }
   inCorso = true;
   document.body.classList.add("caricando");
-  let cambiato = false;
+  let cambiato = false, liveNuovo = false;
   try {
-    const [f, p, s, a, l] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
-      caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi)]);
+    const [f, p, s, a, l, lv] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
+      caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi), r.getJson(FILE_LIVE).catch(() => ultimi.lv)]);
     if (r !== repo()) return; // le impostazioni sono cambiate nel frattempo
     cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || state.offline || state.caricamento;
-    ultimi = { f, p };
+    liveNuovo = lv !== ultimi.lv;
+    ultimi = { f, p, lv };
     Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, luoghi: l, offline: false });
     ultimaLettura = Date.now();
     warn(f ? "" : "sezioni.json non c'è: la VM lo pubblica dopo i report del mattino. Se manca sempre, controlla utente, repository e ramo in Impostazioni.");
@@ -126,6 +128,10 @@ async function refresh(aMano = false) {
   // anche senza novita' le partite che iniziano vanno segnate "in corso" e quelle finite tolte
   const prima = `${state.pool.length}|${state.nInCorso}`;
   ricalcola();
+  // un risultato nuovo ridisegna solo dove si vede: Crea bolletta e gli altri strumenti restano fermi
+  const live = leggiLive(ultimi.lv?.data), fermi = state.live?.vecchio !== live.vecchio || state.live?.per.size !== live.per.size;
+  state.live = live;
+  if ((liveNuovo || fermi) && ["oggi", "sezione"].includes(state.vista)) cambiato = true;
   if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
 }
 
