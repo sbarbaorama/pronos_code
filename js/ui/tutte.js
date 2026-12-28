@@ -24,7 +24,7 @@ export function sezioneTutte(sport, righe) {
   const def = {
     calcio: [["Pos. casa", "Pt casa", "G casa", "Pos. ospite", "Pt ospite", "G ospite", "xG casa", "xG ospite", "Goal %", "Over 2.5 %", "1 %", "Q. 1", "X %", "Q. X", "2 %", "Q. 2", "Over 1.5 %", "Q. Over 1.5", "Pronostico", "Mercato", "Prob. %", "Quota", "Meteo"],
       (r) => [t(r, "c").pos ?? r.v.posC, t(r, "c").pt, t(r, "c").g, t(r, "o").pos ?? r.v.posO, t(r, "o").pt, t(r, "o").g, r.v.xgC, r.v.xgO, r.v.gg, r.v.o25,
-        ...["p1", "q1", "px", "qx", "p2", "q2", "o15", "qo15"].map((k) => conStima(r.stima.has(k), r.v[k])), ...pr(r.pron), r.meteo ? esteso(r.meteo) : ""]],
+        ...["p1", "q1", "px", "qx", "p2", "q2", "o15", "qo15"].map((k) => conStima(r.stima.has(k), r.v[k])), ...pr(r.pron), r.meteo && !r.meteo.manca ? esteso(r.meteo) : ""]],
     basket: [["Pos. casa", "V-P casa", "In casa", "Pos. ospite", "V-P ospite", "Fuori casa", "Vincente", "Prob. vincente %", "Quota vincente", "Over/Under", "Prob. over/under %", "Quota over/under", "Punti tot."],
       (r) => [t(r, "c").pos, vp(t(r, "c")), t(r, "c").casa, t(r, "o").pos, vp(t(r, "o")), t(r, "o").fuori,
         ...pr(r.vinc).filter((_, i) => i !== 1), ...pr(r.ou).filter((_, i) => i !== 1), r.v.tot]],
@@ -39,8 +39,9 @@ export function sezioneTutte(sport, righe) {
 // Meteo previsto (solo calcio): riga corta sotto la partita, con l'avviso se le condizioni sono pesanti; per esteso nella scheda.
 const icoMeteo = (m) => (m.cielo ? ico(m.cielo.icona, m.cielo.testo) : "");
 const avvisoMeteo = (m) => (m.avviso ? ` <span class="meteo-avv">${esc(m.avviso)}</span>` : "");
-const meteoRiga = (m) => (m ? `<small class="meteo" title="${esc(`${m.citta}: ${esteso(m)}${m.avviso ? ` (${m.avviso})` : ""}`)}">${icoMeteo(m)} ${esc(corto(m))}${avvisoMeteo(m)}</small>` : "");
-const meteoScheda = (m) => (m === undefined ? "" : m === null ? '<p class="nota">Meteo non disponibile: il luogo della partita non si trova.</p>'
+const meteoRiga = (m) => (m && !m.manca ? `<small class="meteo" title="${esc(`${m.citta}: ${esteso(m)}${m.avviso ? ` (${m.avviso})` : ""}`)}">${icoMeteo(m)} ${esc(corto(m))}${avvisoMeteo(m)}</small>` : "");
+const meteoScheda = (m) => (m === undefined ? "" : m === null ? '<p class="nota">Non ancora disponibile: arriva con il prossimo aggiornamento della VM.</p>'
+  : m.manca ? '<p class="nota">Manca la città della partita. <button type="button" class="lk" data-az="vai-meteo">Sceglila nella sezione Meteo</button></p>'
   : `<p class="meteo-sc">${icoMeteo(m)} ${esc(esteso(m))}${avvisoMeteo(m)}</p><p class="nota">${esc(m.citta)}${m.ora ? `, previsione delle ${esc(m.ora.slice(11))} del ${esc(m.ora.slice(8, 10))}/${esc(m.ora.slice(5, 7))}` : ""}. Dati <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Non cambia i pronostici.</p>`);
 
 // Chiave della scheda della partita: quella del pool se la partita ha pronostici, altrimenti una propria.
