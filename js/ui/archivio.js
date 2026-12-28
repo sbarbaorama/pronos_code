@@ -3,6 +3,7 @@ import { $, esc, repo, toast, state, azioni, cambi, scritture, save, load, vuoto
 import { archivio, conMesi, inFila, perTipologia, perEsito, nomeEsito, giorni, giornoIniziale, conta, COLONNE } from "../archivio.js";
 import { NOMI } from "../storico.js";
 import { isoGiorno } from "../model.js";
+import { conLive } from "../live.js";
 import { messaggioErrore } from "../repo.js";
 import { scriviCache, leggiCache } from "../cache.js";
 import { badgeEsito } from "./multipla.js";
@@ -15,7 +16,8 @@ const vista = { modo: "partita", sport: "Calcio", tipo: "Calcio|1X2", periodo: "
 const ricorda = () => save("pronos.archivio", { modo: vista.modo, sport: vista.sport, tipo: vista.tipo, periodo: vista.periodo });
 
 // l'archivio si calcola una volta per ogni file letto (e per ogni giorno: le partite da domani in poi non ci sono)
-let fatto = { doc: null, oggi: "", arco: "" };
+// Il calcio di oggi si chiude gia' con i risultati live.
+let fatto = { doc: null, finite: "", oggi: "", arco: "" };
 
 // --- mesi passati: l'indice si legge aprendo l'Archivio, un mese solo quando si sceglie ---------------------
 let mesi = [], indiceDi = null, letto = 0;
@@ -63,11 +65,11 @@ const sceltaArco = () => (mesi.length ? `<select class="ar-arco" data-cambia="ar
   .map(([k, t]) => `<option value="${k}"${k === vista.arco ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>` : "");
 
 function dati() {
-  const oggi = isoGiorno(new Date());
-  if (fatto.doc !== state.storico || fatto.oggi !== oggi || fatto.arco !== vista.arco) {
-    const doc = vista.arco ? conMesi(state.storico, servono(vista.arco).map((m) => file.get(m.mese)?.dati).filter(Boolean), vista.arco === "tutto" ? "" : vista.arco) : state.storico;
+  const oggi = isoGiorno(new Date()), finite = state.live?.finite || "";
+  if (fatto.doc !== state.storico || fatto.finite !== finite || fatto.oggi !== oggi || fatto.arco !== vista.arco) {
+    const vivo = conLive(state.storico, state.live), doc = vista.arco ? conMesi(vivo, servono(vista.arco).map((m) => file.get(m.mese)?.dati).filter(Boolean), vista.arco === "tutto" ? "" : vista.arco) : vivo;
     const a = archivio(doc, oggi);
-    fatto = { doc: state.storico, oggi, arco: vista.arco, ...a, fila: inFila(a) };
+    fatto = { doc: state.storico, finite, oggi, arco: vista.arco, ...a, fila: inFila(a) };
   }
   return fatto;
 }

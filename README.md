@@ -43,7 +43,7 @@ nel `localStorage` del browser.
   (entrambe con probabilità di almeno il 50%, o senza probabilità).
   «Corner» mostra anche i corner fatti e subiti a partita da ognuna delle due squadre (ultime 15 partite, almeno 5): si tolgono da «Colonne»; sul telefono sono nella scheda della partita.
 - **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.
-- **Archivio** (solo su PC e tablet): i pronostici passati con l'esito, dallo stesso `pronostici.json` dello Storico (circa 30 giorni); in alto a destra si sceglie un mese passato o tutto lo storico (`storico/AAAA-MM.json` della VM, scaricati solo quando servono). «Per partita»: una riga per partita e una
+- **Archivio** (solo su PC e tablet): i pronostici passati con l'esito, dallo stesso `pronostici.json` dello Storico (circa 30 giorni); in alto a destra si sceglie un mese passato o tutto lo storico (`storico/AAAA-MM.json` della VM, scaricati solo quando servono). le partite di calcio finite oggi hanno già l'esito, dai risultati live. «Per partita»: una riga per partita e una
   colonna per tipo, verde centrato e rosso sbagliato; un clic apre quote, multi esiti e giocate. «Per tipo di pronostico»: centrati contro previsti e l'elenco delle partite. Per ogni tipo conta solo il
   pronostico più probabile; il segno 1X2 è ricavato dalle tre doppie chance. Le partite seguite solo per i corner restano fuori.
 - **Crea bolletta**: tipi di scommessa per sport (per esempio solo 1X2 nel calcio e testa a testa nella pallavolo), filtri (salvabili con un nome) su tutte le scelte e **Bolletta automatica** a partire da una quota.
