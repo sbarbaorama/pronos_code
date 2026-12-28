@@ -142,7 +142,7 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
         }
       }
       const lega = d.League;
-      return { quando: d.Date, giorno: String(d.Date).slice(0, 10), lega, partita: `${d.Home} - ${d.Away}`, ref: p?.ref || null, v, stima, pron, meteo: leggiMeteo(d),
+      return { quando: d.Date, giorno: String(d.Date).slice(0, 10), lega, partita: `${d.Home} - ${d.Away}`, ref: p?.ref || null, v, stima, pron, meteo: leggiMeteo(d), idCasa: d["Id casa"] || "",
         cl: { c: rigaClassifica(cl, "calcio", lega, d.Home, v.posC), o: rigaClassifica(cl, "calcio", lega, d.Away, v.posO) } };
     }).sort((a, b) => String(a.quando).localeCompare(String(b.quando)) || a.partita.localeCompare(b.partita));
   }

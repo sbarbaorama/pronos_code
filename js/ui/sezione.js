@@ -9,6 +9,7 @@ import { toggleLeg, sameLeg } from "../slip.js";
 import { messaggioErrore } from "../repo.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
 import { renderTutte } from "./tutte.js";
+import { METEO, renderMeteo } from "./meteo.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra, cambiaExtra, nessunaExtra } from "./colonne.js";
 
 const NASCOSTE = ["scelte", "calcio_dati", "volley_tutte", ...UNITE];
@@ -17,7 +18,7 @@ if (UNITE.includes(state.sec)) state.sec = OVER_UNDER;
 if (UNITE.includes(state.secSport?.calcio)) state.secSport = { ...state.secSport, calcio: OVER_UNDER };
 // Ordine e gruppo delle sezioni nel menu, sport per sport. Una sezione nuova della VM va in fondo al suo sport, in "Altre".
 export const GRUPPI_SEZIONI = {
-  tutte_calcio: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_segno2: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
+  tutte_calcio: "Partite", [METEO]: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_segno2: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
   [OVER_UNDER]: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol", [MULTI]: "Gol",
   calcio_corner: "Corner", calcio_candidate: "Bollette",
   tutte_basket: "Partite", basket_favorite: "Esito", basket_handicap: "Punti", basket_linee_alt: "Punti", basket_candidate: "Bollette",
@@ -148,6 +149,7 @@ export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
   if (!sec) { box.innerHTML = state.caricamento ? scheletro() : vuoto("Nessun pronostico: la VM pubblica i report ogni mattina."); return; }
   state.sec = sec.id;
+  if (sec.id === METEO) { renderMeteo(sec); return; }
   if (sec.tutte) { renderTutte(sec); return; }
   const giorni = state.feed?.giorni || [];
   if (state.day && !giorni.includes(state.day)) state.day = "";
