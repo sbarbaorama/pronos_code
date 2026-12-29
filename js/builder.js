@@ -179,7 +179,8 @@ const ADATTATORI = {
     selezione: g(r, "Squadra"), quota: num(g(r, "Quota")), prob: num(g(r, "Prob. modello %")) }]],
   calcio_prime_ultime: ["Prime contro ultime", "Calcio", (g, r) => {
     const hr = num(g(r, "H Rk")), ar = num(g(r, "A Rk")), casa = g(r, "Home"), osp = g(r, "Away");
-    const base = { data: g(r, "Date"), lega: g(r, "League"), casa, osp, mercato: "1X2", posC: hr, posO: ar };
+    const base = { data: g(r, "Date"), lega: g(r, "League"), casa, osp, mercato: "1X2", posC: hr, posO: ar,
+      quota: num(g(r, "Q.Bet365")), prob: num(g(r, "Finale %")), valore: num(g(r, "Valore %")) }; // vuoti con una VM non aggiornata: valgono quelli di Favorita
     if (hr !== null && ar !== null && hr <= 4 && ar > 10) return [{ ...base, selezione: casa }];
     if (hr !== null && ar !== null && ar <= 4 && hr > 10) return [{ ...base, selezione: osp }];
     return [];

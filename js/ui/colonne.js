@@ -15,7 +15,7 @@ const SQUADRE = /^(home|away|home_team|away_team|casa|ospite|pos\. casa|pos\. os
 const CANDIDATE = ["Mercato", "Selezione", "Quota", "Prob %", "Valore %"];
 const RIPETUTE = {
   calcio_favorita: ["Segno", "Favorita", "Q.Bet365"], calcio_segno1: ["Segno", "Finale %", "Q.Bet365", "Valore %"], calcio_segno2: ["Segno", "Finale %", "Q.Bet365", "Valore %"],
-  calcio_prime_ultime: ["H Rk", "A Rk"], calcio_quote_basse: ["Pick", "Squadra", "Quota"],
+  calcio_prime_ultime: ["H Rk", "A Rk", "Segno", "Finale %", "Q.Bet365", "Valore %"], calcio_quote_basse: ["Pick", "Squadra", "Quota"],
   calcio_doppia: ["Scelta", "Quota"], calcio_ou: ["Scelta", "Quota"], calcio_multigol: ["Scelta", "Prob %"],
   calcio_goal: ["Pick", "Prob %", "Q.Bet365", "Valore %"], calcio_primo_tempo: ["Scelta", "Prob %"], calcio_esatto: ["Scelta", "Prob %"],
   // i gruppi cambiano da un multi esiti all'altro: come colonne non si leggerebbero, sono in «Dettagli»
