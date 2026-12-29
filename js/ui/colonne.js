@@ -1,7 +1,7 @@
 // Colonne in piu' nelle tabelle delle sezioni e di "Tutte le partite": le colonne fisse restano, dal bottone
 // «Colonne» si aggiungono gli altri dati della VM (in fondo, ordinabili). La scelta vale per sezione.
 import { esc, state, save, load, maniglia, haLarghezze } from "./base.js";
-import { MULTI, COLONNE_GRUPPI, CORNER_SQUADRE } from "../mercati.js";
+import { MULTI, OVER_UNDER, COLONNE_GRUPPI, CORNER_SQUADRE } from "../mercati.js";
 import { formatCell, label } from "../model.js";
 
 state.colExtra = load("pronos.colextra", {});
@@ -25,11 +25,13 @@ const RIPETUTE = {
 };
 
 // "Tutte le partite" mostra gia' tutto: li' non c'e' niente da aggiungere.
+// Over / Under con una linea scelta (linee.js) ha colonne sue: anche le colonne accese si ricordano a parte.
+const idColonne = (sec) => (sec.linea ? `${sec.id}_linea` : sec.id);
 export const disponibili = (sec) => (sec.tutte ? [] : sec.colonne.filter((c) => !GIA.test(c) && !SQUADRE.test(c) && !RIPETUTE[sec.id]?.includes(c)));
 // Colonne accese di partenza, finche' non si tocca il menu: nei multi esiti la quota equa, da confrontare con quella di Sisal;
 // nei corner quanti ne fanno e ne subiscono le due squadre.
-const INIZIALI = { [MULTI]: ["Quota equa"], calcio_corner: CORNER_SQUADRE };
-export const extraDi = (sec) => { const d = disponibili(sec); return (state.colExtra[sec.id] || INIZIALI[sec.id] || []).filter((c) => d.includes(c)); };
+const INIZIALI = { [`${OVER_UNDER}_linea`]: ["Quota equa", "Gol attesi", "Gol casa", "Gol ospite"], [MULTI]: ["Quota equa"], calcio_corner: CORNER_SQUADRE };
+export const extraDi = (sec) => { const d = disponibili(sec); return (state.colExtra[idColonne(sec)] || INIZIALI[idColonne(sec)] || []).filter((c) => d.includes(c)); };
 export const chiaveExtra = (c) => `x:${c}`;
 export const eExtra = (k) => String(k).startsWith("x:");
 
@@ -68,10 +70,10 @@ export function popColonne(sec) {
 
 export function cambiaExtra(sec, c) {
   const cur = extraDi(sec);
-  state.colExtra[sec.id] = cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c];
+  state.colExtra[idColonne(sec)] = cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c];
   save("pronos.colextra", state.colExtra);
 }
-export function nessunaExtra(sec) { if (INIZIALI[sec.id]) state.colExtra[sec.id] = []; else delete state.colExtra[sec.id]; save("pronos.colextra", state.colExtra); }
+export function nessunaExtra(sec) { const k = idColonne(sec); if (INIZIALI[k]) state.colExtra[k] = []; else delete state.colExtra[k]; save("pronos.colextra", state.colExtra); }
 
 // I riquadri a comparsa (Colonne) si aprono dal lato dove c'e' spazio: il bottone puo' stare a destra o, se l'intestazione
 // va a capo, a sinistra.

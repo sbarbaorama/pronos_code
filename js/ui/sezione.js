@@ -1,8 +1,10 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
-import { $, esc, state, save, load, chipCoppe, chipInCorso, soloInCorso, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE } from "./base.js";
+import { $, esc, state, save, load, chipCoppe, chipInCorso, soloInCorso, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, BOLLO_TOP, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE } from "./base.js";
 import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
+import { LINEE, FASCE, eLinea, fasciaDi, sezioneLinea, sogliaTop, esitiFasce } from "../linee.js";
+import { scriviCache, leggiCache } from "../cache.js";
 import { barra, attiva } from "./strategia.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
 import { toggleLeg, sameLeg } from "../slip.js";
@@ -33,7 +35,11 @@ state.multi = 0;
 const elenco = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"))
   .map((s, i) => [s, i]).sort(([a, i], [b, j]) => posSezione(a.id) - posSezione(b.id) || i - j).map(([s]) => s);
 export const lista = () => elenco().map((s) => (s.id === MULTI ? soloMulti(s, state.multi) : s));
-export const sezione = () => lista().find((s) => s.id === state.sec) || lista().find((s) => s.righe.length) || lista()[0] || null;
+const datiCalcio = () => state.sections.find((s) => s.id === "calcio_dati");
+export const sezione = () => {
+  const s = lista().find((x) => x.id === state.sec) || lista().find((x) => x.righe.length) || lista()[0] || null;
+  return s?.id === OVER_UNDER && eLinea(state.ou) ? sezioneLinea(s, datiCalcio(), state.ou) : s; // una linea: tutte le partite
+};
 
 // Gambe di una bolletta della VM, con orario e, se la stessa scelta e' nel pool, probabilita', sport e lega.
 const gambeBolletta = (sec, i) => [sec.gambe[i]].flat().map((g, k) => {
@@ -99,11 +105,11 @@ function tabella(sec, rows, sort) {
       <button type="button" class="th" data-az="ordina" data-c="${k}" title="Ordina per ${esc(l)}"><span>${l}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button>${maniglia(sec.id, k, l)}</th>`;
   }).join("")}${extra.map((c) => thExtra(sec, c, sort, "ordina")).join("")}<th><span class="sr">Dettagli</span></th></tr>`;
   const posN = (v) => { const x = formatCell("Pos. casa", v === null || v === undefined ? "" : String(v)); return `<span class="pos-n ${x.cls.includes("rk-alta") ? "alta" : x.cls.includes("rk-bassa") ? "bassa" : ""}">${x.text || "–"}</span>`; };
-  const body = rows.map(({ riga, i, r }) => {
+  const corpo = (lista) => lista.map(({ riga, i, r }) => {
     const k = `${sec.id}:${i}`, aperta = state.aperte.has(k);
     return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${quandoHtml(r.quando)}</td>
       <td class="due">${linkPartita(r.ref, r.partita, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small></td>
-      <td class="due"><b class="pick">${esc(r.selezione || "–")}</b>${segni({ ...r, consenso: 1 })}<small>${esc(r.mercato)}</small></td>
+      <td class="due"><b class="pick${sec.linea ? " una-riga" : ""}">${esc(r.selezione || "–")}</b>${segni({ ...r, consenso: 1 })}<small>${sec.linea ? (r.top ? BOLLO_TOP : "") : esc(r.mercato)}</small></td>
       <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td>
       <td class="num quota">${fmtN(r.quota)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
       <td class="num">${r.consenso > 1 ? `<span class="cons" title="${esc(r.fonti.join(", "))}">${r.consenso}</span>` : "–"}</td>
@@ -111,11 +117,49 @@ function tabella(sec, rows, sort) {
       <td class="act"><button type="button" class="piccolo" data-az="dettaglio" data-k="${esc(k)}" aria-expanded="${aperta}" title="Tutti i dati della riga">${aperta ? "Chiudi" : "Dettagli"}</button></td></tr>
       ${aperta ? `<tr class="riga-dett"><td></td><td colspan="${ncol - 1}">${dettaglioRiga(sec, riga)}<div class="azioni"><button type="button" class="piccolo" data-az="analisi" data-sport="${esc(sec.sport)}" data-t="${esc(r.partita)}">Chiedi una nuova analisi alla VM</button></div></td></tr>` : ""}`;
   }).join("");
-  return `<div class="tabella-box"><table class="griglia" data-tab="${esc(sec.id)}"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="tabella-box"><table class="griglia" data-tab="${esc(sec.id)}"><thead>${head}</thead>${aFasce(sec, sort) ? inFasce(rows).map(([f, l]) => `<tbody><tr class="fascia"><th colspan="${ncol}" scope="rowgroup">${titoloFascia(sec, f, l)}</th></tr>${corpo(l)}</tbody>`).join("") : `<tbody>${corpo(rows)}</tbody>`}</table></div>`;
 }
 
 // Sul telefono: una riga corta per scelta; i dati della riga sono nella scheda della partita.
-const schede = (sec, rows) => `<div class="schede">${rows.map(({ r }) => cardScelta(r)).join("")}</div>`;
+const golAttesi = (sec, riga) => { const v = sec.linea ? riga[sec.colonne.indexOf("Gol attesi")] : ""; return v === "" ? "" : `<small class="gol-att">Gol attesi ${fmtN(v, 1)}</small>`; };
+const schede = (sec, rows, sort) => {
+  const elenco = (l) => `<div class="schede">${l.map(({ r, riga }) => cardScelta(r, golAttesi(sec, riga))).join("")}</div>`;
+  return aFasce(sec, sort) ? inFasce(rows).map(([f, l]) => `<h3 class="fascia">${titoloFascia(sec, f, l)}</h3>${elenco(l)}`).join("") : elenco(rows);
+};
+
+// --- Over / Under, una linea: fasce di probabilita' con quante volte sono uscite finora ---------------------
+// Le fasce ci sono solo se l'ordine e' quello della probabilita'.
+const aFasce = (sec, sort) => Boolean(sec.linea) && (!sort.col || (sort.col === "prob" && sort.dir === "desc"));
+const inFasce = (rows) => FASCE.map((_, k) => [k, rows.filter(({ r }) => fasciaDi(r.prob) === k)]).filter(([, l]) => l.length);
+const MIN_CHIUSE = 20, MESI_FASCE = 3;
+const fasce = { esiti: null, di: null, letto: 0 };
+function titoloFascia(sec, k, l) {
+  const [n, uscite] = fasce.esiti?.[sec.linea]?.[k] || [0, 0];
+  const storia = !fasce.esiti ? "" : n < MIN_CHIUSE ? ` · finora ${n ? `solo ${plur(n, "partita chiusa", "partite chiuse")}` : "nessuna partita chiusa"}` : ` · finora uscite ${Math.round((100 * uscite) / n)} su 100 (${n} partite chiuse)`;
+  return `${FASCE[k][1]} <small>${plur(l.length, "partita", "partite")}${storia}</small>`;
+}
+// Gli ultimi mesi dello storico si scaricano solo quando cambiano (una volta al giorno); nel browser resta il conto gia' fatto.
+async function leggiFasce() {
+  const rp = repo();
+  if (!rp.ready || (fasce.di === rp && Date.now() - fasce.letto < 600000)) return;
+  if (fasce.di !== rp) fasce.esiti = null;
+  fasce.di = rp; fasce.letto = Date.now();
+  try {
+    const mesi = ((await rp.getJson("storico/indice.json"))?.data.mesi || []).slice(-MESI_FASCE);
+    if (!mesi.length) return;
+    const impronta = mesi.map((m) => m.impronta).join("-");
+    let nota = await leggiCache("fasce-ou");
+    if (nota?.impronta !== impronta) {
+      const file = [];
+      for (const m of mesi) file.push((await rp.getJson(`storico/${m.mese}.json`))?.data);
+      nota = { impronta, esiti: esitiFasce(file) };
+      scriviCache("fasce-ou", nota);
+    }
+    if (rp !== repo()) return;
+    fasce.esiti = nota.esiti;
+    if (state.vista === "sezione" && state.sec === OVER_UNDER && eLinea(state.ou)) renderSezione();
+  } catch { fasce.letto = 0; /* senza storico le fasce restano senza il conto */ }
+}
 
 const titoloRiga = (sec, riga) => (sec.id === OVER_UNDER ? `${sec.titolo} (${riga[sec.colonne.indexOf("Scelta")]})`
   : sec.id === MULTI ? `${sec.titolo} ${riga[sec.colonne.indexOf("Multi esiti")]}` : sec.titolo);
@@ -133,17 +177,21 @@ export function righeDellaPartita(ref) {
 state.ou = "";
 function visibili(sec) {
   const rows = filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }), i = sec.colonne.indexOf("Scelta");
-  return sec.id === OVER_UNDER ? rows.filter(({ riga }) => sceltaOu(riga[i], state.ou)) : rows;
+  return sec.id === OVER_UNDER && !sec.linea ? rows.filter(({ riga }) => sceltaOu(riga[i], state.ou)) : rows;
 }
 function chipOu(sec) {
   if (sec.id !== OVER_UNDER) return "";
-  const i = sec.colonne.indexOf("Scelta"), rows = filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }).map((x) => x.riga[i]);
-  const voci = ["", "Over", "Under", ...["Over 1.5", "Over 2.5", "Over 3.5", "Under 1.5", "Under 2.5", "Under 3.5"]];
-  return `<div class="chips chips-ou" role="group" aria-label="Over o under">${voci.map((v) => `<button type="button" class="chip ${state.ou === v ? "on" : ""}" aria-pressed="${state.ou === v}" data-az="ou" data-v="${v}">${v || "Over e under"} <small>${rows.filter((x) => sceltaOu(x, v)).length}</small></button>`).join("")}</div>`;
+  // "Over e under", "Over" e "Under": le scelte dell'app; una linea: tutte le partite
+  const filtri = { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }, scelte = lista().find((s) => s.id === OVER_UNDER), i = scelte.colonne.indexOf("Scelta");
+  const rows = filterRows(scelte, filtri).map((x) => x.riga[i]), quante = (v) => (eLinea(v) ? filterRows(sezioneLinea(scelte, datiCalcio(), v), filtri).length : rows.filter((x) => sceltaOu(x, v)).length);
+  const voci = ["", "Over", "Under", ...LINEE];
+  return `<div class="chips chips-ou" role="group" aria-label="Over o under">${voci.map((v) => `<button type="button" class="chip ${state.ou === v ? "on" : ""}" aria-pressed="${state.ou === v}" data-az="ou" data-v="${v}">${v || "Over e under"} <small>${quante(v)}</small></button>`).join("")}</div>`;
 }
 
 const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou" role="group" aria-label="Quale multi esiti">${[0, ...MULTI_ESITI.map((_, k) => k + 1)].map((n) =>
   `<button type="button" class="chip ${state.multi === n ? "on" : ""}" aria-pressed="${state.multi === n}" data-az="multi" data-v="${n}">${n ? `Multi esiti ${n}` : "Il migliore"}</button>`).join("")}</div>`);
+
+const notaLinea = (l) => `Tutte le partite con dati, dalla più probabile. ${l === "Over 1.5" ? "Nell'Over 1.5 non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre." : "TOP è il 20% di partite con la probabilità più alta su questa linea, solo se almeno al 50%."} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli. Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;
 
 export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
@@ -155,6 +203,16 @@ export function renderSezione() {
   if (state.day && !giorni.includes(state.day)) state.day = "";
   const sort = state.sort[sec.id] || { col: "", dir: "asc" }, filtra = state.secStrategia && !sec.gambe, s = attiva();
   const base = visibili(sec).map(({ riga, i }) => ({ riga, i, r: sec.gambe ? null : sceltaDaRiga(sec, riga, state.indice) }));
+  if (sec.linea) {
+    // la probabilita' e' quella della linea per tutte le partite, anche dove il pool ha quella delle 10:30; TOP non dipende dalla ricerca
+    const c = (n) => sec.colonne.indexOf(n), posDi = (r, n) => Number(r[c(n)]) || null, min = sogliaTop(sec.linea, filterRows(sec, { day: state.day, senzaCoppe: state.senzaCoppe }).map((x) => x.riga[c("Prob %")]));
+    for (const x of base) {
+      const prob = x.riga[c("Prob %")], quota = x.riga[c("Quota")] || null;
+      x.r = { ...x.r, prob, quota, equa: x.riga[c("Quota equa")], valore: quota ? Math.round((prob * quota - 100) * 10) / 10 : null, top: min !== null && prob >= min,
+        posC: x.r.posC ?? posDi(x.riga, "Pos. casa"), posO: x.r.posO ?? posDi(x.riga, "Pos. ospite") }; // fuori dal pool la posizione e' nella riga
+    }
+    leggiFasce();
+  }
   const rows = ordina(sec, filtra ? base.filter(({ r }) => passa(r, s)) : base, sort);
   const popAperto = $("colonne")?.open;
   const cur = sort.col ? `${sort.col}:${sort.dir}` : "";
@@ -162,15 +220,15 @@ export function renderSezione() {
   box.dataset.sec = sec.id;
   box.className = `vista ${sec.sport}${filtra ? "" : " strat-corta"}`;
   const interruttore = `<label class="spunta"><input type="checkbox" data-cambia="sec-strategia" ${state.secStrategia ? "checked" : ""}> Filtra questa sezione</label>`;
-  box.innerHTML = `${sec.gambe ? "" : barra(interruttore)}<div class="intestazione"><h2>${esc(sec.titolo)}</h2><span class="conteggio">${filtra ? `${rows.length} di ${plur(base.length, "pronostico", "pronostici")}` : plur(rows.length, "pronostico", "pronostici")}</span>
+  box.innerHTML = `${sec.gambe ? "" : barra(interruttore)}<div class="intestazione"><h2>${esc(sec.titolo)}</h2><span class="conteggio">${filtra ? `${rows.length} di ` : ""}${plur(filtra ? base.length : rows.length, ...(sec.linea ? ["partita", "partite"] : ["pronostico", "pronostici"]))}</span>
     <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipInCorso(quanteInCorso(sec, state.day))}
     <span class="grow"></span>
     ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per" title="Ordina per"><option value="">Ordina…</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
     ${sec.gambe ? "" : popColonne(sec)}
     ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>${chipOu(sec)}${chipMulti(sec)}
     ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : state.ou && sec.id === OVER_UNDER ? `Nessun «${esc(state.ou)}» in questa sezione.` : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita ancora da giocare in questa sezione.")
-    : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows) : tabella(sec, rows, sort)}
-    <p class="nota">${notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " Per tutti i dati del modello apri «Dettagli» sulla riga."}</p>`;
+    : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows, sort) : tabella(sec, rows, sort)}
+    <p class="nota">${sec.linea ? notaLinea(sec.linea) : notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " Per tutti i dati del modello apri «Dettagli» sulla riga."}</p>`;
   if (popAperto && $("colonne")) $("colonne").open = true;
   applicaLarghezze(box.querySelector("table[data-tab]"));
   const nuovo = box.querySelector(".tabella-box");

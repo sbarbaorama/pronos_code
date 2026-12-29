@@ -36,7 +36,7 @@ nel `localStorage` del browser.
   Se un risultato è fermo da più di 15 minuti, al posto del minuto c'è l'ora dell'ultimo dato. Non cambia i pronostici né gli esiti.
 - **Sezioni** (colonna a sinistra): tabelle ordinabili su PC, con colonne ridimensionabili trascinando il bordo
   dell'intestazione (doppio clic: adatta al nome più lungo), schede su telefono. Le partite iniziate sono nascoste: «Senza in corso» le mostra, segnate «in corso», per 2 ore dall'inizio. «Over / Under» riunisce
-  Over 1.5, Over 2.5 / 3.5 e Under, più l'Over 3.5 dal 50%, con i pulsanti per vedere un solo lato o una sola linea. La Bolletta automatica non le usa.
+  Over 1.5, Over 2.5 / 3.5 e Under, più l'Over 3.5 dal 50%, con i pulsanti per vedere un solo lato. I pulsanti di una linea (per esempio «Over 2.5») mostrano invece tutte le partite dalla più probabile, in tre fasce con quante volte sono uscite finora; TOP segna il 20% più alto della linea, da almeno il 50% (non nell'Over 1.5). La Bolletta automatica non le usa.
   «Risultato esatto multi esiti» sono i cinque mercati a gruppi di punteggi di Sisal: una riga per partita con il gruppo più probabile fra tutti e cinque o del mercato scelto, quota equa, secondo e terzo da «Colonne» e, in «Dettagli», tutti
   i gruppi con la quota equa da confrontare con quella del bookmaker.
   `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice
