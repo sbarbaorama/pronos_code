@@ -1,6 +1,6 @@
 // Archivio: i pronostici passati con il loro esito, partita per partita (tabella con una colonna per tipo) e tipo per tipo.
 import { $, esc, repo, toast, state, azioni, cambi, scritture, save, load, vuoto, scheletro, fmtN, fmtPct, fmtQuando, nomeLega, plur, ICONE } from "./base.js";
-import { archivio, conMesi, inFila, perTipologia, perEsito, nomeEsito, giorni, giornoIniziale, conta, COLONNE } from "../archivio.js";
+import { archivio, conMesi, inFila, perTipologia, perEsito, nomeEsito, giorni, giornoIniziale, conta, cellaBasket, COLONNE } from "../archivio.js";
 import { NOMI } from "../storico.js";
 import { isoGiorno } from "../model.js";
 import { conLive } from "../live.js";
@@ -121,7 +121,8 @@ function listaPartite() {
   const tutte = dati().partite.filter((p) => p.sport === vista.sport && (cerca ? `${p.partita} ${p.lega}`.toLowerCase().includes(q) : p.giorno === vista.giorno));
   if (cerca) tutte.reverse(); // cercando una squadra interessano prima le partite piu' recenti
   const righe = tutte.slice(0, vista.n);
-  const cella = (r, p) => (r ? `<td class="ar-c ${r.esito || ""}" title="${esc(`${r.tipo}: ${r.selezione}, ${fmtPct(r.prob)}${r.quota ? `, quota ${fmtN(r.quota)}` : ""}`)}">${segno(r.esito)}<b>${esc(breve(r, p))}</b><small>${fmtPct(r.prob)}</small></td>` : '<td class="ar-c manca">–</td>');
+  const cella = (r, p) => { if (r && p.sport === "Basket") { const b = cellaBasket(r, p); return cella0(r, b.testo, b.fatto); } return cella0(r, r && breve(r, p)); };
+  const cella0 = (r, testo, fatto = "") => (r ? `<td class="ar-c ${r.esito || ""}" title="${esc(`${r.tipo}: ${r.selezione}, ${fmtPct(r.prob)}${r.quota ? `, quota ${fmtN(r.quota)}` : ""}`)}">${segno(r.esito)}<b>${esc(testo)}</b><small>${fatto ? `${esc(fatto)} · ` : ""}${fmtPct(r.prob)}</small></td>` : '<td class="ar-c manca">–</td>');
   const somma = conta(tutte.flatMap((p) => p.celle.filter(Boolean)));
   $("ar-lista").innerHTML = !tutte.length ? vuoto(cerca ? "Nessuna partita trovata." : "Nessuna partita in questo giorno.") : `
     <p class="sommario"><span><b>${tutte.length}</b> ${tutte.length === 1 ? "partita" : "partite"}</span><span><b>${somma.vinti}</b> pronostici centrati su ${somma.chiusi}</span>${somma.chiusi ? `<span><b>${fmtPct(somma.pct)}</b> centrati, previsti ${fmtPct(somma.previsti)}</span>` : ""}</p>
@@ -129,7 +130,7 @@ function listaPartite() {
     <tbody>${righe.map((p) => { const su = vista.aperte.has(p.k); return `<tr class="${su ? "ar-su" : ""}"><td class="ar-p"><button type="button" class="lk" data-az="ar-apri" data-v="${esc(p.k)}" aria-expanded="${su}">${esc(p.partita)}</button><small>${esc(cerca ? fmtQuando(p.quando) : p.quando.slice(11, 16))} · ${esc(nomeLega(p.lega))}</small></td>
       <td class="num ar-ris">${esc(p.risultato || (p.celle.some((r) => r?.esito === "void") ? "rinv." : "–"))}</td><td class="num ar-n">${suTot(p.conto)}</td>${p.celle.map((r) => cella(r, p)).join("")}</tr>${su ? `<tr class="ar-det"><td colspan="${cols.length + 3}">${dettaglio(p)}</td></tr>` : ""}`; }).join("")}</tbody></table></div>
     ${altre(tutte.length, righe.length)}
-    <p class="aiuto">Per ogni tipo vale il pronostico più probabile, quello che l'app mostrava prima della partita. Il segno 1X2 è ricavato dalle tre doppie chance. Un clic sulla partita apre quote, multi esiti e giocate.</p>`;
+    <p class="aiuto">Per ogni tipo vale il pronostico più probabile, quello che l'app mostrava prima della partita. Il segno 1X2 è ricavato dalle tre doppie chance. Un clic sulla partita apre quote, multi esiti e giocate.${vista.sport === "Basket" ? " Nell'handicap i punti si sommano al risultato della squadra: con +9.5 è centrato se vince o perde di 9 al massimo, con −9.5 se vince di almeno 10." : ""}</p>`;
 }
 const altre = (tot, viste) => (tot > viste ? `<button type="button" class="ar-altre" data-az="ar-altre">Mostra altri ${Math.min(PASSO, tot - viste)} di ${tot - viste}</button>` : "");
 
