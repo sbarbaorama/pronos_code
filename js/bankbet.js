@@ -92,3 +92,12 @@ export function multiParams(gambe, euro, { stimata, vincere }) {
   const p = girevoleParams(gambe.map(({ m, ids, quote: q }) => ({ m, id: ids[0], quota: q[0], stimata: stimata(m, ids[0]) })), 1, 1, euro, vincere), g = p.date;
   return { ...p, ev: `Multi esiti ${g.slice(8, 10)}/${g.slice(5, 7)} (${gambe.length} partite)`, tags: "multi esiti app" };
 }
+// I risultati in set della pallavolo in una scommessa sola, come i pareggi. gambe = [{m, id: "3-0", quota, stimata}]: le quote non scritte
+// partono vuote e si mettono in BankBet.
+export function setParams(gambe, euro, vincere, k = 2) {
+  const l = gambe.map((g) => ({ ...g, o: g.stimata ? 0 : g.quota })), giorno = l.map((g) => g.m.giorno).sort()[0];
+  const ev = `Set pallavolo ${giorno.slice(8, 10)}/${giorno.slice(5, 7)} (${l.length} partite${k >= l.length ? " insieme" : k === 2 ? " a coppie" : ` a gruppi di ${k}`})`, tags = "set app";
+  if (k >= l.length) return { ...slipParams(l.map(({ m, id, o }) => ({ e: m.partita, m: "Risultato esatto", s: id, o, q: m.quando, sp: "Pallavolo", l: m.lega })), new Date(), euro), ev, tags, prob: String(Math.round(vincere * 1000) / 10) };
+  return { src: "pronos", sport: "Pallavolo", mkt: "Sistema", tags, date: giorno, ev, comp: unici(l.map((g) => g.m.lega)).join(" + "), note: `probabilità di almeno una colonna ${Math.round(vincere * 100)}%`,
+    col: String(euro), sis: JSON.stringify(l.map(({ m, id, o }) => ({ e: m.partita, q: m.quando.slice(0, 16), p: [{ m: "Risultato esatto", s: id, o }] }))), su: String(k) };
+}

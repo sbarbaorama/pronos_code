@@ -819,6 +819,9 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 .pa-c{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px}.pa-n{font:700 15px var(--stretto);color:var(--muted)}.pa-d span{display:block;font-size:13.5px;line-height:1.3}
 .pa-v{text-align:right}.pa-v b{display:block;font:700 16px/1.1 var(--stretto)}.pa-v small{color:var(--muted);white-space:nowrap}
 @media(max-width:700px){.pa-r{grid-template-columns:22px 38px repeat(3,minmax(0,1fr)) 84px}.pa-r>input{width:20px;height:20px}.pa-r .gi-n{grid-column:3/-1}.pa-r .pa-a:nth-of-type(1){grid-column:3}.pa-q input{font-size:16px;min-height:42px}}
+/* set della pallavolo: righe e colonne sono quelle dei pareggi */
+.se-r{grid-template-columns:18px 38px minmax(120px,1fr) 46px 84px 46px 84px}.se-r .on{color:var(--ink)}.se-r .pa-q input::placeholder{font-size:12px}.gi-n .se-no{color:var(--ink);font-weight:700;white-space:normal}
+@media(max-width:700px){.se-r{grid-template-columns:22px 38px 44px minmax(0,1fr) 44px minmax(0,1fr)}.se-r>.pa-x:nth-of-type(1){grid-column:3}}
 .mu-e{text-align:right;line-height:1.1}.mu-e b{display:block;font:700 16px var(--stretto)}.mu-e small{display:block;font-size:11px;margin-bottom:3px}
 @media(max-width:700px){.mu-r{grid-template-columns:22px 38px minmax(0,1fr) auto}.mu-r>input{width:20px;height:20px}.mu-s{grid-column:1/-1;grid-row:auto}.mu-e{grid-column:4;grid-row:1}.mu-s input{font-size:16px;min-height:42px}.mu-s{grid-template-columns:minmax(0,1fr) 74px}.gi-tn{grid-column:1/-1}}
 @media(max-width:700px){

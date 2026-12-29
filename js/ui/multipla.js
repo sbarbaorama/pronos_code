@@ -8,10 +8,11 @@ import { nomeDefault, nomeBolletta, statoBolletta, stessaBolletta, nuovaBolletta
 import { conEsiti, serveCompleto } from "../storico.js";
 import { buildUrl, slipParams, MAX_GAMBE } from "../bankbet.js";
 import { messaggioErrore, etaRichiesta } from "../repo.js";
-import { htmlRiepilogo, sistemaAttivo, sistemaPannello, girevoleAttivo, multiAttivo, pareggiAttivo } from "./sistema.js";
+import { htmlRiepilogo, sistemaAttivo, sistemaPannello, girevoleAttivo, multiAttivo, pareggiAttivo, setAttivo } from "./sistema.js";
 import { htmlRiepilogoGirevole } from "./girevole.js";
 import { htmlRiepilogoMulti } from "./multiesiti.js";
 import { htmlRiepilogoPareggi } from "./pareggi.js";
+import { htmlRiepilogoSet } from "./set.js";
 
 const SCADENZA = 24 * 3600e3; // dopo un giorno una richiesta senza risposta non si controlla piu'
 const ESITI = { won: ["Vinta", "alta"], lost: ["Persa", "bassa"], void: ["Rimborsata", ""] };
@@ -101,7 +102,7 @@ function htmlRichieste() {
 // Sistema, Girevole o Multi esiti) e resta chiusa se e' vuota. "voluto": aperta con un clic anche se vuota. "chiuso": chiusa con un clic
 // mentre era piena; vale finche' non si comincia una multipla nuova.
 let voluto = false, chiuso = load("pronos.pannelloChiuso", false), nPrima = state.legs.length;
-const pieno = () => state.legs.length > 0 || sistemaAttivo() || girevoleAttivo() || multiAttivo() || pareggiAttivo();
+const pieno = () => state.legs.length > 0 || sistemaAttivo() || girevoleAttivo() || multiAttivo() || pareggiAttivo() || setAttivo();
 const segnaChiuso = (v) => { if (chiuso !== v) { chiuso = v; save("pronos.pannelloChiuso", v); } };
 function colonna() {
   if (!nPrima && state.legs.length) segnaChiuso(false);
@@ -116,7 +117,7 @@ export function renderPannello() {
   const n = state.legs.length, nuove = richiesteNuove();
   $("n-top").textContent = n;
   $("q-top").textContent = n ? totaleTesto() : "";
-  $("pan-tabs").innerHTML = [["multipla", "Multipla", n], ...(sistemaAttivo() ? [["sistema", "Sistema", 0]] : girevoleAttivo() ? [["sistema", "Girevole", 0]] : multiAttivo() ? [["sistema", "Multi esiti", 0]] : pareggiAttivo() ? [["sistema", "Pareggi", 0]] : []), ["salvate", "Salvate", state.salvate.length], ["richieste", "Analisi", nuove]]
+  $("pan-tabs").innerHTML = [["multipla", "Multipla", n], ...(sistemaAttivo() ? [["sistema", "Sistema", 0]] : girevoleAttivo() ? [["sistema", "Girevole", 0]] : multiAttivo() ? [["sistema", "Multi esiti", 0]] : pareggiAttivo() ? [["sistema", "Pareggi", 0]] : setAttivo() ? [["sistema", "Set", 0]] : []), ["salvate", "Salvate", state.salvate.length], ["richieste", "Analisi", nuove]]
     .map(([k, t, c]) => `<button type="button" role="tab" aria-selected="${state.scheda === k}" class="${state.scheda === k ? "on" : ""}" data-az="scheda" data-v="${k}">${t}${c ? ` <span class="pill">${c}</span>` : ""}</button>`).join("");
   const box = $("pan-corpo");
   // non si tocca quello che l'utente sta scrivendo
@@ -125,7 +126,7 @@ export function renderPannello() {
   delete box.dataset.forza;
   const testo = $("r-testo")?.value || "", sport = $("r-sport")?.value;
   const aperti = new Map([...box.querySelectorAll("details[data-g]")].map((d) => [d.dataset.g, d.open]));
-  box.innerHTML = { multipla: htmlMultipla, sistema: girevoleAttivo() ? htmlRiepilogoGirevole : multiAttivo() ? htmlRiepilogoMulti : pareggiAttivo() ? htmlRiepilogoPareggi : htmlRiepilogo, salvate: htmlSalvate, richieste: htmlRichieste }[state.scheda]();
+  box.innerHTML = { multipla: htmlMultipla, sistema: girevoleAttivo() ? htmlRiepilogoGirevole : multiAttivo() ? htmlRiepilogoMulti : pareggiAttivo() ? htmlRiepilogoPareggi : setAttivo() ? htmlRiepilogoSet : htmlRiepilogo, salvate: htmlSalvate, richieste: htmlRichieste }[state.scheda]();
   box.querySelectorAll("details[data-g]").forEach((d) => { if (aperti.has(d.dataset.g)) d.open = aperti.get(d.dataset.g); });
   if ($("r-testo")) { $("r-testo").value = testo; if (sport) $("r-sport").value = sport; }
 }

@@ -10,7 +10,7 @@ export const pareggioProbabile = (m) => Boolean(m.unica) && pX(m) >= X_PROBABILE
 
 // La stessa probabilita' secondo le quote Bet365, tolto il margine; null se ne manca una.
 export function pXBook(m) {
-  const q = ["1", "X", "2"].map((s) => m.es[s]?.q);
+  const q = ["1", "X", "2"].map((s) => m.es?.[s]?.q);
   return q.every((x) => x > 1) ? 1 / q[1] / q.reduce((a, x) => a + 1 / x, 0) : null;
 }
 // Le partite con tutte le quote, dalla X piu' probabile; quelle sotto X_MIN si possono aggiungere solo a mano.
@@ -26,13 +26,14 @@ export const nomeGruppi = (k) => (k === 2 ? "coppie" : `gruppi di ${k}`);
 
 // I conti. gambe = [{m, quota}], euro = puntata di ogni colonna, k = partite in ogni colonna. Le partite sono indipendenti: si contano tutti i
 // casi (pareggio si' o no). con = {2: {min, max, p}, 3: ...}, quanto si incassa con quel numero di pareggi e quanto e' probabile che escano;
-// torna = quanto rientra in media per ogni euro giocato, tornaBook = lo stesso con le probabilita' di Bet365.
+// gambe con p (js/set.js): vale quella al posto della X. torna = quanto rientra in media per ogni euro giocato, tornaBook = lo stesso con le probabilita' di Bet365.
 export function contiPareggi(gambe, euro, k = 2) {
+  const prob = (g) => g.p ?? pX(g.m);
   const n = gambe.length, l = n < 2 ? [] : gruppi(n, k), spesa = l.length * euro, con = {};
   const quota = l.map((c) => c.reduce((a, i) => a * gambe[i].quota, 1)), maschera = l.map((c) => c.reduce((a, i) => a | (1 << i), 0));
   let vincere = 0, riprendere = 0, torna = 0, max = 0;
   for (let caso = 0; caso < 2 ** n; caso++) {
-    const quanti = gambe.filter((_, i) => (caso >> i) & 1).length, p = gambe.reduce((a, g, i) => a * ((caso >> i) & 1 ? pX(g.m) : 1 - pX(g.m)), 1);
+    const quanti = gambe.filter((_, i) => (caso >> i) & 1).length, p = gambe.reduce((a, g, i) => a * ((caso >> i) & 1 ? prob(g) : 1 - prob(g)), 1);
     const incasso = maschera.reduce((a, x, i) => a + ((caso & x) === x ? quota[i] : 0), 0) * euro;
     if (l.length && quanti >= k) { vincere += p; const c = con[quanti]; con[quanti] = c ? { min: Math.min(c.min, incasso), max: Math.max(c.max, incasso), p: c.p + p } : { min: incasso, max: incasso, p }; }
     if (l.length && incasso >= spesa - 1e-9) riprendere += p;

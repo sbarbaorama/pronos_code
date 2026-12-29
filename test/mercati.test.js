@@ -17,11 +17,15 @@ test("normale: phi e inversa", () => {
   vicino(phi(0), 0.5, 1e-7); vicino(phi(1.96), 0.975, 1e-4); vicino(phiInv(0.975), 1.96, 1e-3);
 });
 
+const VM = { p: 0.77964, r: {"3-0": 0.3553, "3-1": 0.2629, "3-2": 0.1614, "2-3": 0.0937, "1-3": 0.0725, "0-3": 0.0541} };
 test("pallavolo: dal match al set e ritorno", () => {
   const p = pSet(0.8), s = setDaP(p);
   vicino(s["3-0"] + s["3-1"] + s["3-2"], 0.8, 1e-6);
   vicino(Object.values(s).reduce((a, b) => a + b, 0), 1, 1e-9);
   vicino(pSet(0.5), 0.5, 1e-6);
+  // gli stessi numeri della VM (volleybet/model.py): forza dello scambio 0,53
+  const v = setDaP(pSet(VM.p));
+  for (const k of Object.keys(VM.r)) vicino(v[k], VM.r[k], 0.002);
 });
 
 const DATI = sec("calcio_dati", ["Date", "League", "Home", "Away", "O1.5", "O2.5", "O3.5", "xG H", "xG A"], [
