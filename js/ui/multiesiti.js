@@ -10,6 +10,7 @@ import { MIN_BOLLETTA } from "../girevole.js";
 import { QUANTE, punteggi, gruppi, seconda, inComune, direzione, centro, adatteMulti, contiMulti } from "../multiesiti.js";
 import { pareggioProbabile, pX } from "../pareggi.js";
 import { pct, euro, barra, unaColonna, multiAttivo } from "./sistema.js";
+import { htmlCassa, usaIn, conConto } from "./cassa.js";
 
 const MAX = Math.max(...QUANTE);
 // Quello che si ricorda nel browser. scelte = partite messe a mano, null = quelle consigliate; per = scelte per partita; mie = {partita: {a, b}}, cio' che
@@ -88,6 +89,7 @@ export function htmlRiepilogoMulti() {
     c.colonnaMax > MAX_COLONNA && `Una colonna può superare i ${MAX_COLONNA.toLocaleString("it-IT")} € che Sisal paga al massimo.`].filter(Boolean);
   return `<div class="si-ri"><h3>La tua bolletta</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>${sis ? "€ a colonna" : "€ puntati"}<input inputmode="decimal" autocomplete="off" data-cambia="mul-euro" value="${fmtN(p)}"></label></div>
     <p class="muted">${sis ? `${g.map((x) => x.ids.length).join(" × ")} = ${plur(c.colonne, "colonna", "colonne")}` : `Multipla di ${plur(g.length, "partita", "partite")}`}</p>${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
+    ${htmlCassa("multiesiti", { pezzi: c.colonne, sistema: sis, resa: c.torna, unita: "a colonna" })}
     <h3>Quanto è probabile</h3>${barra(sis ? "Vincere almeno una colonna" : "Vincere", c.vincere)}${sis ? barra("Riprendere la spesa", c.riprendere) : ""}${barra("Incassare 10 volte la spesa", c.dieci)}
     <div class="si-max"><span>In media torna<small>per ogni euro giocato</small></span><b class="${c.torna < 1 ? "neg" : "pos"}">${euro(c.torna)}</b></div>
     ${unaColonna(c)}<div class="si-max"><span>Incasso massimo<small>${pct(c.pMax)}</small></span><b>${euro(c.max)}</b></div>
@@ -168,6 +170,7 @@ cambi["mul-quota"] = (d, el) => {
   st.quote = { ...st.quote, [d.ref]: q > 1 ? { ...resto, [d.id]: Math.round(q * 100) / 100 } : resto };
   dopo();
 };
+usaIn.multiesiti = (v) => { st[sistema(gambe()) ? "cent" : "euro"] = v; salva(); };
 cambi["mul-euro"] = (d, el) => {
   const v = num(el.value);
   if (v >= 0.01) st[sistema(gambe()) ? "cent" : "euro"] = Math.round(v * 100) / 100; else toast("Scrivi quanti euro vuoi giocare");
@@ -178,7 +181,7 @@ azioni["mul-invia"] = (d, el) => {
   leggi(); // la pagina puo' essere aperta da ore
   const g = gambe();
   if (g.length < 2 || g.map((x) => x.m.ref).join() !== prima) { toast("Una partita è già iniziata: controlla la bolletta aggiornata"); ridisegna(el); return; }
-  window.open(buildUrl(multiParams(g, puntata(g), { stimata: (m, id) => !mia(m, id), vincere: contiMulti(g, puntata(g)).vincere })), "_blank", "noopener");
+  window.open(buildUrl(conConto("multiesiti", multiParams(g, puntata(g), { stimata: (m, id) => !mia(m, id), vincere: contiMulti(g, puntata(g)).vincere }))), "_blank", "noopener");
 };
 azioni["mul-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoGiocata(gambe()).replaceAll(" (fissa)", "")); toast("Giocate copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }

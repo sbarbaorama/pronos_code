@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { favorite, conQuote, buone, componi, gambeDi, testoCombinate } from "../js/combinate.js";
+
+const m = (n, p, q, ora = "20:00") => ({ ref: `r${n}`, partita: `A${n} - B${n}`, quando: `2026-12-30 ${ora}`, giorno: "2026-12-30", lega: "", fav: `A${n}`, p, q, book: "" });
+const refs = (l) => l.map((b) => b.gambe.map((x) => x.ref));
+
+test("favorite: prende la squadra piu' probabile con la sua quota", () => {
+  const colonne = ["date", "league", "home", "away", "p_home", "q_home", "q_away", "q_book_home", "q_book_away"];
+  const [a] = favorite({ colonne, righe: [["2026-12-30T18:00", "Serie A", "Casa", "Fuori", "0.12", "7", "1.15", "Bet365", "Bet365"]] });
+  assert.deepEqual([a.fav, a.p, a.q, a.book, a.giorno], ["Fuori", 0.88, 1.15, "Bet365", "2026-12-30"]);
+});
+test("buone: solo le convenienti, prima chi rende di piu'; una quota scritta sotto la minima toglie la partita", () => {
+  const l = [m(1, 0.95, 1.08), m(2, 0.9, 1.2), m(3, 0.7, 1.6), m(4, 0.9, 1.05), m(5, 0.9, null)];
+  assert.deepEqual(buone(l).map((x) => x.ref), ["r2", "r1"]);
+  assert.deepEqual(buone(conQuote(l, { r2: 1.05, r5: 1.3 })).map((x) => x.ref), ["r5", "r1"]);
+});
+test("componi: 2-5 partite, nessuna in due bollette, niente bollette incomplete", () => {
+  const l = [1, 2, 3, 4, 5].map((n) => m(n, 0.95, 1.2 - n / 100));
+  assert.deepEqual(refs(componi(l, 2, 3)), [["r1", "r2"], ["r3", "r4"]]);
+  assert.deepEqual(refs(componi(l, 5, 1)), [["r1", "r2", "r3", "r4", "r5"]]);
+  assert.deepEqual(componi(l.slice(0, 2), 3, 1), []);
+});
+test("automatico: aggiunge partite finche' la quota arriva a 1,40, almeno 2 e al massimo 5", () => {
+  assert.equal(componi([m(1, 0.9, 1.25), m(2, 0.9, 1.25), m(3, 0.9, 1.2)])[0].gambe.length, 2);
+  assert.equal(componi([1, 2, 3, 4, 5, 6].map((n) => m(n, 0.96, 1.06)))[0].gambe.length, 5);
+  assert.equal(componi([1, 2, 3].map((n) => m(n, 0.96, 1.06)))[0].gambe.length, 3);
+  assert.equal(componi([m(1, 0.9, 1.25)]).length, 0);
+});
+test("gambe per BankBet e testo da copiare", () => {
+  const l = componi([m(1, 0.9, 1.25), m(2, 0.9, 1.2, "18:00")], 2);
+  assert.deepEqual(gambeDi(l[0]).map((g) => [g.e, g.m, g.s, g.o, g.p, g.sp]), [["A2 - B2", "Testa a testa", "A2", 1.2, 90, "Pallavolo"], ["A1 - B1", "Testa a testa", "A1", 1.25, 90, "Pallavolo"]]);
+  assert.equal(testoCombinate(l), "quota 1,50\nA2 - B2: vince A2 (1,20)\nA1 - B1: vince A1 (1,25)");
+});

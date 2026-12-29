@@ -31,6 +31,7 @@ import { renderOggi, renderStorico, renderPartita } from "./ui/pagine.js";
 import { renderArchivio } from "./ui/archivio.js";
 import { renderMasaniello, annotaMasaniello } from "./ui/masaniello.js";
 import { caricaPiani, inAttesa } from "./masaniello.js";
+import { FILE_BANKBET } from "./cassa.js";
 
 const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, masaniello: renderMasaniello, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
 const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["masaniello", "masaniello", "Masaniello"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
@@ -112,17 +113,18 @@ async function refresh(aMano = false) {
   document.body.classList.add("caricando");
   let cambiato = false, liveNuovo = false;
   try {
-    const [f, p, s, a, l, lv, m] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
-      caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi), r.getJson(FILE_LIVE).catch(() => ultimi.lv), caricaPiani(r).catch(() => state.masaniello)]);
+    const [f, p, s, a, l, lv, m, cassa] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
+      caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi), r.getJson(FILE_LIVE).catch(() => ultimi.lv), caricaPiani(r).catch(() => state.masaniello),
+      r.getJson(FILE_BANKBET).then((x) => x?.data || null).catch(() => state.cassa)]);
     if (r !== repo()) return; // le impostazioni sono cambiate nel frattempo
-    cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || JSON.stringify(m) !== JSON.stringify(state.masaniello) || state.offline || state.caricamento;
+    cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || JSON.stringify(m) !== JSON.stringify(state.masaniello) || cassa !== state.cassa || state.offline || state.caricamento;
     liveNuovo = lv !== ultimi.lv;
     ultimi = { f, p, lv };
-    Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, luoghi: l, masaniello: m, offline: false });
+    Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, luoghi: l, masaniello: m, cassa, offline: false });
     ultimaLettura = Date.now();
     warn(f ? "" : "sezioni.json non c'è: la VM lo pubblica dopo i report del mattino. Se manca sempre, controlla utente, repository e ramo in Impostazioni.");
     if (cambiato) scriviCache("ultimo", { feed: state.feed, pron: state.pron, salvate: s, alias: Object.fromEntries(a), luoghi: Object.fromEntries(l) });
-    if (cambiato) scriviCache("masaniello", m);
+    if (cambiato) { scriviCache("masaniello", m); scriviCache("cassa", cassa); }
     if (aMano) toast(cambiato ? "Dati aggiornati" : "Nessuna novità dalla VM");
   } catch (e) {
     cambiato ||= state.caricamento || !state.offline;
@@ -334,7 +336,7 @@ form.addEventListener("submit", async (e) => {
   const nuovo = leggiForm();
   if (nuovo.owner !== state.cfg.owner || nuovo.repo !== state.cfg.repo || nuovo.branch !== state.cfg.branch) {
     await svuotaCache();
-    Object.assign(state, { feed: null, pron: null, storico: null, storicoErrore: "", salvate: [], masaniello: [], alias: new Map(), luoghi: new Map() });
+    Object.assign(state, { feed: null, pron: null, storico: null, storicoErrore: "", salvate: [], masaniello: [], cassa: null, alias: new Map(), luoghi: new Map() });
     provato = 0;
   }
   state.cfg = nuovo;
@@ -380,7 +382,7 @@ ricalcola();
 render();
 const nota = repo().ready ? await leggiCache("ultimo") : null;
 if (nota?.feed && !state.feed) {
-  Object.assign(state, { feed: nota.feed, pron: nota.pron, salvate: nota.salvate || [], alias: new Map(Object.entries(nota.alias || {})), luoghi: new Map(Object.entries(nota.luoghi || {})), masaniello: await leggiCache("masaniello") || [] });
+  Object.assign(state, { feed: nota.feed, pron: nota.pron, salvate: nota.salvate || [], alias: new Map(Object.entries(nota.alias || {})), luoghi: new Map(Object.entries(nota.luoghi || {})), masaniello: await leggiCache("masaniello") || [], cassa: await leggiCache("cassa") || null });
   ricalcola();
   render();
 }

@@ -7,11 +7,12 @@ import { sameLeg, num, riepilogo } from "../slip.js";
 import { proponi } from "../auto.js";
 import { applica } from "../strategia.js";
 import { barra, attiva } from "./strategia.js";
-import { htmlSchede, renderSistema, sistemaAttivo, girevoleAttivo, multiAttivo, pareggiAttivo, setAttivo } from "./sistema.js";
+import { htmlSchede, renderSistema, sistemaAttivo, girevoleAttivo, multiAttivo, pareggiAttivo, setAttivo, combinateAttivo } from "./sistema.js";
 import { renderGirevole } from "./girevole.js";
 import { renderMulti } from "./multiesiti.js";
 import { renderPareggi } from "./pareggi.js";
 import { renderSet } from "./set.js";
+import { renderCombinate } from "./combinate.js";
 
 const MAX_RIGHE = 400;
 // Probabilita', quota, valore, accordo e tipi di scommessa sono nella strategia; qui restano i filtri sulle partite.
@@ -100,7 +101,7 @@ function righeTabella(rows) {
 }
 
 export function renderRisultati() {
-  if (!$("cos-ris") || sistemaAttivo() || girevoleAttivo() || multiAttivo() || pareggiAttivo() || setAttivo()) return;
+  if (!$("cos-ris") || sistemaAttivo() || girevoleAttivo() || multiAttivo() || pareggiAttivo() || setAttivo() || combinateAttivo()) return;
   const rows = filtrate(), n = attivi();
   state.cosRows = rows.slice(0, MAX_RIGHE);
   state.cosAttivi = n;
@@ -127,24 +128,26 @@ export function renderRisultati() {
 export function renderCostruttore() {
   const box = $("v-costruttore");
   if (!box.firstChild) {
-    box.innerHTML = `<div id="cos-schede"></div><div id="cos-sistema" class="cos-sistema" hidden></div><div id="cos-girevole" class="cos-sistema" hidden></div><div id="cos-multiesiti" class="cos-sistema" hidden></div><div id="cos-pareggi" class="cos-sistema" hidden></div><div id="cos-set" class="cos-sistema" hidden></div><div id="cos-multipla" class="cos-multipla"><div id="cos-strat"></div>
+    box.innerHTML = `<div id="cos-schede"></div><div id="cos-sistema" class="cos-sistema" hidden></div><div id="cos-girevole" class="cos-sistema" hidden></div><div id="cos-multiesiti" class="cos-sistema" hidden></div><div id="cos-pareggi" class="cos-sistema" hidden></div><div id="cos-set" class="cos-sistema" hidden></div><div id="cos-combinate" class="cos-sistema" hidden></div><div id="cos-multipla" class="cos-multipla"><div id="cos-strat"></div>
       <details class="card auto" id="auto" data-g="auto"><summary><b>Bolletta automatica</b> <span class="muted">dici la quota, l'app propone le combinazioni</span></summary>${htmlAuto()}</details>
       <div class="cos"><details class="filtri-box" id="filtri-box" ${innerWidth > 900 ? "open" : ""}><summary>Filtri <span id="cos-attivi" class="muted"></span></summary><div id="filtri" class="filtri"></div></details><div id="cos-ris" class="cos-ris"></div></div></div>`;
     renderProposte();
   }
-  const sistema = sistemaAttivo(), girevole = girevoleAttivo(), multi = multiAttivo(), pareggi = pareggiAttivo(), set = setAttivo();
+  const sistema = sistemaAttivo(), girevole = girevoleAttivo(), multi = multiAttivo(), pareggi = pareggiAttivo(), set = setAttivo(), combinate = combinateAttivo();
   $("cos-schede").innerHTML = htmlSchede();
   $("cos-sistema").hidden = !sistema;
   $("cos-girevole").hidden = !girevole;
   $("cos-multiesiti").hidden = !multi;
   $("cos-pareggi").hidden = !pareggi;
   $("cos-set").hidden = !set;
-  $("cos-multipla").hidden = sistema || girevole || multi || pareggi || set;
+  $("cos-combinate").hidden = !combinate;
+  $("cos-multipla").hidden = sistema || girevole || multi || pareggi || set || combinate;
   if (sistema) { renderSistema(); return; }
   if (girevole) { renderGirevole(); return; }
   if (multi) { renderMulti(); return; }
   if (pareggi) { renderPareggi(); return; }
   if (set) { renderSet(); return; }
+  if (combinate) { renderCombinate(); return; }
   $("cos-strat").innerHTML = barra();
   renderProposte();
   renderFiltri();
