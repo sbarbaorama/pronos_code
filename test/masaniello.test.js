@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { indiceEsiti } from "../js/storico.js";
-import { BASE, cinque, regole, fine, valuta, puntata, finali, anteprima, controlla, nuovoPiano, nomeLibero, conto, finaliCassetti, avvisi, proponi, proposteCassetti, inVista, nuovaGiocata, inAttesa, conGiocata, conEsito, senzaGiocata, riapri, annotaEsiti, caricaPiani, modificaPiani } from "../js/masaniello.js";
+import { BASE, cinque, regole, fine, valuta, puntata, finali, anteprima, controlla, nuovoPiano, nomeLibero, nomeScritto, conto, finaliCassetti, avvisi, proponi, proposteCassetti, inVista, nuovaGiocata, inAttesa, conGiocata, conEsito, senzaGiocata, riapri, annotaEsiti, caricaPiani, modificaPiani } from "../js/masaniello.js";
 
 const vicino = (a, b, d = 0.01) => assert.ok(Math.abs(a - b) <= d, `${a} invece di ${b}`);
 const ora = new Date(2026, 11, 29, 9, 0);
@@ -207,4 +207,11 @@ test("file: si tiene quello scritto da un altro dispositivo e si scarta quello i
   const l = await modificaPiani(repo, (x) => [...x, { ...piano(), id: "p2" }], "x");
   assert.deepEqual(l.map((x) => x.id), ["p1", "p2"]);
   assert.deepEqual(await caricaPiani({ getJson: async () => null }), []);
+});
+
+test("nome scritto a mano: ripulito, corto, mai doppio; vuoto = quello del tipo", () => {
+  assert.equal(nomeScritto("  Serale   Bet365 ", [], "classico", "Normale"), "Serale Bet365");
+  assert.equal(nomeScritto("Serale", [{ nome: "Serale" }], "classico", "Normale"), "Serale 2");
+  assert.equal(nomeScritto("", [{ nome: "Fibonacci" }], "ciclo", "Fibonacci"), "Fibonacci 2");
+  assert.equal(nomeScritto("x".repeat(60), [], "classico", "Normale").length, 40);
 });

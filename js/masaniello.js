@@ -167,6 +167,8 @@ export function nuovoPiano(p, nome, ora = new Date(), id = nuovoId(ora)) {
   if (p.tipo === "ciclo") return { ...comuni, ciclo: p.ciclo, base: cent(p.base), tetto: p.tetto || 0, target: p.target, seq: p.seq, passi: p.passi };
   return p.tipo === "cassetti" ? { ...comuni, cn: p.cn, ck: p.ck, tipi: [...p.tipi] } : { ...comuni, n: p.n, k: p.k, s: p.s, prot: p.prot };
 }
+// Un nome scritto a mano: senza spazi di troppo, al massimo 40 caratteri; se un altro piano ce l'ha gia' prende un numero.
+export const nomeScritto = (t, piani, tipo, base) => nomeLibero(tipo, piani, String(t ?? "").trim().replace(/\s+/g, " ").slice(0, 40) || base);
 // Primo nome libero: "Con Salvagente", "Con Salvagente 2"...
 export function nomeLibero(tipo, piani, base = NOMI[tipo]) {
   const usati = new Set(piani.map((p) => p.nome));
