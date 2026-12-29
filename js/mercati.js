@@ -484,11 +484,19 @@ export function sezioneCorner(sections, traccia = null) {
     "Prob. O8.5 %", "Prob. O9.5 %", "Prob. O10.5 %", ...medie], out);
 }
 
+// I cartellini della VM hanno gia' i nomi delle partite di Betwin: cambiano le intestazioni delle quattro colonne di base.
+export const CARTELLINI = "calcio_cartellini";
+function conCartellini(s) {
+  if (s.id !== CARTELLINI) return s;
+  const i = s.colonne.indexOf("fixture_id"), senza = (l) => l.filter((_, k) => k !== i); // il numero della partita serve solo alla VM
+  return { ...s, colonne: senza(s.colonne).map((c) => ({ date: "Date", league: "League", home: "Home", away: "Away" })[c] || c), righe: s.righe.map(senza) };
+}
+
 // Tutte le sezioni calcolate dall'app.
 export const sezioniMercati = (sections) => [...sezioniCalcio(sections), ...sezioniVolley(sections), ...sezioniBasket(sections)];
 
 // Le sezioni della VM con i mercati dell'app; i corner della VM diventano quelli abbinati alle partite dell'app.
 export function conMercati(vm) {
   const corner = sezioneCorner(vm);
-  return [...vm.filter((s) => s.id !== "calcio_corner"), ...sezioniMercati(vm), ...(corner?.righe.length ? [corner] : [])];
+  return [...vm.filter((s) => s.id !== "calcio_corner").map(conCartellini), ...sezioniMercati(vm), ...(corner?.righe.length ? [corner] : [])];
 }

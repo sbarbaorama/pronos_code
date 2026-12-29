@@ -7,12 +7,15 @@ export const ok = (tipi, r) => {
   const l = tipi?.[r.sport];
   return !Array.isArray(l) || l.some((m) => n(m) === n(r.mercato));
 };
+// Mercati in prova: le proposte automatiche (consigli, bollette, Masaniello) li usano solo se si scelgono per nome.
+export const IN_PROVA = ["cartellini"];
+export const inProva = (r, tipi) => IN_PROVA.includes(n(r.mercato)) && !(Array.isArray(tipi?.[r.sport]) && ok(tipi, r));
 export const conTipi = (pool, tipi) => (tipi && Object.keys(tipi).length ? pool.filter((r) => ok(tipi, r)) : pool);
 
 // Ordine fisso dei mercati (filtri e scheda della partita): prima l'esito, poi gol, corner, punti e set; gli altri in fondo.
 export const ORDINE_MERCATI = ["1X2", "Testa a testa", "Vincente", "Doppia chance", "Over/Under", "Goal/No Goal", "Multigol", "Squadra segna", "Combo", "Handicap gol", "Rimborso se pari", "Primo tempo", "Risultato esatto",
   ...[1, 2, 3, 4, 5].map((x) => `Multi esiti ${x}`),
-  "Corner", "Handicap", "Punti squadra", "Totale punti", "Handicap set", "Totale set"];
+  "Corner", "Cartellini", "Handicap", "Punti squadra", "Totale punti", "Handicap set", "Totale set"];
 export const posMercato = (m) => { const i = ORDINE_MERCATI.findIndex((x) => n(x) === n(m)); return i < 0 ? 99 : i; };
 
 // Mercati di ogni sport con il numero di scelte, nell'ordine fisso e poi dal piu' frequente: {Calcio: [["1X2", 40], ...]}.
@@ -52,7 +55,7 @@ export function esitoDi(r) {
   const sel = String(r.selezione ?? "").trim(), m = n(r.mercato);
   if (!sel) return null;
   if (m === "1x2" || m === "testa a testa" || m === "vincente") return segno(r, sel) ?? sel;
-  if (m === "corner" || m === "totale punti" || m === "punti squadra") return lato(sel) ?? sel;
+  if (m === "corner" || m === "cartellini" || m === "totale punti" || m === "punti squadra") return lato(sel) ?? sel;
   if (m === "handicap") return handicap(sel) ?? sel;
   if (m === "handicap set") { const h = /([+-]\d+(?:\.\d+)?) set$/.exec(sel); return h ? `${h[1].startsWith("-") ? "Favorita" : "Sfavorita"} ${h[1]}` : sel; }
   return sel;

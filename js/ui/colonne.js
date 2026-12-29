@@ -1,7 +1,7 @@
 // Colonne in piu' nelle tabelle delle sezioni e di "Tutte le partite": le colonne fisse restano, dal bottone
 // «Colonne» si aggiungono gli altri dati della VM (in fondo, ordinabili). La scelta vale per sezione.
 import { esc, state, save, load, maniglia, haLarghezze } from "./base.js";
-import { MULTI, SQUADRA, COMBO, COLONNE_GRUPPI, CORNER_SQUADRE } from "../mercati.js";
+import { MULTI, SQUADRA, COMBO, CARTELLINI, COLONNE_GRUPPI, CORNER_SQUADRE } from "../mercati.js";
 import { VOCI } from "../linee.js";
 import { FAVORITE } from "../favorite.js";
 import { formatCell, label } from "../model.js";
@@ -34,7 +34,7 @@ const idColonne = (sec) => (sec.linea ? `${sec.id}_linea` : sec.id);
 export const disponibili = (sec) => (sec.tutte ? sec.aggiunte || [] : sec.colonne.filter((c) => !GIA.test(c) && !SQUADRE.test(c) && !(sec.linea ? ["Scelta", "Prob %", "Quota"] : RIPETUTE[sec.id] || []).includes(c)));
 // Colonne accese di partenza, finche' non si tocca il menu: nei multi esiti la quota equa, da confrontare con quella di Sisal;
 // nei corner quanti ne fanno e ne subiscono le due squadre.
-const INIZIALI = { ...Object.fromEntries(Object.entries(VOCI).map(([id, v]) => [`${id}_linea`, v.accese])), [MULTI]: ["Quota equa"], [SQUADRA]: ["Quota equa"], [COMBO]: ["Quota equa"], calcio_corner: CORNER_SQUADRE, [FAVORITE]: ["Quota minima", "Bookmaker"] };
+const INIZIALI = { ...Object.fromEntries(Object.entries(VOCI).map(([id, v]) => [`${id}_linea`, v.accese])), [MULTI]: ["Quota equa"], [SQUADRA]: ["Quota equa"], [COMBO]: ["Quota equa"], calcio_corner: CORNER_SQUADRE, [CARTELLINI]: ["Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro"], [FAVORITE]: ["Quota minima", "Bookmaker"] };
 export const extraDi = (sec) => { const d = disponibili(sec); return (state.colExtra[idColonne(sec)] || INIZIALI[idColonne(sec)] || []).filter((c) => d.includes(c)); };
 export const chiaveExtra = (c) => `x:${c}`;
 export const eExtra = (k) => String(k).startsWith("x:");

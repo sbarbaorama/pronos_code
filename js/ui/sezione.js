@@ -2,7 +2,7 @@
 import { $, esc, state, save, load, chipCoppe, chipInCorso, soloInCorso, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, BOLLO_TOP, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE } from "./base.js";
 import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
-import { SQUADRA, COMBO, OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
+import { SQUADRA, COMBO, CARTELLINI, OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
 import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, sogliaTop, esitiFasce } from "../linee.js";
 import { FAVORITE, PROVA, DAL, contaFavorite } from "../favorite.js";
 import { scriviCache, leggiCache } from "../cache.js";
@@ -27,7 +27,7 @@ if (UNITE.includes(state.secSport?.calcio)) state.secSport = { ...state.secSport
 export const GRUPPI_SEZIONI = {
   tutte_calcio: "Partite", [METEO]: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_segno2: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
   [OVER_UNDER]: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol", [MULTI]: "Gol", [SQUADRA]: "Gol", [COMBO]: "Combo",
-  calcio_corner: "Corner", calcio_candidate: "Bollette",
+  calcio_corner: "Corner", [CARTELLINI]: "Cartellini", calcio_candidate: "Bollette",
   tutte_basket: "Partite", basket_favorite: "Esito", basket_candidate: "Bollette",
   tutte_volley: "Partite", [FAVORITE]: "Esito", volley_giocate: "Esito", volley_candidate: "Bollette",
 };
@@ -209,6 +209,7 @@ const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou"
 function notaVoce(sec) {
   const top = SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta in questo elenco, solo se almeno al 50%.";
   if (sec.id === "calcio_corner") return `Tutte le partite con i dati dei corner, dalla più probabile. ${top} Quante volte sono uscite si ricava dai corner finali e dalle probabilità che la VM ha salvato per ogni partita. La probabilità viene dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle squadre (25%); la quota è Bet365 dove Betwin l'ha scaricata.`;
+  if (sec.id === CARTELLINI) return `Tutte le partite di Inghilterra e Scozia, dalla più probabile. ${top} Il giallo vale 1 e il rosso 2, come nella regola di Bet365. La quota è Bet365 dove Betwin l'ha scaricata; sotto la quota equa (100 / probabilità) non conviene.`;
   const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker. Per 1-4 e 2-5 quante volte sono uscite si ricava dalle altre fasce salvate."
     : [SQUADRA, COMBO].includes(sec.id) ? " La quota è Bet365 dove Betwin l'ha scaricata; sotto la quota equa (100 / probabilità) non conviene." : "";
   return `Tutte le partite con dati, dalla più probabile. ${top} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli.${quota} Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;
@@ -240,7 +241,7 @@ export function renderSezione() {
     for (const x of base) { const prob = x.riga[c("Prob %")], quota = x.riga[c("Quota")]; x.r = { ...x.r, prob, quota, valore: Math.round((prob * quota - 100) * 10) / 10 }; }
     leggiFasce();
   }
-  const rows = ordina(sec, filtra ? base.filter(({ r }) => passa(r, s)) : base, sort);
+  const rows = ordina(sec, filtra ? base.filter(({ r }) => passa(r, s, sec.id === CARTELLINI)) : base, sort);
   const popAperto = $("colonne")?.open;
   const cur = sort.col ? `${sort.col}:${sort.dir}` : "";
   const ultimo = box.querySelector(".tabella-box"), sx = ultimo?.scrollLeft || 0, sy = box.dataset.sec === sec.id ? ultimo?.scrollTop || 0 : 0;

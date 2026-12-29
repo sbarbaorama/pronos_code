@@ -1,6 +1,6 @@
 // Strategia: i criteri con cui l'app sceglie i pronostici, gli stessi in Oggi, nelle sezioni, in Crea bolletta e nella
 // Bolletta automatica. Si salvano con un nome; una e' attiva.
-import { ok as tipoOk, descrivi as descriviTipi, esitoOk, descriviEsiti } from "./tipi.js";
+import { ok as tipoOk, inProva, descrivi as descriviTipi, esitoOk, descriviEsiti } from "./tipi.js";
 
 export const SENZA_MAX = 10; // quota massima "nessun limite"
 export const BASE = { nome: "La mia strategia", tipi: {}, esiti: {}, probMin: 65, probMax: 100, quotaMin: 1.05, quotaMax: SENZA_MAX, valoreMin: 0,
@@ -30,8 +30,9 @@ export function normalizza(s = {}) {
   return x;
 }
 
-// La scelta rispetta la strategia?
-export function passa(r, s) {
+// La scelta rispetta la strategia? provaOk = anche i mercati in prova non scelti per nome (nella loro sezione).
+export function passa(r, s, provaOk = false) {
+  if (!provaOk && inProva(r, s.tipi)) return false;
   if (!tipoOk(s.tipi, r) || !esitoOk(s.esiti, r)) return false;
   const q = r.quota > 1 ? r.quota : null;
   if (s.soloConQuota && q === null) return false;

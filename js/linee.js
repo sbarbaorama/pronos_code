@@ -1,6 +1,6 @@
 // Una voce alla volta ("Over 2.5", "Multigol 1-3", "Goal", "Over 9.5 corner"): tutte le partite di calcio con la loro probabilita', divise
 // in fasce, le piu' probabili segnate TOP, e quante volte ogni fascia e' uscita finora (storico della VM).
-import { righe, num, chiave, SQUADRA, COMBO, COLONNE_SQUADRA, COLONNE_COMBO } from "./mercati.js";
+import { righe, num, chiave, SQUADRA, COMBO, CARTELLINI, COLONNE_SQUADRA, COLONNE_COMBO } from "./mercati.js";
 import { quoteAltre } from "./dati.js";
 
 const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100;
@@ -29,6 +29,9 @@ export const VOCI = {
   calcio_corner: { scelte: "Over e under", filtri: [], sotto: "Corner attesi", accese: ["Corner attesi", "Corner fatti casa", "Corner fatti ospite"],
     voci: lati(["8.5", "9.5", "10.5"], (lato, l) => voce(`${lato} ${l}`, "Corner", `${lato} ${l} corner`, (d) => complementare(lato, num(d[`Prob. O${l} %`])), (d) => quoteAltre(d["Q.altre"])[`${lato} ${l} corner`] ?? null)),
     altre: ["Corner attesi", "Linea book", "Corner fatti casa", "Corner subiti casa", "Corner fatti ospite", "Corner subiti ospite"].map((c) => [c, dato(c)]) },
+  [CARTELLINI]: { scelte: "Over e under", filtri: [], sotto: "Cartellini attesi", accese: ["Quota equa", "Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro"],
+    voci: lati(["3.5", "4.5", "5.5"], (lato, l) => voce(`${lato} ${l}`, "Cartellini", `${lato} ${l} cartellini`, (d) => complementare(lato, num(d[`Prob. O${l} %`])), (d) => num(d[`Quota ${lato[0]}${l}`]))),
+    altre: ["Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro", "Presi casa", "Provocati casa", "Presi ospite", "Provocati ospite", "Media campionato"].map((c) => [c, dato(c)]) },
   [SQUADRA]: { scelte: "La più probabile", filtri: [], sotto: "Gol attesi", accese: ["Quota equa", "Gol attesi", "xG casa", "xG ospite"],
     voci: ["Casa segna", "Ospite segna", "Casa over 1.5", "Ospite over 1.5"].map((s, i) => voce(s, "Squadra segna", s, (d) => num(d[COLONNE_SQUADRA[i]]), (d) => quoteAltre(d["Q.altre"])[s] ?? null)),
     altre: [...GOL, ...COLONNE_SQUADRA.map((c) => [c, dato(c)])] },
@@ -42,7 +45,7 @@ export const voceDi = (id, nome) => VOCI[id]?.voci.find((v) => v.nome === nome) 
 export const FASCE = [[65, "Dal 65% in su"], [50, "Dal 50 al 65%"], [0, "Sotto il 50%"]];
 export const fasciaDi = (p) => FASCE.findIndex(([min]) => p >= min);
 
-const PROPRIE = ["calcio_multigol", "calcio_corner", SQUADRA, COMBO];
+const PROPRIE = ["calcio_multigol", "calcio_corner", CARTELLINI, SQUADRA, COMBO];
 // La sezione sec con tutte le partite sulla voce scelta, dalla piu' probabile. dati = calcio_dati; le sezioni in PROPRIE hanno gia' una riga per partita.
 export function sezioneVoce(sec, dati, nome) {
   const v = voceDi(sec?.id, nome);
@@ -109,7 +112,7 @@ export function esitiFasce(mesi) {
     if (r[0] !== "mercati" || r[2] !== "Calcio") continue;
     const chiuse = (r[7] || []).filter(([, , , p, , esito]) => p > 0 && (esito === 0 || esito === 1));
     for (const [tipo, mercato, sel, p, , esito] of chiuse) {
-      if (["Over/Under", "Multigol", "Goal/No Goal"].includes(mercato) && !COPIE.includes(tipo)) conta(sel, p, esito);
+      if (["Over/Under", "Multigol", "Goal/No Goal", "Cartellini"].includes(mercato) && !COPIE.includes(tipo)) conta(sel, p, esito);
       else if (PER_TIPO[tipo]) conta(PER_TIPO[tipo], p, esito);
     }
     const mg = multigolDa(Object.fromEntries(chiuse.map(([tipo, , , p]) => [tipo, p])));
