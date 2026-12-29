@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://api.github.com https://geocoding-api.open-meteo.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://api.github.com https://geocoding-api.open-meteo.com https://site.api.espn.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <title>Pronostici</title>
 <meta name="description" content="Pronostici sportivi, multiple e storico dai dati del proprio repository privato.">
@@ -50,6 +50,11 @@
 <link rel="modulepreload" href="js/pareggi.js">
 <link rel="modulepreload" href="js/ui/set.js">
 <link rel="modulepreload" href="js/set.js">
+<link rel="modulepreload" href="js/ui/live.js">
+<link rel="modulepreload" href="js/bankbet/live.js">
+<link rel="modulepreload" href="js/bankbet/diretta.js">
+<link rel="modulepreload" href="js/bankbet/calc.js">
+<link rel="modulepreload" href="js/bankbet/sistema.js">
 <link rel="modulepreload" href="js/ui/masaniello.js">
 <link rel="modulepreload" href="js/masaniello.js">
 <link rel="modulepreload" href="js/ui/classifiche.js">
@@ -68,6 +73,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
     <symbol id="i-oggi" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8.1 15.9a5.5 5.5 0 0 1 0-7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8M5.3 18.7a9.5 9.5 0 0 1 0-13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></symbol>
     <symbol id="i-pronostici" viewBox="0 0 24 24"><path d="M9 5h10M9 12h10M9 19h10"/><circle cx="5" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="19" r="1.2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-crea" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5Z"/><path d="M14 5v14" stroke-dasharray="2 2.2"/></symbol>
     <symbol id="i-classifiche" viewBox="0 0 24 24"><path d="M5 20V13M12 20V5M19 20v-9M3 20h18"/></symbol>
@@ -117,6 +123,7 @@
       <button type="button" id="sez-tel-barra" class="sez-barra" data-az="sez-apri" aria-haspopup="dialog"></button>
     </div>
     <div id="v-oggi" class="vista"></div>
+    <div id="v-live" class="vista" hidden></div>
     <div id="v-sezione" class="vista" hidden></div>
     <div id="v-costruttore" class="vista" hidden></div>
     <div id="v-masaniello" class="vista" hidden></div>

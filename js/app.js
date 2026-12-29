@@ -29,13 +29,14 @@ import { renderCostruttore, renderRisultati } from "./ui/costruttore.js";
 import { renderClassifiche } from "./ui/classifiche.js";
 import { renderOggi, renderStorico, renderPartita } from "./ui/pagine.js";
 import { renderArchivio } from "./ui/archivio.js";
+import { renderLive, seguiLive } from "./ui/live.js";
 import { renderMasaniello, annotaMasaniello } from "./ui/masaniello.js";
 import { caricaPiani, inAttesa } from "./masaniello.js";
 import { FILE_BANKBET } from "./cassa.js";
 import { daBankbet } from "./registro.js";
 
-const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, masaniello: renderMasaniello, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
-const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["masaniello", "masaniello", "Masaniello"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
+const VISTE = { oggi: renderOggi, live: renderLive, sezione: renderSezione, costruttore: renderCostruttore, masaniello: renderMasaniello, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
+const STRUMENTI = [["oggi", "oggi", "Oggi"], ["live", "live", "Live"], ["costruttore", "crea", "Crea bolletta"], ["masaniello", "masaniello", "Masaniello"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
 // Titolo di una sezione senza lo sport davanti ("Pallavolo: favorite del giorno" -> "Favorite del giorno").
 const titoloBreve = (s) => s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/\bpiu'/g, "più").replace(/^./, (c) => c.toUpperCase());
 const SPORT = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
@@ -214,7 +215,7 @@ function renderNav() {
   renderStriscia();
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
   $("basso").innerHTML = [["vista", "oggi", "oggi", "Oggi"], ["vista", "sezione", "pronostici", "Pronostici"], ["vista", "costruttore", "crea", "Crea"], ["pannello", "", "multipla", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "altro", "Altro"]]
-    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["masaniello", "classifiche", "storico", "archivio"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}">${ico(i)}<span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
+    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["live", "masaniello", "classifiche", "storico", "archivio"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}">${ico(i)}<span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
 }
 
 function mostraVista() {
@@ -223,6 +224,7 @@ function mostraVista() {
 function renderVista() {
   mostraVista();
   VISTE[state.vista]();
+  seguiLive();
 }
 
 // Ridisegna tutto senza perdere il fuoco da tastiera sulla casella o sul pulsante usato.
