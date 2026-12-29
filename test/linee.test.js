@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sezioneVoce, sogliaTop, esitiFasce, fasciaDi } from "../js/linee.js";
+import { sezioneVoce, sogliaTop, cornerDa, multigolDa, esitiFasce, fasciaDi } from "../js/linee.js";
 
 const DATI = { id: "calcio_dati", giorniInCorso: ["2026-12-29"], colonne: ["Date", "League", "Home", "Away", "gph", "gpa", "O1.5", "O2.5", "O3.5", "xG H", "xG A", "Q.O2.5", "Q.U2.5"],
   righe: [["2026-12-29 20:45", "B", "Bari", "Pisa", "2.1", "2.3", "70", "45.2", "22", "1", "1.2", "2.1", "1.7"], ["2026-12-30 20:45", "A", "Inter", "Lecce", "3", "2.9", "85", "64.04", "40", "2.2", "0.9", "1.5", ""],
@@ -47,4 +47,20 @@ test("fasce: quante partite chiuse e quante uscite, senza contare due volte l'un
   const e = esitiFasce([{ righe: [riga("Calcio", ["over25", "Over/Under", "Over 2.5", 66, 1.5, 1, "2-1"], ["under35", "Over/Under", "Under 3.5", 70, null, 1, "2-1"], ["under", "Over/Under", "Under 3.5", 70, 1.3, 1, "2-1"]),
     riga("Calcio", ["over25", "Over/Under", "Over 2.5", 68, 1.5, 0, "0-0"], ["mg13", "Multigol", "Multigol 1-3", 66, null, 1, "2-1"], ["multigol", "Multigol", "Multigol 1-3", 66, null, 1, "2-1"], ["over35", "Over/Under", "Over 3.5", 30, 3, 2, ""]), riga("Basket", ["x", "Over/Under", "Over 2.5", 90, 1, 1, ""])] }, null]);
   assert.deepEqual([e["Over 2.5"][0], e["Under 3.5"][0], e["Over 3.5"]?.[2], e["Multigol 1-3"][0]], [[2, 1], [1, 1], undefined, [1, 1]]);
+});
+
+test("corner e multigol non registrati: ricavati dalle scelte della stessa partita", () => {
+  // numeri veri della VM del 29/12/2026: linea, Over e Over 8.5 / 9.5 / 10.5
+  const CORNER = [[3.5, 80.3, [14.5, 8.3, 4.5]], [6.5, 80.1, [58.5, 46.9, 36.1]], [8.5, 83.5, [83.5, 75.8, 66.8]]];
+  for (const [l, p, attese] of CORNER) { const f = cornerDa(l, p); [8.5, 9.5, 10.5].forEach((x, i) => assert.ok(Math.abs(f(x) - attese[i]) < 0.25, `${x}: ${f(x)} ${attese[i]}`)); }
+  // gol: 0 5%, 1 15%, 2 25%, 3 22%, 4 16%, 5 10%
+  const p = { mg02: 45, mg13: 62, mg24: 63, mg35: 48, under15: 20, under25: 45, under35: 67 };
+  assert.deepEqual(multigolDa(p), { "1-4": 78, "2-5": 73 });
+  assert.equal(multigolDa({ ...p, under25: 47 }), null);
+  assert.equal(multigolDa({ ...p, mg35: undefined }), null);
+  const s = Object.entries(p).map(([k, x]) => [k, k[0] === "m" ? "Multigol" : "Over/Under", k, x, null, 1, "4-1"]);
+  const e = esitiFasce([{ righe: [["mercati", "singola", "Calcio", "2026-12-12T15:00", "2026-12-12", "A - B", "L", [...s, ["corner_o", "Corner", "Over 6.5 corner", 84, 1.2, 1, "10 corner"], ["corner_u", "Corner", "Under 13.5 corner", 82, 1.2, 1, "10 corner"]]]] }]);
+  assert.deepEqual([e["Multigol 1-4"], e["Multigol 2-5"]], [[[1, 0], [0, 0], [0, 0]], [[1, 1], [0, 0], [0, 0]]]);
+  const somma = (k) => e[k].reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
+  assert.deepEqual(["Over 9.5 corner", "Under 9.5 corner", "Over 10.5 corner", "Under 10.5 corner"].map(somma), [[1, 1], [1, 0], [1, 0], [1, 1]]);
 });
