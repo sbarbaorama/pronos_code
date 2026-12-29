@@ -38,9 +38,8 @@ test("il ritorno secondo Bet365 toglie il margine dalle quote", () => {
   assert.equal(contiPareggi(g([0.3, 3], [0.3, 3]), 1).tornaBook, null);
 });
 
-test("BankBet: ogni coppia e' una doppia di X", () => {
-  const p = pareggiParams([{ m: m("A", 0.3), quota: 3.2, stimata: true }, { m: m("B", 0.3), quota: 3, stimata: false }], 2, 6, 0.5, 0.09);
-  assert.deepEqual([p.ev, p.odds, p.stake, p.book, p.prob, p.tags], ["Pareggi 29/12, coppia 2 di 6", "9.60", "0.50", "Sisal", "9", "pareggi app"]);
-  assert.deepEqual(JSON.parse(p.legs).map((x) => [x.m, x.s, x.o]), [["1X2", "X", 3.2], ["1X2", "X", 3]]);
-  assert.ok(p.note);
+test("BankBet: una scommessa sola, sistema a coppie con una X per partita", () => {
+  const p = pareggiParams([{ m: m("A", 0.3), quota: 3.2, stimata: true }, { m: m("B", 0.3), quota: 3, stimata: false }, { m: m("C", 0.3), quota: 3.1, stimata: true }], 0.5, 0.216);
+  assert.deepEqual([p.ev, p.mkt, p.col, p.su, p.book, p.tags], ["Pareggi 29/12 (3 partite a coppie)", "Sistema", "0.5", "2", "Sisal", "pareggi app"]);
+  assert.deepEqual(JSON.parse(p.sis).map((x) => [x.e, x.p]), [["A - Ospite", [{ m: "1X2", s: "X", o: 3.2, x: 1 }]], ["B - Ospite", [{ m: "1X2", s: "X", o: 3 }]], ["C - Ospite", [{ m: "1X2", s: "X", o: 3.1, x: 1 }]]]);
 });

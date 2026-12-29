@@ -1,5 +1,5 @@
-// Crea bolletta, scheda «Pareggi»: le partite con la X piu' probabile, giocate in tutte le coppie possibili. A sinistra le partite e le coppie da
-// inviare a BankBet, a destra i conti.
+// Crea bolletta, scheda «Pareggi»: le partite con la X piu' probabile, giocate in tutte le coppie possibili. A sinistra le partite e le coppie, a
+// destra i conti e l'invio a BankBet, dove diventano una scommessa sola.
 import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
@@ -11,8 +11,8 @@ import { pct, euro, barra, pareggiAttivo } from "./sistema.js";
 
 const MIN = Math.min(...QUANTI), MAX = Math.max(...QUANTI), SOGLIA = `${Math.round(X_MIN * 100)}%`;
 // Quello che si ricorda nel browser. scelte = partite messe a mano, null = quelle consigliate; quote = {partita: quota X di Sisal};
-// euro = puntata di ogni coppia; inviate = coppie gia' mandate a BankBet.
-const st = { n: 4, giorno: null, scelte: null, quote: {}, euro: 0.5, inviate: [], ...load("pronos.pareggi", {}) };
+// euro = puntata di ogni coppia.
+const st = { n: 4, giorno: null, scelte: null, quote: {}, euro: 0.5, ...load("pronos.pareggi", {}) };
 const salva = () => save("pronos.pareggi", st);
 let partite = [], calcolate = -1, cerca = "", elenco = false; // le partite ancora da giocare, dalla X piu' probabile
 
@@ -21,11 +21,8 @@ function leggi() {
     calcolate = state.calcolato;
     const tutte = partiteSistema(state.grezze), vive = new Set(tutte.map((m) => m.ref));
     partite = perX(filtraPerLega(tutte, new Set(state.legheSel)));
-    // quote e invii di partite che non ci sono piu' si dimenticano (senza dati non si tocca niente)
-    if (vive.size) {
-      st.quote = Object.fromEntries(Object.entries(st.quote).filter(([ref]) => vive.has(ref)));
-      st.inviate = st.inviate.filter((k) => k.split(" + ").every((ref) => vive.has(ref)));
-    }
+    // quote di partite che non ci sono piu' si dimenticano (senza dati non si tocca niente)
+    if (vive.size) st.quote = Object.fromEntries(Object.entries(st.quote).filter(([ref]) => vive.has(ref)));
   }
   partite = partite.filter((m) => !iniziata(m.quando));
 }
@@ -43,7 +40,6 @@ function giocate() {
 }
 const mia = (m) => st.quote[m.ref] ?? null;
 const gambe = () => giocate().map((m) => ({ m, quota: mia(m) ?? m.es.X.q, stimata: !mia(m) }));
-const chiave = (a, b) => [a, b].map((g) => g.m.ref).sort().join(" + ");
 
 // --- pagina ------------------------------------------------------------------------------------
 const spunta = (m, dentro) => `<input type="checkbox" data-cambia="par-partita" data-k="${esc(m.ref)}" ${dentro ? "checked" : ""} aria-label="${esc(`Metti fra i pareggi ${m.partita}`)}">`;
@@ -61,9 +57,9 @@ function htmlAltre() {
 function htmlCoppie() {
   const g = gambe(), c = contiPareggi(g, st.euro);
   if (!c.coppie.length) return "";
-  return `<div class="gi-tb pa-co"><div class="gi-tt"><b>Le coppie: ${c.coppie.length}</b><button type="button" data-az="par-copia">Copia le partite</button></div>
-    ${c.coppie.map(([a, b], n) => { const x = g[a], y = g[b], fatta = st.inviate.includes(chiave(x, y)); return `<div class="pa-c"><span class="pa-n">${n + 1}</span><span class="pa-d"><span>${esc(x.m.partita)}</span><span>${esc(y.m.partita)}</span></span>
-      <span class="pa-v"><b>${euro(x.quota * y.quota * st.euro)}</b><small>quota ${fmtN(x.quota * y.quota)} · ${pct(pX(x.m) * pX(y.m))}</small></span><button type="button" data-az="par-invia" data-n="${n}" aria-label="${esc(`${fatta ? "Invia di nuovo" : "Invia"} a BankBet la coppia ${n + 1}`)}">${fatta ? "✓ Inviata" : "Invia a BankBet"}</button></div>`; }).join("")}</div>`;
+  return `<div class="gi-tb pa-co"><div class="gi-tt"><b>Le coppie: ${c.coppie.length}</b></div>
+    ${c.coppie.map(([a, b], n) => { const x = g[a], y = g[b]; return `<div class="pa-c"><span class="pa-n">${n + 1}</span><span class="pa-d"><span>${esc(x.m.partita)}</span><span>${esc(y.m.partita)}</span></span>
+      <span class="pa-v"><b>${euro(x.quota * y.quota * st.euro)}</b><small>quota ${fmtN(x.quota * y.quota)} · ${pct(pX(x.m) * pX(y.m))}</small></span></div>`; }).join("")}</div>`;
 }
 export function htmlRiepilogoPareggi() {
   leggi();
@@ -76,6 +72,7 @@ export function htmlRiepilogoPareggi() {
     ${[2, 3].map(con).filter(Boolean).join("")}
     <div class="si-max"><span>In media torna<small>per ogni euro, con le nostre probabilità</small></span><b class="${c.torna < 1 ? "neg" : "pos"}">${euro(c.torna)}</b></div>
     ${c.tornaBook === null ? "" : `<div class="si-max"><span>Secondo Bet365<small>per ogni euro, con le probabilità delle sue quote</small></span><b class="${c.tornaBook < 1 ? "neg" : "pos"}">${euro(c.tornaBook)}</b></div>`}
+    <button type="button" class="primario" data-az="par-invia">Invia a BankBet</button><button type="button" data-az="par-copia">Copia le partite</button>
     <p class="nota">Con un solo pareggio non si vince niente. Le quote sono di Bet365: scrivi quella di Sisal accanto alla partita.</p></div>`;
 }
 const chips = (l, sel, az) => `<div class="chips">${l.map(([v, t]) => `<button type="button" class="chip ${sel === v ? "on" : ""}" aria-pressed="${sel === v}" data-az="${az}" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
@@ -146,12 +143,9 @@ cambi["par-euro"] = (d, el) => {
 azioni["par-invia"] = (d, el) => {
   const prima = giocate().map((m) => m.ref).join();
   leggi(); // la pagina puo' essere aperta da ore
-  const g = gambe(), n = Number(d.n), { coppie } = contiPareggi(g, st.euro);
-  if (g.map((x) => x.m.ref).join() !== prima || !coppie[n]) { toast("Una partita è già iniziata: controlla le coppie aggiornate"); ridisegna(el); return; }
-  const due = coppie[n].map((k) => g[k]);
-  window.open(buildUrl(pareggiParams(due, n + 1, coppie.length, st.euro, pX(due[0].m) * pX(due[1].m))), "_blank", "noopener");
-  st.inviate = [...new Set([...st.inviate, chiave(...due)])];
-  ridisegna(el);
+  const g = gambe();
+  if (g.length < 2 || g.map((x) => x.m.ref).join() !== prima) { toast("Una partita è già iniziata: controlla le coppie aggiornate"); ridisegna(el); return; }
+  window.open(buildUrl(pareggiParams(g, st.euro, contiPareggi(g, st.euro).vincere)), "_blank", "noopener");
 };
 azioni["par-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoPareggi(gambe())); toast("Partite copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }
