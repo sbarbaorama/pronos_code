@@ -28,9 +28,11 @@ import { renderCostruttore, renderRisultati } from "./ui/costruttore.js";
 import { renderClassifiche } from "./ui/classifiche.js";
 import { renderOggi, renderStorico, renderPartita } from "./ui/pagine.js";
 import { renderArchivio } from "./ui/archivio.js";
+import { renderMasaniello, annotaMasaniello } from "./ui/masaniello.js";
+import { caricaPiani, inAttesa } from "./masaniello.js";
 
-const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
-const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
+const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, masaniello: renderMasaniello, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
+const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["masaniello", "masaniello", "Masaniello"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
 // Titolo di una sezione senza lo sport davanti ("Pallavolo: giocate piu' probabili" -> "Giocate più probabili").
 const titoloBreve = (s) => s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/\bpiu'/g, "più").replace(/^./, (c) => c.toUpperCase());
 const SPORT = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
@@ -108,16 +110,17 @@ async function refresh(aMano = false) {
   document.body.classList.add("caricando");
   let cambiato = false, liveNuovo = false;
   try {
-    const [f, p, s, a, l, lv] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
-      caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi), r.getJson(FILE_LIVE).catch(() => ultimi.lv)]);
+    const [f, p, s, a, l, lv, m] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
+      caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi), r.getJson(FILE_LIVE).catch(() => ultimi.lv), caricaPiani(r).catch(() => state.masaniello)]);
     if (r !== repo()) return; // le impostazioni sono cambiate nel frattempo
-    cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || state.offline || state.caricamento;
+    cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || JSON.stringify(m) !== JSON.stringify(state.masaniello) || state.offline || state.caricamento;
     liveNuovo = lv !== ultimi.lv;
     ultimi = { f, p, lv };
-    Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, luoghi: l, offline: false });
+    Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, luoghi: l, masaniello: m, offline: false });
     ultimaLettura = Date.now();
     warn(f ? "" : "sezioni.json non c'è: la VM lo pubblica dopo i report del mattino. Se manca sempre, controlla utente, repository e ramo in Impostazioni.");
     if (cambiato) scriviCache("ultimo", { feed: state.feed, pron: state.pron, salvate: s, alias: Object.fromEntries(a), luoghi: Object.fromEntries(l) });
+    if (cambiato) scriviCache("masaniello", m);
     if (aMano) toast(cambiato ? "Dati aggiornati" : "Nessuna novità dalla VM");
   } catch (e) {
     cambiato ||= state.caricamento || !state.offline;
@@ -134,8 +137,9 @@ async function refresh(aMano = false) {
   const live = leggiLive(ultimi.lv?.data), fermi = state.live?.vecchio !== live.vecchio || state.live?.per.size !== live.per.size;
   state.live = live;
   ricalcola();
-  if ((liveNuovo || fermi) && ["oggi", "sezione", "archivio"].includes(state.vista)) cambiato = true;
+  if ((liveNuovo || fermi) && ["oggi", "sezione", "archivio", "masaniello"].includes(state.vista)) cambiato = true;
   if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
+  annotaMasaniello();
 }
 
 // Il file completo (diversi MB: tutte le scelte dei mercati calcolati) si legge solo quando serve: nello Storico, e in
@@ -151,7 +155,7 @@ async function caricaStorico(forza = false) {
     state.indiceEsiti = tuttiGliEsiti();
     ridisegna();
   };
-  const ridisegna = () => { if (["storico", "archivio"].includes(state.vista)) renderVista(); renderPannello(); };
+  const ridisegna = () => { if (["storico", "archivio", "masaniello"].includes(state.vista)) renderVista(); renderPannello(); annotaMasaniello(); };
   try {
     if (!state.storico) mostra(await leggiCache("storico"));
     const p = await r.getJson("pronostici.json");
@@ -168,7 +172,8 @@ async function caricaStorico(forza = false) {
   if (!state.storico) ridisegna();
 }
 const serveStorico = () => ["storico", "archivio"].includes(state.vista)
-  || (state.scheda === "salvate" && pannelloAperto() && serveCompleto(state.salvate, state.indiceEsiti));
+  || (state.scheda === "salvate" && pannelloAperto() && serveCompleto(state.salvate, state.indiceEsiti))
+  || (state.vista === "masaniello" && serveCompleto(inAttesa(state.masaniello), state.indiceEsiti));
 azioni["storico-riprova"] = () => { state.storicoErrore = ""; renderVista(); caricaStorico(true); };
 
 // --- disegno -----------------------------------------------------------------------------------
@@ -203,7 +208,7 @@ function renderNav() {
   renderStriscia();
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
   $("basso").innerHTML = [["vista", "oggi", "oggi", "Oggi"], ["vista", "sezione", "pronostici", "Pronostici"], ["vista", "costruttore", "crea", "Crea"], ["pannello", "", "multipla", n ? `${n} · ${totaleTesto()}` : "Multipla"], ["menu", "", "altro", "Altro"]]
-    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["classifiche", "storico", "archivio"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}">${ico(i)}<span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
+    .map(([az, v, i, t]) => { const on = az === "pannello" ? aperto : az === "menu" ? !aperto && ["masaniello", "classifiche", "storico", "archivio"].includes(state.vista) : !aperto && state.vista === v; return `<button type="button" class="${on ? "on" : ""}" data-az="${az}" data-v="${v}" aria-label="${az === "pannello" ? `Multipla, ${plur(n, "evento", "eventi")}` : t}">${ico(i)}<span>${esc(t)}</span>${az === "pannello" && nuove ? '<b class="punto-n"></b>' : ""}</button>`; }).join("");
 }
 
 function mostraVista() {
@@ -327,7 +332,7 @@ form.addEventListener("submit", async (e) => {
   const nuovo = leggiForm();
   if (nuovo.owner !== state.cfg.owner || nuovo.repo !== state.cfg.repo || nuovo.branch !== state.cfg.branch) {
     await svuotaCache();
-    Object.assign(state, { feed: null, pron: null, storico: null, storicoErrore: "", salvate: [], alias: new Map(), luoghi: new Map() });
+    Object.assign(state, { feed: null, pron: null, storico: null, storicoErrore: "", salvate: [], masaniello: [], alias: new Map(), luoghi: new Map() });
     provato = 0;
   }
   state.cfg = nuovo;
@@ -373,7 +378,7 @@ ricalcola();
 render();
 const nota = repo().ready ? await leggiCache("ultimo") : null;
 if (nota?.feed && !state.feed) {
-  Object.assign(state, { feed: nota.feed, pron: nota.pron, salvate: nota.salvate || [], alias: new Map(Object.entries(nota.alias || {})), luoghi: new Map(Object.entries(nota.luoghi || {})) });
+  Object.assign(state, { feed: nota.feed, pron: nota.pron, salvate: nota.salvate || [], alias: new Map(Object.entries(nota.alias || {})), luoghi: new Map(Object.entries(nota.luoghi || {})), masaniello: await leggiCache("masaniello") || [] });
   ricalcola();
   render();
 }
