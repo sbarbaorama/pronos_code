@@ -7,6 +7,10 @@ export const CICLI = {
   dalembert: ["D'Alembert", "Dopo una perdita la puntata sale di un'unità, dopo una vincita scende di un'unità. Sale più piano della Fibonacci."],
   labouchere: ["Labouchère", "Si scrive una sequenza, per esempio 1-2-3, e si punta la somma del primo e dell'ultimo numero. Se vinci li togli, se perdi aggiungi in fondo le unità perse. Si chiude quando la sequenza è finita."],
 };
+// Quote di partenza. Nella Scalata basse, perche' vanno vinte tutte; negli altri intorno a 2, dove una vincita ridà quello che si e' puntato
+// (Fibonacci a quota 1,50 ha bisogno di 19 giocate in media per chiudersi, a 2 di 4). Oltre 2,20 i pronostici sono pochi e finora sono andati male:
+// 43 dal 22/10 al 29/12/2026, presi 28%, attesi 44% dalle quote.
+export const quoteCiclo = (ciclo) => (ciclo === "ladder" ? { qMin: 1.5, qMax: 1.7, quota: 1.55 } : { qMin: 1.9, qMax: 2.2, quota: 2 });
 const FIB = [1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597];
 export const sequenza = (t) => String(t ?? "").split(/[^0-9]+/).map(Number).filter((x) => x > 0);
 
@@ -53,21 +57,30 @@ export function sePerdiSempre(p, s = inizio(p)) {
 }
 
 // Come puo' finire da qui, giocando sempre alla quota q con probabilita' 1/q (come il Masaniello): simulato, sempre con gli stessi numeri a caso.
-// perdita = quanto si perde in media quando non riesce.
+// utile e perdita = quanto si guadagna in media quando riesce e quanto si perde quando non riesce.
 const PROVE = 3000, MAX_GIOCATE = 400;
 export function finaliCiclo(p, s = inizio(p), q = p.quota) {
   if (p.ciclo === "ladder") { // una sola strada per riuscire: vincerle tutte
     const v = s.stato === "preso" ? 1 : s.stato ? 0 : q ** -(p.passi - s.giocate);
-    return { preso: v, perso: 1 - v, perdita: p.base };
+    return { preso: v, perso: 1 - v, perdita: p.base, utile: p.base * (q ** p.passi - 1) };
   }
-  let seme = 12345, preso = 0, persi = 0, perdita = 0;
+  let seme = 12345, preso = 0, persi = 0, perdita = 0, utile = 0;
   const caso = () => { seme = (seme + 0x6d2b79f5) | 0; let t = Math.imul(seme ^ (seme >>> 15), 1 | seme); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   for (let i = 0; i < PROVE; i++) {
     let x = s;
     while (!x.stato && x.giocate - s.giocate < MAX_GIOCATE) { const e = puntataCiclo(p, x); x = avanza(p, x, e, caso() < 1 / q ? e * (q - 1) : -e); }
-    if (x.stato === "preso") preso++; else { persi++; perdita -= x.utile; }
+    if (x.stato === "preso") { preso++; utile += x.utile; } else { persi++; perdita -= x.utile; }
   }
-  return { preso: preso / PROVE, perso: persi / PROVE, perdita: persi ? perdita / persi : 0 };
+  return { preso: preso / PROVE, perso: persi / PROVE, perdita: persi ? perdita / persi : 0, utile: preso ? utile / preso : 0 };
+}
+
+// Lo stesso ciclo a quote diverse, per scegliere. Il conto e' lungo: si ricorda l'ultimo.
+export const QUOTE = [1.5, 1.7, 1.85, 2, 2.2];
+let nota = { chiave: "", righe: [] };
+export function perQuota(p) {
+  const chiave = [p.ciclo, p.cassa, p.base, p.tetto, p.target, p.seq, p.passi].join("|");
+  if (nota.chiave !== chiave) nota = { chiave, righe: QUOTE.map((q) => ({ q, ...finaliCiclo(p, inizio(p), q) })) };
+  return nota.righe;
 }
 
 export function controllaCiclo(p) {
@@ -77,6 +90,7 @@ export function controllaCiclo(p) {
   if (p.ciclo === "labouchere" && (!sequenza(p.seq).length || sequenza(p.seq).length > 20)) return "Scrivi la sequenza, per esempio 1-2-3.";
   if (p.ciclo === "ladder" && !(Number.isInteger(p.passi) && p.passi >= 1 && p.passi <= 20)) return "Le vincite da concatenare vanno da 1 a 20.";
   if (["fibonacci", "dalembert"].includes(p.ciclo) && !(p.target > 0)) return "Scrivi l'utile da raggiungere.";
+  if (!(p.quota >= p.qMin && p.quota <= p.qMax)) return "La quota media del ciclo deve stare fra la minima e la massima.";
   if (inizio(p).stato) return "La prima puntata supera già la cassa o la puntata massima: abbassa la base.";
   return "";
 }

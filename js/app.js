@@ -32,6 +32,7 @@ import { renderArchivio } from "./ui/archivio.js";
 import { renderMasaniello, annotaMasaniello } from "./ui/masaniello.js";
 import { caricaPiani, inAttesa } from "./masaniello.js";
 import { FILE_BANKBET } from "./cassa.js";
+import { daBankbet } from "./registro.js";
 
 const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, masaniello: renderMasaniello, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
 const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["masaniello", "masaniello", "Masaniello"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
@@ -113,10 +114,11 @@ async function refresh(aMano = false) {
   document.body.classList.add("caricando");
   let cambiato = false, liveNuovo = false;
   try {
-    const [f, p, s, a, l, lv, m, cassa] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
+    const [f, p, s, a, l, lv, piani, cassa] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
       caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi), r.getJson(FILE_LIVE).catch(() => ultimi.lv), caricaPiani(r).catch(() => state.masaniello),
       r.getJson(FILE_BANKBET).then((x) => x?.data || null).catch(() => state.cassa)]);
     if (r !== repo()) return; // le impostazioni sono cambiate nel frattempo
+    const m = daBankbet(piani, cassa); // i risultati dei piani veri li tiene BankBet
     cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || JSON.stringify(m) !== JSON.stringify(state.masaniello) || cassa !== state.cassa || state.offline || state.caricamento;
     liveNuovo = lv !== ultimi.lv;
     ultimi = { f, p, lv };

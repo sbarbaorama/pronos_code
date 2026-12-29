@@ -86,7 +86,7 @@ export function htmlRiepilogoSet() {
     <h3>Quanto è probabile</h3>${barra(sola ? "Vincere" : "Vincere almeno una colonna", c.vincere)}${barra("Riprendere la spesa", c.riprendere)}
     ${[k, k + 1, k + 2].map(con).filter(Boolean).join("")}
     ${mancano ? "" : `<div class="si-max"><span>In media torna<small>per ogni euro, con le nostre probabilità</small></span><b class="${c.torna < 1 ? "neg" : "pos"}">${euro(c.torna)}</b></div>`}
-    <button type="button" class="primario" data-az="set-invia">Invia a BankBet</button><button type="button" data-az="set-copia">Copia le partite</button>
+    <button type="button" class="primario" data-az="set-invia">Invia a BankBet</button>${sola ? '<button type="button" data-az="set-piano">In un Masaniello o ciclo</button>' : ""}<button type="button" data-az="set-copia">Copia le partite</button>
     <p class="nota">Con meno di ${k} risultati giusti non si vince niente. Sotto la quota minima la giocata, in media, perde.</p></div>`;
 }
 const chips = (l, sel, az) => `<div class="chips">${l.map(([v, t]) => `<button type="button" class="chip ${sel === v ? "on" : ""}" aria-pressed="${sel === v}" data-az="${az}" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
@@ -167,6 +167,8 @@ azioni["set-invia"] = (d, el) => {
   const k = perColonna(g.length);
   window.open(buildUrl(conConto("set", setParams(g, st.euro, contiPareggi(g, st.euro, k).vincere, k))), "_blank", "noopener");
 };
+// Solo quando i risultati stanno tutti in una colonna: un Masaniello o un ciclo giocano una bolletta, non un sistema.
+azioni["set-piano"] = () => { leggi(); disegna.versoMultipla(gambe().map(({ m, id, quota, stimata }) => ({ e: m.partita, m: "Risultato esatto", s: id, o: stimata ? 0 : quota, q: m.quando, sp: "Pallavolo", l: m.lega }))); };
 azioni["set-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoSet(gambe(), perColonna())); toast("Partite copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }
 };
