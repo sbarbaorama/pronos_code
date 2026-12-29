@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { partiteSistema, vince, conti } from "../js/sistema.js";
 import { prima, seconda, punteggi, inComune, direzione, adatteMulti, contiMulti } from "../js/multiesiti.js";
+import { pareggioProbabile } from "../js/pareggi.js";
 import { multiParams } from "../js/bankbet.js";
 
 const ESATTI = "E0-0=13;E1-0=8;E0-1=17;E1-1=8;E2-0=8;E0-2=34;E2-1=8.5;E1-2=17;E2-2=17;E3-0=12;E0-3=81;E3-1=13;E1-3=41;E3-2=26;E2-3=41;E3-3=51;E4-0=21;E4-1=23;E4-2=41;E0-4=151;E1-4=81;E2-4=81;E3-4=151;E4-3=81;E4-4=201";
@@ -23,8 +24,8 @@ test("la prima scelta contiene il risultato previsto e ha piu' punteggi possibil
   for (const m of tutte) assert.ok(punteggi(prima(m)).includes(m.esatto[0]));
 });
 
-test("la seconda va nella stessa direzione, ripete almeno un punteggio e ne aggiunge altri", () => {
-  for (const m of tutte) {
+test("la seconda va nella stessa direzione, ripete almeno un punteggio e ne aggiunge altri (con il pareggio probabile vale l'altra regola)", () => {
+  for (const m of tutte.filter((x) => !pareggioProbabile(x))) {
     const a = prima(m), b = seconda(m, a), d = direzione(m);
     assert.ok(b && b !== a);
     assert.ok(inComune(a, b).length >= 1);
@@ -73,4 +74,15 @@ test("vincita con una sola colonna: la peggiore e la migliore fra quelle che pos
   assert.deepEqual(conti([due(casa, ["1"], [1.5])], 2).una, [3, 3]);
   assert.equal(conti([due(casa, ["1", "1"], [1.5, 1.5])], 1).una, null); // escono sempre insieme
   assert.equal(conti([due(casa, ["1"], [null])], 1).una, null);
+});
+
+test("con la X almeno al 30% le due scelte contengono 0-0 e 1-1 anche se c'e' una leggera favorita", () => {
+  const [m] = partite({ Home: "Quasi pari", "xG H": "1.15", "xG A": "0.85", "Q.1": "2.4", "Q.X": "2.95", "Q.2": "3.4", "Q.O1.5": "1.57", "Q.U1.5": "2.3", "Q.O2.5": "2.7", "Q.U2.5": "1.44", "Q.O3.5": "5.5", "Q.U3.5": "1.13", "Q.GG": "2.2", "Q.NG": "1.62" });
+  assert.ok(pareggioProbabile(m) && m.esatto[0] === "1-0", `${m.es.X.p} ${m.esatto[0]}`);
+  assert.deepEqual([prima(m), seconda(m, prima(m))], ["M4|0-0 / 1-1 / 0-1 / 1-0", "M1|0-0 / 1-1"]);
+  // cambiata la prima a mano, la seconda torna alla regola di sempre
+  assert.notEqual(seconda(m, "M1|1-0 / 2-0 / 2-1"), "M1|0-0 / 1-1");
+  assert.equal(pareggioProbabile(tutte[0]), false);
+  // senza la quota di un punteggio la regola non si applica
+  assert.notEqual(prima({ ...m, es: { ...m.es, "M1|0-0 / 1-1": { p: 0.2, q: null } } }), null);
 });

@@ -8,6 +8,7 @@ import { buildUrl, multiParams } from "../bankbet.js";
 import { partiteSistema, analisi, mercatoEsito, testoGiocata, MIN_SISTEMA, MAX_COLONNA } from "../sistema.js";
 import { MIN_BOLLETTA } from "../girevole.js";
 import { QUANTE, punteggi, gruppi, seconda, inComune, direzione, adatteMulti, contiMulti } from "../multiesiti.js";
+import { pareggioProbabile, pX } from "../pareggi.js";
 import { pct, euro, barra, unaColonna, multiAttivo } from "./sistema.js";
 
 const MAX = Math.max(...QUANTE);
@@ -69,7 +70,7 @@ function scelta(x, k, ids) {
 }
 function riga(x) {
   const { m } = x, ids = idsDi(x), d = direzione(m), a = analisi(m, ids.filter(Boolean));
-  return `<div class="mu-r">${spunta(m, true)}${ora(m)}<div class="gi-n">${linkPartita(m.ref, m.partita)}<small>${esc(nomeLega(m.lega))}</small><small class="mu-d">Previsto <b>${m.esatto[0]}</b>, segno ${{ 1: "1", 0: "X", "-1": "2" }[d.segno]}, ${d.over ? "Over" : "Under"} 2.5</small></div>
+  return `<div class="mu-r">${spunta(m, true)}${ora(m)}<div class="gi-n">${linkPartita(m.ref, m.partita)}<small>${esc(nomeLega(m.lega))}</small><small class="mu-d">Previsto <b>${m.esatto[0]}</b>, segno ${{ 1: "1", 0: "X", "-1": "2" }[d.segno]}, ${d.over ? "Over" : "Under"} 2.5</small>${pareggioProbabile(m) ? `<small class="mu-x" title="Con la X almeno al 30% le scelte consigliate contengono 0-0 e 1-1">Pareggio probabile, X ${Math.round(pX(m) * 100)}%</small>` : ""}</div>
     ${scelta(x, 0, ids)}${scelta(x, 1, ids)}<div class="mu-e"><b>${Math.round(a.almenoUno * 100)}%</b><small>almeno una</small>${ids[1] ? `<b>${a.tutti > 0.005 ? `${Math.round(a.tutti * 100)}%` : "mai"}</b><small>tutte e due</small>` : ""}</div></div>`;
 }
 const altra = ({ m, ids }) => `<label class="gi-al">${spunta(m, false)}${ora(m)}<span class="tronca"><b>${esc(m.partita)}</b> <small>${esc(nomeLega(m.lega))}</small></span><span class="muted">${esc(punteggi(ids[0]).join(" · "))}</span></label>`;
