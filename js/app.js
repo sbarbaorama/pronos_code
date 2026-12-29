@@ -8,6 +8,7 @@ import { abbinaTutte } from "./abbina.js";
 import { decoraLeghe, indicePaesi, legaClassifica } from "./bandiere.js";
 import { tuttePartite } from "./tutte.js";
 import { conMercati, conProbabilitaUniche, conOverUnder, conSegni } from "./mercati.js";
+import { sezioneFavorite } from "./favorite.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { METEO, sezioneMeteo } from "./ui/meteo.js";
 import { FILE_LIVE, leggiLive, conLive } from "./live.js";
@@ -48,7 +49,8 @@ function ricalcola() {
   const adesso = new Date(), extra = { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa };
   const vm = conProbabilitaUniche(buildSections(state.feed, state.pron)); // calcio: le stesse probabilita' dappertutto
   // mercati calcolati dall'app (doppia chance, multigol, under, primo tempo, esatto, set, handicap) dai numeri della VM
-  const costruite = conSegni(conMercati(vm)).map((s) => (s.id === "volley_giocate" ? { ...s, titolo: "Pallavolo: favorite del giorno" } : s));
+  const favorite = sezioneFavorite(vm);
+  const costruite = [...conSegni(conMercati(vm)), ...(favorite ? [favorite] : [])].map((s) => (s.id === "volley_giocate" ? { ...s, titolo: "Pallavolo: favorite del giorno" } : s));
   // calcio: il campionato con bandiera e sigla del paese, come nelle scelte
   const intere = conOverUnder(decoraLeghe(costruite, indicePaesi(parseClassifiche(costruite.find((s) => s.id === "classifiche")))));
   state.leghe = leghePartite(intere);

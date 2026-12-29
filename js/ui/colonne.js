@@ -3,6 +3,7 @@
 import { esc, state, save, load, maniglia, haLarghezze } from "./base.js";
 import { MULTI, COLONNE_GRUPPI, CORNER_SQUADRE } from "../mercati.js";
 import { VOCI } from "../linee.js";
+import { FAVORITE } from "../favorite.js";
 import { formatCell, label } from "../model.js";
 
 state.colExtra = load("pronos.colextra", {});
@@ -23,6 +24,7 @@ const RIPETUTE = {
   [MULTI]: ["Multi esiti", "Scelta", "Prob %", ...COLONNE_GRUPPI],
   calcio_candidate: CANDIDATE, basket_candidate: CANDIDATE, volley_candidate: CANDIDATE,
   basket_favorite: ["favorite", "favorite_team", "favorite_prob"], volley_giocate: ["game", "market", "pick", "p", "odds"],
+  [FAVORITE]: ["Scelta", "Prob %", "Quota"],
 };
 
 // "Tutte le partite" mostra gia' quasi tutto: si aggiungono solo i dati delle sezioni tolte dal menu (sec.aggiunte).
@@ -31,7 +33,7 @@ const idColonne = (sec) => (sec.linea ? `${sec.id}_linea` : sec.id);
 export const disponibili = (sec) => (sec.tutte ? sec.aggiunte || [] : sec.colonne.filter((c) => !GIA.test(c) && !SQUADRE.test(c) && !(sec.linea ? ["Scelta", "Prob %", "Quota"] : RIPETUTE[sec.id] || []).includes(c)));
 // Colonne accese di partenza, finche' non si tocca il menu: nei multi esiti la quota equa, da confrontare con quella di Sisal;
 // nei corner quanti ne fanno e ne subiscono le due squadre.
-const INIZIALI = { ...Object.fromEntries(Object.entries(VOCI).map(([id, v]) => [`${id}_linea`, v.accese])), [MULTI]: ["Quota equa"], calcio_corner: CORNER_SQUADRE };
+const INIZIALI = { ...Object.fromEntries(Object.entries(VOCI).map(([id, v]) => [`${id}_linea`, v.accese])), [MULTI]: ["Quota equa"], calcio_corner: CORNER_SQUADRE, [FAVORITE]: ["Quota minima", "Bookmaker"] };
 export const extraDi = (sec) => { const d = disponibili(sec); return (state.colExtra[idColonne(sec)] || INIZIALI[idColonne(sec)] || []).filter((c) => d.includes(c)); };
 export const chiaveExtra = (c) => `x:${c}`;
 export const eExtra = (k) => String(k).startsWith("x:");

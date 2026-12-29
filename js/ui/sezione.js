@@ -4,6 +4,7 @@ import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, 
 import { passa } from "../strategia.js";
 import { OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
 import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, sogliaTop, esitiFasce } from "../linee.js";
+import { FAVORITE, PROVA, DAL, contaFavorite } from "../favorite.js";
 import { scriviCache, leggiCache } from "../cache.js";
 import { barra, attiva } from "./strategia.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
@@ -28,7 +29,7 @@ export const GRUPPI_SEZIONI = {
   [OVER_UNDER]: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol", [MULTI]: "Gol",
   calcio_corner: "Corner", calcio_candidate: "Bollette",
   tutte_basket: "Partite", basket_favorite: "Esito", basket_candidate: "Bollette",
-  tutte_volley: "Partite", volley_giocate: "Esito", volley_candidate: "Bollette",
+  tutte_volley: "Partite", [FAVORITE]: "Esito", volley_giocate: "Esito", volley_candidate: "Bollette",
 };
 const ORDINE_SEZIONI = Object.keys(GRUPPI_SEZIONI);
 const posSezione = (id) => { const i = ORDINE_SEZIONI.indexOf(id); return i < 0 ? 999 : i; };
@@ -139,7 +140,7 @@ const schede = (sec, rows, sort) => {
 const aFasce = (sec, sort) => Boolean(sec.linea) && (!sort.col || (sort.col === "prob" && sort.dir === "desc"));
 const inFasce = (rows) => FASCE.map((_, k) => [k, rows.filter(({ r }) => fasciaDi(r.prob) === k)]).filter(([, l]) => l.length);
 const MIN_CHIUSE = 20, MESI_FASCE = 3;
-const fasce = { esiti: null, di: null, letto: 0 };
+const fasce = { esiti: null, favorite: null, di: null, letto: 0 };
 function titoloFascia(sec, k, l) {
   const [n, uscite] = fasce.esiti?.[sec.linea]?.[k] || [0, 0];
   const storia = !n ? "" : n < MIN_CHIUSE ? ` · finora solo ${plur(n, "partita chiusa", "partite chiuse")}` : ` · finora uscite ${Math.round((100 * uscite) / n)} su 100 (${n} partite chiuse)`;
@@ -149,22 +150,22 @@ function titoloFascia(sec, k, l) {
 async function leggiFasce() {
   const rp = repo();
   if (!rp.ready || (fasce.di === rp && Date.now() - fasce.letto < 600000)) return;
-  if (fasce.di !== rp) fasce.esiti = null;
+  if (fasce.di !== rp) fasce.esiti = fasce.favorite = null;
   fasce.di = rp; fasce.letto = Date.now();
   try {
     const mesi = ((await rp.getJson("storico/indice.json"))?.data.mesi || []).slice(-MESI_FASCE);
     if (!mesi.length) return;
     const impronta = mesi.map((m) => m.impronta).join("-");
-    let nota = await leggiCache("fasce-voci2");
+    let nota = await leggiCache("fasce-voci3");
     if (nota?.impronta !== impronta) {
       const file = [];
       for (const m of mesi) file.push((await rp.getJson(`storico/${m.mese}.json`))?.data);
-      nota = { impronta, esiti: esitiFasce(file) };
-      scriviCache("fasce-voci2", nota);
+      nota = { impronta, esiti: esitiFasce(file), favorite: contaFavorite(file) };
+      scriviCache("fasce-voci3", nota);
     }
     if (rp !== repo()) return;
-    fasce.esiti = nota.esiti;
-    if (state.vista === "sezione" && voceDi(state.sec, voceScelta(state.sec))) renderSezione();
+    fasce.esiti = nota.esiti; fasce.favorite = nota.favorite;
+    if (state.vista === "sezione" && (state.sec === FAVORITE || voceDi(state.sec, voceScelta(state.sec)))) renderSezione();
   } catch { fasce.letto = 0; /* senza storico le fasce restano senza il conto */ }
 }
 
@@ -192,6 +193,14 @@ function chipOu(sec) {
   const filtri = { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }, scelte = lista().find((s) => s.id === sec.id), i = scelte.colonne.indexOf("Scelta");
   const rows = filterRows(scelte, filtri), quante = (v) => (voceDi(sec.id, v) ? filterRows(sezioneVoce(scelte, datiCalcio(), v), filtri).length : rows.filter((x) => !v || sceltaOu(x.riga[i], v)).length);
   return `<div class="chips chips-ou" role="group" aria-label="Quale pronostico">${["", ...def.filtri, ...def.voci.map((v) => v.nome)].map((v) => `<button type="button" class="chip ${voceScelta(sec.id) === v ? "on" : ""}" aria-pressed="${voceScelta(sec.id) === v}" data-az="ou" data-v="${v}">${v || def.scelte} <small>${quante(v)}</small></button>`).join("")}</div>`;
+}
+
+// Favorite convenienti: com'e' andata la regola, prima sui dati con cui e' stata scelta e poi sulle partite nuove, che sono la vera prova.
+function contoFavorite(sec) {
+  if (sec.id !== FAVORITE) return "";
+  const f = fasce.favorite, perc = (a, b) => `${Math.round((100 * a) / b)}%`;
+  const nuove = !f ? "" : !f.n ? "nessuna ancora chiusa" : `${f.prese} prese su ${f.n} (${perc(f.prese, f.n)}), 1 € ne ha resi ${fmtN(f.resa)}${f.n < MIN_CHIUSE * 5 ? ". Ancora poche per giudicare" : ""}`;
+  return `<p class="aiuto">Dal ${DAL.slice(8)}/${DAL.slice(5, 7)}: ${nuove || "conto non ancora letto"}. Nei dati di prima, con cui è stata scelta la regola: ${PROVA.prese} su ${PROVA.n} (${perc(PROVA.prese, PROVA.n)}), 1 € ne ha resi ${fmtN(PROVA.resa)}.</p>`;
 }
 
 const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou" role="group" aria-label="Quale multi esiti">${[0, ...MULTI_ESITI.map((_, k) => k + 1)].map((n) =>
@@ -224,6 +233,12 @@ export function renderSezione() {
     }
     leggiFasce();
   }
+  if (sec.propria) {
+    // probabilita' e quota sono quelle della regola, anche dove il pool ha quelle di «Favorite del giorno»
+    const c = (n) => sec.colonne.indexOf(n);
+    for (const x of base) { const prob = x.riga[c("Prob %")], quota = x.riga[c("Quota")]; x.r = { ...x.r, prob, quota, valore: Math.round((prob * quota - 100) * 10) / 10 }; }
+    leggiFasce();
+  }
   const rows = ordina(sec, filtra ? base.filter(({ r }) => passa(r, s)) : base, sort);
   const popAperto = $("colonne")?.open;
   const cur = sort.col ? `${sort.col}:${sort.dir}` : "";
@@ -236,8 +251,8 @@ export function renderSezione() {
     <span class="grow"></span>
     ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per" title="Ordina per"><option value="">Ordina…</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
     ${sec.gambe ? "" : popColonne(sec)}
-    ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>${chipOu(sec)}${chipMulti(sec)}
-    ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : voceScelta(sec.id) ? `Nessun «${esc(voceScelta(sec.id))}» in questa sezione.` : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita ancora da giocare in questa sezione.")
+    ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>${chipOu(sec)}${chipMulti(sec)}${contoFavorite(sec)}
+    ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : sec.id === FAVORITE ? "Per ora nessuna favorita rispetta la regola: le quote sono troppo basse o mancano. Meglio saltare che forzare.": voceScelta(sec.id) ? `Nessun «${esc(voceScelta(sec.id))}» in questa sezione.` : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita ancora da giocare in questa sezione.")
     : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows, sort) : tabella(sec, rows, sort)}
     <p class="nota">${sec.linea ? notaVoce(sec) : notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " Per tutti i dati del modello apri «Dettagli» sulla riga."}</p>`;
   if (popAperto && $("colonne")) $("colonne").open = true;

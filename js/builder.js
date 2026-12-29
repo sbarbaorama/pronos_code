@@ -10,6 +10,7 @@ const num = (v) => {
 import { posizioniSquadre } from "./classifiche.js";
 import { sameLeg, legFromRow } from "./slip.js";
 import { dateColumn } from "./model.js";
+import { FAVORITE } from "./favorite.js";
 import { OVER_UNDER, MULTI, mercatoMulti } from "./mercati.js";
 import { METRICHE, chiaveDati, quotaDati } from "./dati.js";
 
@@ -213,6 +214,8 @@ const ADATTATORI = {
     ...(g(r, "Punti squadra") ? [{ ...luogo(g, r), mercato: "Punti squadra", selezione: g(r, "Punti squadra"), prob: num(g(r, "Prob. punti %")), equa: equaDi(g(r, "Prob. punti %")) }] : [])]],
   volley_giocate: ["Pallavolo: giocate", "Pallavolo", (g, r) => [{ data: g(r, "date"), lega: g(r, "league"), partita: g(r, "game"), mercato: g(r, "market"),
     selezione: g(r, "pick"), prob: pct(g(r, "p")), equa: num(g(r, "fair_odds")), quota: num(g(r, "odds")) }]],
+  // stessa fonte di «giocate»: sono lo stesso modello, l'accordo tra sezioni non deve contarlo due volte
+  [FAVORITE]: ["Pallavolo: giocate", "Pallavolo", (g, r) => [calcolata(g, r, "Testa a testa")]],
   volley_quote_basse: ["Pallavolo: quote basse", "Pallavolo", (g, r) => [{ data: g(r, "date"), lega: g(r, "league"), casa: g(r, "home"), osp: g(r, "away"),
     mercato: "Testa a testa", selezione: g(r, "team"), quota: num(g(r, "odd")) }]],
 };
