@@ -304,3 +304,10 @@ test("probabilita' uniche: media fra xG e quote, uguali in ogni sezione e nell'a
   // rifarlo non cambia niente
   assert.deepEqual(conProbabilitaUniche(u), u);
 });
+
+test("corner: i nomi italiani di TotalCorner si abbinano alle partite dell'app", async () => {
+  const { sezioneCorner } = await import("../js/mercati.js");
+  const dati = { id: "calcio_dati", colonne: ["Date", "League", "Home", "Away"], righe: [["2026-12-19 18:30", "Bundesliga", "RB Leipzig", "Borussia Dortmund"], ["2026-12-19 15:30", "Bundesliga", "FSV Mainz 05", "1. FC Köln"]] };
+  const tc = { id: "calcio_corner", colonne: ["date", "home", "away", "Over"], righe: [["2026-12-19 18:30", "RB Lipsia", "Borussia Dortmund", "Over 6.5 corner"], ["2026-12-19 15:30", "Mainz", "Colonia", "Over 6.5 corner"]] };
+  assert.equal(sezioneCorner([dati, tc]).righe.length, 2);
+});

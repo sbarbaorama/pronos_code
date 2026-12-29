@@ -385,7 +385,10 @@ export function sezioniBasket(sections) {
 const GENERICHE = new Set(["fc", "cf", "sc", "ac", "as", "afc", "ssc", "club", "cd", "ca", "sv", "fk", "sk", "nk", "us", "ss", "calcio", "de", "the",
   "real", "sporting", "united", "city", "town", "athletic", "atletico", "deportivo", "union", "olympique", "racing", "1", "2", "ii", "b", "al"]);
 const LETTERE = { "ı": "i", "ß": "ss", "ø": "o", "æ": "ae", "đ": "d", "ł": "l", "œ": "oe" };
-const pulito = (s) => norm(String(s ?? "").toLowerCase().replace(/[ıßøæđłœ]/g, (c) => LETTERE[c]));
+// nomi che TotalCorner scrive in italiano (o in un altro modo) e Betwin no; stesso elenco in betting_max/core/mercati.py
+const ITALIANI = { amburgo: "hamburger", anversa: "antwerp", colonia: "koln", friburgo: "freiburg", guimaraes: "vitoria", lipsia: "leipzig",
+  lucerna: "luzern", maastricht: "mvv", maiorca: "mallorca", norimberga: "nurnberg", siviglia: "sevilla", feiha: "fayha" };
+const pulito = (s) => norm(String(s ?? "").toLowerCase().replace(/[ıßøæđłœ]/g, (c) => LETTERE[c])).split(" ").map((x) => ITALIANI[x] || x).join(" ");
 const tokens = (s) => pulito(s).split(" ").filter((t) => t.length >= 3 && !GENERICHE.has(t));
 // Stessa squadra con certezza: nome uguale o contenuto nell'altro, o una parola importante (4+ lettere) in comune.
 function stessaSquadra(a, b) {
