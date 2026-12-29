@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { favorite, conQuote, buone, componi, gambeDi, testoCombinate } from "../js/combinate.js";
+import { favorite, conQuote, buone, componi, aMano, sposta, gambeDi, testoCombinate } from "../js/combinate.js";
 
 const m = (n, p, q, ora = "20:00") => ({ ref: `r${n}`, partita: `A${n} - B${n}`, quando: `2026-12-30 ${ora}`, giorno: "2026-12-30", lega: "", fav: `A${n}`, p, q, book: "" });
 const refs = (l) => l.map((b) => b.gambe.map((x) => x.ref));
@@ -26,6 +26,22 @@ test("automatico: aggiunge partite finche' la quota arriva a 1,40, almeno 2 e al
   assert.equal(componi([1, 2, 3, 4, 5, 6].map((n) => m(n, 0.96, 1.06)))[0].gambe.length, 5);
   assert.equal(componi([1, 2, 3].map((n) => m(n, 0.96, 1.06)))[0].gambe.length, 3);
   assert.equal(componi([m(1, 0.9, 1.25)]).length, 0);
+});
+test("la quota da raggiungere cambia il numero di partite consigliato", () => {
+  const l = [1, 2, 3, 4, 5].map((n) => m(n, 0.9, 1.2));
+  assert.deepEqual([1.2, 1.44, 1.5, 2, 9].map((meta) => componi(l, 0, 1, meta)[0].gambe.length), [2, 2, 3, 4, 5]);
+});
+test("consigliate: niente partite che non servono per arrivare alla quota", () => {
+  const l = [m(1, 0.99, 1.05), m(2, 0.9, 1.15), m(3, 0.86, 1.2), m(4, 0.88, 1.16)];
+  assert.deepEqual(refs(componi(l, 0, 1, 1.3)), [["r2", "r3"]]);
+});
+test("a mano: si aggiunge, si toglie e si sposta; una partita sta in una bolletta sola", () => {
+  const l = [m(1, 0.9, 1.2, "21:00"), m(2, 0.9, 1.2), m(3, 0.9, 1.1)];
+  let s = [["r1", "r2"], []];
+  s = sposta(s, "r3", 1); s = sposta(s, "r1", 1);
+  assert.deepEqual(refs(aMano(l, s)), [["r2"], ["r3", "r1"]]);
+  assert.deepEqual(refs(aMano(l, sposta(s, "r3", -1))), [["r2"], ["r1"]]);
+  assert.deepEqual(refs(aMano(l.slice(1), s)), [["r2"], ["r3"]]); // r1 e' iniziata
 });
 test("gambe per BankBet e testo da copiare", () => {
   const l = componi([m(1, 0.9, 1.25), m(2, 0.9, 1.2, "18:00")], 2);
