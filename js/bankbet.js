@@ -78,6 +78,11 @@ export function sistemaParams(gambe, cent, { stimata = () => false, vincere = nu
       p: ids.map((id, k) => ({ ...sceltaSistema(m, id), o: q[k] > 1 ? q[k] : 0, ...(q[k] > 1 && stimata(m, id) ? { x: 1 } : {}) })) }))),
   };
 }
+// Una coppia di pareggi: una doppia di X. gambe = [{m, quota, stimata}], n = numero della coppia su tante, euro = puntata, prob = probabilita'.
+export function pareggiParams(gambe, n, tante, euro, prob) {
+  const p = girevoleParams(gambe.map((g) => ({ ...g, id: "X" })), n, tante, euro, prob), g = p.date;
+  return { ...p, ev: `Pareggi ${g.slice(8, 10)}/${g.slice(5, 7)}, coppia ${n} di ${tante}`, tags: "pareggi app", note: gambe.some((x) => x.stimata) ? "quota Bet365: correggila con quella di Sisal" : "" };
+}
 // Una bolletta di soli multi esiti: con una scelta per partita e' una multipla, altrimenti un sistema. gambe come sistemaParams, euro = puntata o euro a colonna.
 export function multiParams(gambe, euro, { stimata, vincere }) {
   if (gambe.some((g) => g.ids.length > 1)) { const p = sistemaParams(gambe, euro, { stimata, vincere }); return { ...p, ev: p.ev.replace(/^Sistema/, "Multi esiti"), tags: "multi esiti app" }; }

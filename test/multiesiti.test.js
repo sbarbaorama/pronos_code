@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { partiteSistema, vince, conti } from "../js/sistema.js";
-import { prima, seconda, punteggi, inComune, direzione, adatteMulti, contiMulti } from "../js/multiesiti.js";
+import { prima, seconda, punteggi, direzione, centro, adatteMulti, contiMulti } from "../js/multiesiti.js";
+import { pareggioProbabile } from "../js/pareggi.js";
 import { multiParams } from "../js/bankbet.js";
 
 const ESATTI = "E0-0=13;E1-0=8;E0-1=17;E1-1=8;E2-0=8;E0-2=34;E2-1=8.5;E1-2=17;E2-2=17;E3-0=12;E0-3=81;E3-1=13;E1-3=41;E3-2=26;E2-3=41;E3-3=51;E4-0=21;E4-1=23;E4-2=41;E0-4=151;E1-4=81;E2-4=81;E3-4=151;E4-3=81;E4-4=201";
@@ -23,19 +24,17 @@ test("la prima scelta contiene il risultato previsto e ha piu' punteggi possibil
   for (const m of tutte) assert.ok(punteggi(prima(m)).includes(m.esatto[0]));
 });
 
-test("la seconda va nella stessa direzione, ripete almeno un punteggio e ne aggiunge altri", () => {
+test("la seconda copre altri risultati e, se puo', contiene il piu' probabile", () => {
+  const nuovi = (m, a, id) => punteggi(id).filter((s) => !punteggi(a).includes(s));
   for (const m of tutte) {
-    const a = prima(m), b = seconda(m, a), d = direzione(m);
-    assert.ok(b && b !== a);
-    assert.ok(inComune(a, b).length >= 1);
-    assert.ok(punteggi(b).some((s) => !punteggi(a).includes(s)));
-    if (d.segno) assert.ok(punteggi(b).every((s) => segno(s) !== -d.segno), `${m.partita}: ${b}`);
+    const a = prima(m), b = seconda(m, a);
+    assert.ok(b && b !== a && nuovi(m, a, b).length, `${m.partita}: ${b}`);
+    assert.ok(punteggi(b).includes(centro(m)) && punteggi(b).length >= 3, `${m.partita}: ${b}`);
   }
-  assert.equal(seconda(tutte[0], prima(tutte[0])), "M1|1-0 / 2-0 / 2-1");
-  // con 1-0 nessun gruppo col previsto aggiunge punteggi della casa: resta quello che ripete 2-0 e 2-1
-  assert.equal(seconda(tutte[3], prima(tutte[3])), "M4|2-0 / 2-1 / 3-0 / 3-1");
-  // la seconda segue la prima cambiata a mano
-  assert.ok(inComune("M3|1-0 / 2-0", seconda(tutte[0], "M3|1-0 / 2-0")).length);
+  assert.equal(seconda(tutte[3], prima(tutte[3])), "M4|0-0 / 1-1 / 0-1 / 1-0"); // previsto 1-0
+  assert.equal(seconda(tutte[2], prima(tutte[2])), "M5|1-1 / 2-1 / 1-2 / 2-2"); // pareggio probabile, 1-1
+  // la seconda segue la prima cambiata a mano e non sta mai tutta dentro di lei
+  assert.ok(nuovi(tutte[2], "M5|1-1 / 2-1 / 1-2 / 2-2", seconda(tutte[2], "M5|1-1 / 2-1 / 1-2 / 2-2")).length);
   assert.equal(seconda(tutte[0], null), null);
 });
 
@@ -73,4 +72,14 @@ test("vincita con una sola colonna: la peggiore e la migliore fra quelle che pos
   assert.deepEqual(conti([due(casa, ["1"], [1.5])], 2).una, [3, 3]);
   assert.equal(conti([due(casa, ["1", "1"], [1.5, 1.5])], 1).una, null); // escono sempre insieme
   assert.equal(conti([due(casa, ["1"], [null])], 1).una, null);
+});
+
+test("con la X almeno al 30% la prima scelta contiene 0-0 e 1-1 anche se c'e' una leggera favorita", () => {
+  const [m] = partite({ Home: "Quasi pari", "xG H": "1.15", "xG A": "0.85", "Q.1": "2.4", "Q.X": "2.95", "Q.2": "3.4", "Q.O1.5": "1.57", "Q.U1.5": "2.3", "Q.O2.5": "2.7", "Q.U2.5": "1.44", "Q.O3.5": "5.5", "Q.U3.5": "1.13", "Q.GG": "2.2", "Q.NG": "1.62" });
+  assert.ok(pareggioProbabile(m) && m.esatto[0] === "1-0", `${m.es.X.p} ${m.esatto[0]}`);
+  assert.deepEqual([prima(m), seconda(m, prima(m))], ["M4|0-0 / 1-1 / 0-1 / 1-0", "M5|1-1 / 2-1 / 1-2 / 2-2"]);
+  assert.equal(pareggioProbabile(tutte[0]), false);
+  assert.equal(centro(m), "0-0"); // nessun gruppo di 3 o piu' punteggi con 0-0 ne aggiunge altri: la seconda ripete 1-1
+  // senza la quota del gruppo la regola non si applica
+  assert.notEqual(prima({ ...m, es: { ...m.es, "M4|0-0 / 1-1 / 0-1 / 1-0": { p: 0.5, q: null } } }), "M4|0-0 / 1-1 / 0-1 / 1-0");
 });

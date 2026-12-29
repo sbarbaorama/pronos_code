@@ -27,6 +27,7 @@ const attivo = () => state.vista === "costruttore" && state.creaModo === "sistem
 export const sistemaAttivo = attivo;
 export const girevoleAttivo = () => state.vista === "costruttore" && state.creaModo === "girevole";
 export const multiAttivo = () => state.vista === "costruttore" && state.creaModo === "multiesiti";
+export const pareggiAttivo = () => state.vista === "costruttore" && state.creaModo === "pareggi";
 const trova = (ref) => partite.find((m) => m.ref === ref);
 // La scelta delle coppie prova molte combinazioni e serve piu' volte a ogni disegno: si rifa' solo se cambiano dati, partite o modo.
 let memoria = { chi: null, lista: [] };
@@ -261,11 +262,11 @@ function barraTel() {
   return `<button type="button" class="si-barra" data-az="sis-giu"><span><small>${plur(c.partite, "partita", "partite")} · ${plur(c.colonne, "colonna", "colonne")}</small>Spesa ${euro(c.spesa)}</span><span><small>incasso massimo</small>${euro(c.colonne ? c.max : null)}</span></button>`;
 }
 
-// Le schede di Crea bolletta. Su schermo largo, entrando in Sistema, Girevole o Multi esiti, il pannello a destra mostra il riepilogo.
-export const htmlSchede = () => `<div class="si-schede" role="tablist" aria-label="Tipo di bolletta">${[["multipla", "Multipla"], ["sistema", "Sistema"], ["girevole", "Girevole"], ["multiesiti", "Multi esiti"]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${state.creaModo === k}" class="${state.creaModo === k ? "on" : ""}" data-az="crea-modo" data-v="${k}">${t}</button>`).join("")}</div>`;
+// Le schede di Crea bolletta. Su schermo largo, entrando in Sistema, Girevole, Multi esiti o Pareggi, il pannello a destra mostra il riepilogo.
+export const htmlSchede = () => `<div class="si-schede" role="tablist" aria-label="Tipo di bolletta">${[["multipla", "Multipla"], ["sistema", "Sistema"], ["girevole", "Girevole"], ["multiesiti", "Multi esiti"], ["pareggi", "Pareggi"]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${state.creaModo === k}" class="${state.creaModo === k ? "on" : ""}" data-az="crea-modo" data-v="${k}">${t}</button>`).join("")}</div>`;
 // Da chiamare prima di disegnare il pannello: la scheda "sistema", con il riepilogo di Sistema, Girevole o Multi esiti, esiste solo qui.
 export function sistemaPannello() {
-  if (attivo() || girevoleAttivo() || multiAttivo()) { if (primaScheda === null) { primaScheda = state.scheda === "sistema" ? "multipla" : state.scheda; if (matchMedia("(min-width:1200px)").matches) state.scheda = "sistema"; } return; }
+  if (attivo() || girevoleAttivo() || multiAttivo() || pareggiAttivo()) { if (primaScheda === null) { primaScheda = state.scheda === "sistema" ? "multipla" : state.scheda; if (matchMedia("(min-width:1200px)").matches) state.scheda = "sistema"; } return; }
   if (state.scheda === "sistema") state.scheda = primaScheda || "multipla";
   primaScheda = null;
 }

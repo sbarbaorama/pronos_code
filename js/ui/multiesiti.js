@@ -7,7 +7,8 @@ import { num } from "../slip.js";
 import { buildUrl, multiParams } from "../bankbet.js";
 import { partiteSistema, analisi, mercatoEsito, testoGiocata, MIN_SISTEMA, MAX_COLONNA } from "../sistema.js";
 import { MIN_BOLLETTA } from "../girevole.js";
-import { QUANTE, punteggi, gruppi, seconda, inComune, direzione, adatteMulti, contiMulti } from "../multiesiti.js";
+import { QUANTE, punteggi, gruppi, seconda, inComune, direzione, centro, adatteMulti, contiMulti } from "../multiesiti.js";
+import { pareggioProbabile, pX } from "../pareggi.js";
 import { pct, euro, barra, unaColonna, multiAttivo } from "./sistema.js";
 
 const MAX = Math.max(...QUANTE);
@@ -64,12 +65,12 @@ function scelta(x, k, ids) {
   const { m } = x, id = ids[k], altra = ids[1 - k], comuni = inComune(id, altra), consigliata = k ? seconda(m, ids[0]) : x.ids[0];
   if (!id) return `<div class="mu-s vuota"><span class="mu-t">2ª scelta<b>aggiungi</b></span>${menu(x, k, id, consigliata)}</div>`;
   return `<div class="mu-s"><div class="mu-c"><span class="mu-t">${k + 1}ª · ${mercatoEsito(id)}${id === consigliata ? "" : " · cambiata"}<i>${Math.round(m.es[id].p * 100)}%</i></span>
-      <span class="mu-p">${punteggi(id).map((s) => `<b class="${comuni.includes(s) ? "due" : ""}${s === m.esatto[0] ? " prev" : ""}">${s}</b>`).join("")}</span>${menu(x, k, id, consigliata)}</div>
+      <span class="mu-p">${punteggi(id).map((s) => `<b class="${comuni.includes(s) ? "due" : ""}${s === centro(m) ? " prev" : ""}">${s}</b>`).join("")}</span>${menu(x, k, id, consigliata)}</div>
     <input inputmode="decimal" autocomplete="off" data-cambia="mul-quota" data-ref="${esc(m.ref)}" data-id="${esc(id)}" value="${mia(m, id) ? fmtN(mia(m, id)) : ""}" placeholder="${testoQuota(m, id)}" aria-label="${esc(`Quota di Sisal per ${punteggi(id).join(", ")}, ${m.partita}`)}"></div>`;
 }
 function riga(x) {
   const { m } = x, ids = idsDi(x), d = direzione(m), a = analisi(m, ids.filter(Boolean));
-  return `<div class="mu-r">${spunta(m, true)}${ora(m)}<div class="gi-n">${linkPartita(m.ref, m.partita)}<small>${esc(nomeLega(m.lega))}</small><small class="mu-d">Previsto <b>${m.esatto[0]}</b>, segno ${{ 1: "1", 0: "X", "-1": "2" }[d.segno]}, ${d.over ? "Over" : "Under"} 2.5</small></div>
+  return `<div class="mu-r">${spunta(m, true)}${ora(m)}<div class="gi-n">${linkPartita(m.ref, m.partita)}<small>${esc(nomeLega(m.lega))}</small><small class="mu-d">Previsto <b>${m.esatto[0]}</b>, segno ${{ 1: "1", 0: "X", "-1": "2" }[d.segno]}, ${d.over ? "Over" : "Under"} 2.5</small>${pareggioProbabile(m) ? `<small class="mu-x" title="Con la X almeno al 30% la prima scelta consigliata contiene 0-0 e 1-1">Pareggio probabile, X ${Math.round(pX(m) * 100)}%, soprattutto ${centro(m)}</small>` : ""}</div>
     ${scelta(x, 0, ids)}${scelta(x, 1, ids)}<div class="mu-e"><b>${Math.round(a.almenoUno * 100)}%</b><small>almeno una</small>${ids[1] ? `<b>${a.tutti > 0.005 ? `${Math.round(a.tutti * 100)}%` : "mai"}</b><small>tutte e due</small>` : ""}</div></div>`;
 }
 const altra = ({ m, ids }) => `<label class="gi-al">${spunta(m, false)}${ora(m)}<span class="tronca"><b>${esc(m.partita)}</b> <small>${esc(nomeLega(m.lega))}</small></span><span class="muted">${esc(punteggi(ids[0]).join(" · "))}</span></label>`;
@@ -98,10 +99,10 @@ function htmlComandi() {
   const g = giorni(), quante = QUANTE.map((n) => [String(n), String(n)]), n = st.scelte ? "" : String(st.n);
   const voci = [...(g.length > 1 ? [["Giorno", "mul-giorno", [["", "Tutti"], ...g.map((x) => [x, nomeGiorno(x)])], giornoAttivo()]] : []),
     ["Partite", "mul-n", telefono() || !st.scelte ? quante : [["", "a mano"], ...quante], n], ["Scelte per partita", "mul-per", [["1", "1"], ["2", "2"]], String(st.per)]];
-  if (!telefono()) return `<div class="si-cm">${voci.map(([t, az, l, v]) => `<label>${t}<select data-cambia="mul-menu" data-a="${az}">${l.map(([k, nome]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(nome)}</option>`).join("")}</select></label>`).join("")}<span class="muted">I punteggi in comune fra le due scelte sono evidenziati: se escono, vinci tutte e due.</span></div>`;
+  if (!telefono()) return `<div class="si-cm">${voci.map(([t, az, l, v]) => `<label>${t}<select data-cambia="mul-menu" data-a="${az}">${l.map(([k, nome]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(nome)}</option>`).join("")}</select></label>`).join("")}<span class="muted">La seconda scelta copre altri risultati. I punteggi in comune sono evidenziati: se escono, vinci tutte e due.</span></div>`;
   const riassunto = [giornoAttivo() ? nomeGiorno(giornoAttivo()) : "Tutti i giorni", st.scelte ? "partite scelte da te" : `${st.n} partite`, plur(st.per, "scelta per partita", "scelte per partita")].join(" · ");
   return `<div class="intestazione"><h2>Bolletta multi esiti</h2><span class="conteggio">calcio</span></div><details class="rias"${$("cos-multiesiti")?.querySelector(".rias")?.open ? " open" : ""}><summary><span>${esc(riassunto)}</span><b>Cambia</b></summary><div class="si-com">${voci.map(([t, az, l, v]) => `<div><span class="et">${t}</span>${chips(l, v, az)}</div>`).join("")}</div></details>
-    <p class="aiuto">I punteggi in comune fra le due scelte sono evidenziati: se escono, vinci tutte e due.</p>`;
+    <p class="aiuto">La seconda scelta copre altri risultati. I punteggi in comune sono evidenziati: se escono, vinci tutte e due.</p>`;
 }
 export function renderMulti(forza = false) {
   const box = $("cos-multiesiti"), a = document.activeElement;
