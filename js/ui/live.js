@@ -3,9 +3,12 @@
 import { $, esc, state, repo, fmtN, fmtEuro, vuoto, scheletro } from "./base.js";
 import * as LV from "../bankbet/live.js";
 import { daSeguire } from "../bankbet/diretta.js";
+import { scommesseDiProva } from "../registro.js";
 
-const scommesse = () => (state.cassa?.bets || []).filter((b) => !state.cassa.deleted?.[b.id]);
-// Quante scommesse aperte ci sono per oggi, per il richiamo nella pagina Oggi.
+// Le scommesse vere, da BankBet, e le giocate dei piani di prova, che stanno solo qui.
+const scommesse = () => [...(state.cassa?.bets || []).filter((b) => !state.cassa.deleted?.[b.id]), ...scommesseDiProva(state.masaniello, state.indiceEsiti)];
+const pronta = () => !!state.cassa || state.masaniello.length > 0;
+// Quante giocate aperte ci sono per oggi, per il richiamo nella pagina Oggi.
 export const daSeguireOggi = () => daSeguire(scommesse()).filter(({ b, domani }) => !domani && (!b.status || b.status === "pending")).length;
 
 // L'orario di una partita dai pronostici della VM: serve a distinguere partite con nomi simili.
@@ -24,19 +27,19 @@ function orario(evento, giorno) {
 const attiva = () => state.vista === "live";
 LV.init({
   esc, money: fmtEuro, fmtOdds: (v) => fmtN(v), getBets: scommesse, orario, contoSeg: () => "", statuses: { half_won: "Mezza vinta", half_lost: "Mezza persa", cashout: "Cashout" },
-  chiusura: "Qui niente viene salvato: le scommesse e i loro esiti stanno in BankBet.",
+  chiusura: "Qui niente viene salvato: le scommesse e i loro esiti stanno in BankBet, le giocate di prova in Masaniello.",
   leggiFile: async (nome) => (repo().ready ? (await repo().getJson(nome))?.data ?? null : undefined),
   isActive: attiva, rerender: () => renderLive(),
 });
 
 export function renderLive() {
-  if (state.cassa) LV.render($("v-live"));
+  if (pronta()) LV.render($("v-live"));
   else $("v-live").innerHTML = state.caricamento ? scheletro(6) : vuoto(state.cfg.token ? "Nessuna scommessa: BankBet non ha ancora salvato i suoi dati nel repository." : 'Per iniziare collega il repository in <button type="button" class="lk" data-az="impostazioni">Impostazioni</button>.');
 }
 // Si legge solo con la scheda aperta.
 let conDati = false;
 export function seguiLive() {
-  const si = attiva() && !!state.cassa;
+  const si = attiva() && pronta();
   if (si) LV.onShow(); else if (conDati) LV.onHide();
   conDati = si;
 }

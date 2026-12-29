@@ -3,7 +3,7 @@
 // Si scrive come fa la VM quando chiude le scommesse: record con un id fisso e updatedAt, che BankBet unisce ai suoi (bankbet/js/store.js, merge).
 import { slipParams } from "./bankbet.js";
 import { profitto } from "./cassa.js";
-import { conto, nomeBase, senzaGiocata } from "./masaniello.js";
+import { conto, esitiGambe, esitoGiocata, nomeBase, senzaGiocata } from "./masaniello.js";
 import { CICLI } from "./cicli.js";
 
 const cent = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
@@ -27,6 +27,13 @@ export function scommessa(p, g, ora = new Date()) {
     legs: n > 1 ? g.gambe.map((x) => ({ event: x.e, market: x.m, selection: x.s, odds: x.o || "", status: esito === "won" ? "won" : "pending", ref: "" })) : [], sistema: null, source: "pronos", ref: "",
   };
 }
+
+// Le giocate dei piani «per prova» nella forma delle scommesse di BankBet, solo per la scheda Live: non si salvano da nessuna parte.
+export const scommesseDiProva = (piani, indice = new Map()) => piani.filter((p) => p.prova && !p.chiuso).flatMap((p) => p.giocate.map((g) => {
+  const b = scommessa(p, g), esiti = esitiGambe(g, indice), status = esitoGiocata(g, indice) || "pending";
+  return { ...b, prova: true, bookmaker: p.nome, status, settledDate: status === "pending" ? "" : g.gambe.map((x) => String(x.q || "").slice(0, 10)).sort().at(-1),
+    legs: b.legs.map((l, k) => ({ ...l, status: esiti[k] || "pending" })) };
+}));
 
 const quote = (p) => `quote da ${numero(p.qMin.toFixed(2))} a ${numero(p.qMax.toFixed(2))}`;
 const descrizione = (p) => (p.tipo === "ciclo" ? `${CICLI[p.ciclo][0]}, ${p.ciclo === "ladder" ? `base ${numero(p.base)} €, ${p.passi} vincite di fila` : `unità ${numero(p.base)} €`}`

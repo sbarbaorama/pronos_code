@@ -20,3 +20,13 @@ test("una scommessa scritta da Pronos trova la sua partita di pallavolo", () => 
   const v = D.valuta({ id: "pr-1", date: "2026-12-29", sport: "Pallavolo", event: "Modena - Verona", market: "Totale set", selection: "Under 3.5 set", odds: 1.8, stake: 2, status: "pending", legs: [], sistema: null, ref: "" }, [], p);
   assert.deepEqual([v.stato, v.incasso, v.gambe[0].picks[0].live.serve], ["si", 3.6, "cade con 1 set di Verona"]);
 });
+
+test("le giocate dei piani di prova si seguono in Live come scommesse a parte", async () => {
+  const { scommesseDiProva } = await import("../js/registro.js");
+  const x = (e, h, extra = {}) => ({ e, m: "Totale set", s: "Under 3.5 set", q: `2026-12-29 ${h}`, sp: "Pallavolo", o: 1.8, ...extra });
+  const p = { id: "p", nome: "Prova uno", tipo: "normale", prova: true, giocate: [{ id: "a", euro: 5, o: 1.8, gambe: [x("Modena - Verona", "20:30")] }, { id: "b", euro: 5, o: 3.2, gambe: [x("Modena - Verona", "20:30"), x("Trento - Milano", "18:00", { a: "won" })] }, { id: "c", euro: 5, o: 1.8, x: "lost", gambe: [{ ...x("Trento - Milano", "18:00"), q: "2026-12-20 18:00" }] }] };
+  const l = scommesseDiProva([p, { ...p, prova: false }, { ...p, chiuso: true }]);
+  assert.deepEqual(l.map((b) => [b.prova, b.bookmaker, b.status, b.settledDate]), [[true, "Prova uno", "pending", ""], [true, "Prova uno", "pending", ""], [true, "Prova uno", "lost", "2026-12-20"]]);
+  assert.deepEqual(l[1].legs.map((g) => g.status), ["pending", "won"]);
+  assert.equal(D.daSeguire(l, new Date(2026, 11, 29, 21)).length, 2);
+});
