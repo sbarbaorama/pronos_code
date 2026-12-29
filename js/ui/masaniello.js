@@ -1,16 +1,19 @@
-// Pagina Masaniello: i piani aperti (Con Salvagente, A cassetti), le giocate prese dai pronostici, la cassa separata.
+// Pagina Masaniello: i piani aperti (Normale, Con Salvagente, A cassetti, cicli progressivi), le giocate prese dai pronostici, la cassa separata.
 import { $, esc, state, load, save, repo, azioni, cambi, disegna, toast, warn, chiedi, linkPartita, liveDi, liveHtml, nomeLega, vuoto, scheletro, fmtN, fmtPct, plur } from "./base.js";
 import { num, importo } from "../slip.js";
 import { buildUrl, slipParams } from "../bankbet.js";
 import { messaggioErrore } from "../repo.js";
 import { scriviCache } from "../cache.js";
 import * as M from "../masaniello.js";
+import { CICLI, finaliCiclo, sePerdiSempre, puntataCiclo } from "../cicli.js";
 import { pct, euro, barra } from "./sistema.js";
 
 // Quello che si ricorda nel browser: il piano aperto ("nuovo" = la scheda per crearne uno) e le impostazioni del prossimo.
 const st = { piano: null, nuovo: {}, ...load("pronos.masaniello", {}) };
 const salva = () => save("pronos.masaniello", st);
-const base = () => ({ ...M.BASE, ...st.nuovo, avvisi: { ...M.BASE.avvisi, ...st.nuovo.avvisi } });
+// I cicli hanno quote loro (st.nuovo.perCicli): quelle del Masaniello di partenza sono troppo basse.
+const base = (tipo = st.nuovo.tipo || M.BASE.tipo) => ({ ...M.BASE, ...M.BASE_CICLO, qMin: M.BASE.qMin, qMax: M.BASE.qMax, quota: M.BASE.quota, ...st.nuovo, avvisi: { ...M.BASE.avvisi, ...st.nuovo.avvisi }, tipo,
+  ...(tipo === "ciclo" ? { qMin: M.BASE_CICLO.qMin, qMax: M.BASE_CICLO.qMax, quota: M.BASE_CICLO.quota, ...st.nuovo.perCicli } : {}) });
 // Scelte del momento, per piano e cassetto: la giocata scelta, la quota e la puntata scritte a mano.
 let scelte = {}, quote = {}, euri = {}, tutte = false, occupato = false;
 const chi = (p, c) => `${p.id}|${c}`;
@@ -26,7 +29,7 @@ const dato = (t, v, s = "") => `<div class="ma-d"><small>${t}</small><b>${v}</b>
 const voce = (t, v, c = "") => `<div class="ma-v"><span>${t}</span><b class="${c}">${v}</b></div>`;
 const campo = (t, nome, v, extra = "") => `<label class="ma-c"><small>${t}</small><input inputmode="decimal" autocomplete="off" data-cambia="ma-campo" data-k="${nome}" value="${v ?? ""}" ${extra}></label>`;
 const ESITI = { won: "Vinta", lost: "Persa", void: "Rimborsata" };
-const FINE = { preso: "Obiettivo preso", salvo: "Preso il Salvagente", perso: "Non riuscito" };
+const FINE = { preso: "Obiettivo preso", salvo: "Preso il Salvagente", perso: "Non riuscito", fermo: "Ciclo fermato" };
 const data = (q) => `${String(q).slice(8, 10)}/${String(q).slice(5, 7)}, ${String(q).slice(11, 16)}`;
 // La scheda si apre solo per le partite che la VM pubblica ancora.
 const partitaHtml = (x) => { const p = state.partiteTutte.find((y) => y.partita === x.e && String(y.quando).slice(0, 10) === String(x.q).slice(0, 10)); return p ? linkPartita(p.ref, x.e) : `<b>${esc(x.e)}</b>`; };
@@ -43,7 +46,7 @@ const gambeFatte = (g) => g.gambe.map((x, i) => gambaHtml(x, g.gambe.length > 1 
 const quotaDi = (p, c, x) => quote[`${chi(p, c)}|${x.chiave}`] ?? x.quota;
 // La puntata di una proposta: quella calcolata sulla quota scritta, o quella scritta a mano.
 function giocataDi(p, k, c, x) {
-  const s = k.cassetti[c], quota = quotaDi(p, c, x), calc = M.puntata(k.r, s.cassa, s.i, s.w, quota), mano = euri[`${chi(p, c)}|${x.chiave}`];
+  const s = k.cassetti[c], quota = quotaDi(p, c, x), calc = M.prossima(p, k, s, quota), mano = euri[`${chi(p, c)}|${x.chiave}`];
   return calc && { ...calc, quota, calcolata: calc.euro, euro: mano ?? calc.euro };
 }
 const campiGiocata = (p, c, x, g) => `<label><small>Quota</small><input inputmode="decimal" autocomplete="off" data-cambia="ma-quota" data-k="${esc(`${c}|${x.chiave}`)}" data-c="${c}" data-x="${esc(x.chiave)}" value="${fmtN(g.quota)}"></label>
@@ -64,11 +67,13 @@ function storia(p, k, l, conCassetto = false) {
 }
 const bottoniFine = (p) => `<div class="ma-b"><button type="button" class="primario" data-az="ma-ripeti">Ricomincia con le stesse regole</button><button type="button" data-az="ma-chiudi">Chiudi il piano</button></div>`;
 
-// --- piano con Salvagente ----------------------------------------------------------------------
+// --- piano unico: Normale, con Salvagente o ciclo ----------------------------------------------------------------------
 function htmlUnico(p, k) {
-  const s = k.cassetti[0], salvagente = k.r.salva > 0, l = s.stato || s.aperta ? [] : M.proponi(state.pool, p);
+  const s = k.cassetti[0], l = s.stato || s.aperta ? [] : M.proponi(state.pool, p);
   let giocata = "";
-  if (s.stato) giocata = `<div class="gi-tb ma-fine ${s.stato}"><b>${FINE[s.stato]}</b><p>${s.stato === "perso" ? `Il piano è finito con ${euro(s.cassa)} in cassa.` : `Il piano è finito con ${euro(s.cassa)}: ${segno(k.utile)}.`}</p>${bottoniFine(p)}</div>`;
+  if (s.stato && s.ciclo) giocata = `<div class="gi-tb ma-fine ${s.stato === "preso" ? "preso" : "perso"}"><b>${s.stato === "preso" ? "Ciclo riuscito" : FINE[s.stato]}</b><p>${s.stato === "fermo" ? `La prossima puntata, ${euro(s.ciclo.mancata)}, supera ${s.ciclo.motivo === "tetto" ? `il massimo di ${euro(p.tetto)}` : `la cassa di ${euro(s.cassa)}`}. ` : ""}Questo ciclo ha fatto ${segno(s.ciclo.utile)}, tutto il piano ${segno(k.utile)}.</p>
+      <div class="ma-b"><button type="button" class="primario" data-az="ma-riapri" data-c="0" ${occupato ? "disabled" : ""}>Ricomincia il ciclo con ${euro(k.quota)}</button><button type="button" data-az="ma-chiudi">Chiudi il piano</button></div>${k.quota - k.libera > 0.004 ? `<small class="muted">Per ricominciare ${p.prova ? "contano" : "servono"} ${euro(k.quota - k.libera)} nuovi.</small>` : ""}</div>`;
+  else if (s.stato) giocata = `<div class="gi-tb ma-fine ${s.stato}"><b>${FINE[s.stato]}</b><p>${s.stato === "perso" ? `Il piano è finito con ${euro(s.cassa)} in cassa.` : `Il piano è finito con ${euro(s.cassa)}: ${segno(k.utile)}.`}</p>${bottoniFine(p)}</div>`;
   else if (s.aperta) giocata = `<div class="gi-tb"><div class="gi-tt"><b>In gioco</b></div>${inGioco(p, s.aperta)}</div>`;
   else if (!l.length) giocata = `<div class="gi-tb">${vuoto(`Nessun pronostico con quota da ${fmtN(p.qMin)} a ${fmtN(p.qMax)} fra le partite da giocare.${state.legheSel.length ? " Stai vedendo solo alcuni campionati." : ""}`)}</div>`;
   else {
@@ -78,10 +83,22 @@ function htmlUnico(p, k) {
       ${vista.map((y) => { const gy = giocataDi(p, k, 0, y), on = y === x; return `<div class="ma-p ${on ? "on" : ""}"><input type="radio" name="ma-scelta" data-cambia="ma-scegli" data-k="${esc(y.chiave)}" data-c="0" ${on ? "checked" : ""} aria-label="${esc(y.gambe.map((r) => `${r.partita}, ${r.selezione}`).join("; "))}"><div class="ma-gs">${gambeProposta(y)}</div><span><small>Prob.</small><b>${fmtPct(y.prob)}</b></span>${on && g ? campiGiocata(p, 0, y, g) : `<span><small>Quota</small>${fmtN(y.quota)}</span><span><small>Puntata</small><b>${gy ? euro(gy.euro) : "–"}</b></span>`}</div>`; }).join("")}
       ${g ? `<div class="ma-pie">${noteGiocata(p, k, g)}<div class="ma-az"><span class="muted">Se vince la cassa va a ${euro(s.cassa + g.euro * (g.quota - 1))}, se perde a ${euro(s.cassa - g.euro)}.</span><button type="button" class="primario" data-az="ma-gioca" data-c="0" data-x="${esc(x.chiave)}" ${occupato ? "disabled" : ""}>Gioca ${euro(g.euro)}</button></div></div>` : ""}</div>`;
   }
+  return `${s.ciclo ? datiCiclo(p, k, s) : datiUnico(p, k, s)}${giocata}${storia(p, k, s.giocate)}`;
+}
+function datiUnico(p, k, s) {
+  const salvagente = k.r.salva > 0;
   return `<div class="ma-dati">${dato("Cassa di questo piano", euro(k.cassa), `<small class="${tinta(k.utile)}">${segno(k.utile)} da inizio piano</small>`)}
     ${dato(`Obiettivo, con ${plur(k.r.k, "presa", "prese")}`, s.obiettivo === null ? "perso" : euro(s.obiettivo), tacche(k.r.k, Math.min(s.w, k.r.k)))}
     ${salvagente ? dato(`Salvagente, con ${plur(k.r.s, "presa", "prese")}`, s.stato === "perso" ? "perso" : euro(s.stato === "preso" ? k.r.salva : s.salva), tacche(k.r.s, Math.min(s.w, k.r.s), "giallo-t")) : ""}
-    ${dato("Eventi giocati", `${s.i} di ${k.r.n}`, `<small>${plur(s.errori, "errore", "errori")}, per l'obiettivo massimo ${k.r.n - k.r.k}</small>`)}</div>${giocata}${storia(p, k, s.giocate)}`;
+    ${dato("Eventi giocati", `${s.i} di ${k.r.n}`, `<small>${plur(s.errori, "errore", "errori")}, per l'obiettivo massimo ${k.r.n - k.r.k}</small>`)}</div>`;
+}
+const serie = (l) => `${l.slice(0, 8).map((x) => fmtN(x)).join(" · ")}${l.length > 8 ? " …" : ""}`;
+function datiCiclo(p, k, s) {
+  const x = s.ciclo, l = sePerdiSempre(p, x), meta = p.ciclo === "ladder" ? dato("Vincite di fila", `${x.stato === "perso" ? 0 : x.giocate} di ${p.passi}`, tacche(p.passi, x.stato === "perso" ? 0 : x.giocate))
+    : p.ciclo === "labouchere" ? dato("Sequenza rimasta", x.lista.length ? x.lista.join(" · ") : "finita", "<small>si punta il primo più l'ultimo</small>") : dato("Utile del ciclo", segno(x.utile), `<small>obiettivo ${euro(p.target)}</small>`);
+  return `<div class="ma-dati">${dato("Cassa di questo piano", euro(k.cassa), `<small class="${tinta(k.utile)}">${segno(k.utile)} su ${euro(k.versato)}</small>`)}${meta}
+    ${dato("Prossima puntata", x.stato ? "–" : euro(puntataCiclo(p, x)), x.stato || p.ciclo === "ladder" ? "" : `<small>poi, se perdi: ${l.length > 1 ? serie(l.slice(1, 4)) : "il ciclo si ferma"}</small>`)}
+    ${p.ciclo === "ladder" ? dato("Rischio", euro(p.base), "<small>una perdita chiude il ciclo</small>") : dato("Perdite di fila che regge", String(l.length), `<small>${s.giro ? `giro ${s.giro + 1}, ` : ""}${plur(s.i, "giocata fatta", "giocate fatte")}</small>`)}</div>`;
 }
 
 // --- piano a cassetti --------------------------------------------------------------------------
@@ -111,20 +128,25 @@ function htmlCassetti(p, k) {
 function htmlNuovo() {
   const p = base(), e = M.controlla(p), scegli = (t) => (p.tipo === t);
   const sel = (nome, voci, v) => `<select data-cambia="ma-campo" data-k="${nome}">${voci.map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
-  const ant = (tipo) => { const q = { ...p, tipo }, er = M.controlla(q); return er ? null : M.anteprima(q); };
+  const ant = (tipo) => { const q = base(tipo), er = M.controlla(q); return er ? null : M.anteprima(q); };
   const righe = (a) => `${voce("Eventi al massimo", a.eventi)}${voce("Prima puntata", euro(a.prima))}${voce("Puntata più alta possibile", euro(a.massima))}`;
-  const u = ant("salvagente"), c = ant("cassetti");
+  const n = ant("classico"), u = ant("salvagente"), c = ant("cassetti"), z = ant("ciclo"), y = base("ciclo");
   const tipo = (t, nome, testo, campi, corpo) => `<section class="gi-tb ma-tipo ${scegli(t) ? "on" : ""}"><label class="ma-tt"><input type="radio" name="ma-tipo" data-cambia="ma-campo" data-k="tipo" value="${t}" ${scegli(t) ? "checked" : ""}><b>${nome}</b></label><p class="muted">${testo}</p><div class="ma-campi">${campi}</div>${corpo || '<p class="muted">Controlla i numeri qui sopra.</p>'}</section>`;
   return `<div class="gi-tb ma-form"><div class="ma-campi">${campo("Cassa €", "cassa", fmtN(p.cassa))}${campo("Quota minima", "qMin", fmtN(p.qMin))}${campo("Quota massima", "qMax", fmtN(p.qMax))}${campo("Quota media prevista", "quota", fmtN(p.quota))}<label class="ma-c"><small>Ogni giocata</small>${sel("partite", Object.entries(M.PARTITE), p.partite)}</label></div>
-      <label class="ma-chk"><input type="checkbox" data-cambia="ma-campo" data-k="prova" ${p.prova ? "checked" : ""}><span><b>Per prova</b>, senza soldi veri: i conti restano separati dai piani veri</span></label></div>
-    <div class="ma-tipi">${tipo("salvagente", "Con Salvagente", `Un piano solo, una giocata alla volta: ${p.k} prese su ${p.n}.${p.prot > 0 ? ` Con ${p.s} riprendi ${p.prot === 100 ? "la cassa" : `il ${percento(p.prot)} della cassa`}.` : ""}`,
+      <label class="ma-chk"><input type="checkbox" data-cambia="ma-campo" data-k="prova" ${p.prova ? "checked" : ""}><span><b>Per prova</b>, senza soldi veri: vale per tutti i tipi qui sotto, e i conti restano separati dai piani veri</span></label></div>
+    <div class="ma-tipi">${tipo("classico", "Normale", `Il Masaniello di sempre: ${p.k} prese su ${p.n} e raggiungi l'obiettivo, con meno prese perdi la cassa.`,
+    `${campo("Eventi", "n", p.n)}${campo("Prese per l'obiettivo", "k", p.k)}`, n && `${barra(`Obiettivo: ${euro(n.obiettivo)}`, n.preso)}${barra("Cassa persa", n.perso)}${righe(n)}`)}
+    ${tipo("salvagente", "Con Salvagente", `Un piano solo, una giocata alla volta: ${p.k} prese su ${p.n}.${p.prot > 0 ? ` Con ${p.s} riprendi ${p.prot === 100 ? "la cassa" : `il ${percento(p.prot)} della cassa`}.` : ""}`,
     `${campo("Eventi", "n", p.n)}${campo("Prese per l'obiettivo", "k", p.k)}${campo("Prese del Salvagente", "s", p.s)}${campo("Cassa protetta %", "prot", fmtN(p.prot, p.prot % 1 ? 1 : 0))}`,
     u && `${barra(`Obiettivo: ${euro(u.obiettivo)}`, u.preso)}${p.prot > 0 ? barra(`Salvagente: ${euro(u.salva)}`, u.salvo) : ""}${barra("Cassa persa", u.perso)}${righe(u)}`)}
     ${tipo("cassetti", "A cassetti", `La cassa divisa in ${p.tipi.length} piani corti e separati da ${euro(M.perCassetto({ ...p, tipo: "cassetti" }))}: ${p.ck} prese su ${p.cn} ciascuno. Se uno fallisce gli altri vanno avanti.`,
     `<label class="ma-c"><small>Cassetti</small>${sel("nc", [2, 3, 4].map((n) => [n, n]), p.tipi.length)}</label>${campo("Eventi", "cn", p.cn)}${campo("Prese", "ck", p.ck)}${p.tipi.map((t, i) => `<label class="ma-c"><small>Cassetto ${i + 1}</small>${sel(`tipo-${i}`, Object.entries(M.TIPI).map(([k, [n]]) => [k, n]), t)}</label>`).join("")}`,
-    c && `${barra(`In utile, fino a ${euro(c.obiettivo)}`, c.utile)}${barra(`Sotto ${euro(p.cassa)}, ma non a zero`, c.sotto)}${barra("Cassa persa", c.zero)}${righe(c)}`)}</div>
+    c && `${barra(`In utile, fino a ${euro(c.obiettivo)}`, c.utile)}${barra(`Sotto ${euro(p.cassa)}, ma non a zero`, c.sotto)}${barra("Cassa persa", c.zero)}${righe(c)}`)}
+    ${tipo("ciclo", "Ciclo progressivo", esc(CICLI[y.ciclo][1]),
+    `<label class="ma-c"><small>Tipo di ciclo</small>${sel("ciclo", Object.entries(CICLI).map(([k, [t]]) => [k, t]), y.ciclo)}</label>${campo(y.ciclo === "ladder" ? "Puntata base €" : "Un'unità €", "base", fmtN(y.base))}${y.ciclo === "ladder" ? campo("Vincite di fila", "passi", y.passi) : campo("Puntata massima €", "tetto", y.tetto ? fmtN(y.tetto) : "", 'placeholder="nessuna"')}${y.ciclo === "labouchere" ? campo("Sequenza", "seq", esc(y.seq)) : y.ciclo === "ladder" ? "" : campo("Utile da raggiungere €", "target", fmtN(y.target))}`,
+    z && `${barra("Ciclo riuscito", z.preso)}${barra("Ciclo perso", z.perso)}${voce("Se va male perdi in media", euro(z.perdita))}${voce("Prima puntata", euro(z.prima))}${y.ciclo === "ladder" ? voce("Se riesce guadagni", euro(y.base * (y.quota ** y.passi - 1))) : `${voce("Perdite di fila che regge", z.perdite.length)}<small class="muted">Puntate se perdi sempre: ${serie(z.perdite)}, in tutto ${euro(z.rischio)}.</small>`}${scegli("ciclo") ? "" : `<small class="muted">Calcolato a quota ${fmtN(y.quota)}.</small>`}`)}</div>
     ${e ? `<div class="giallo">${e}</div>` : ""}
-    <div class="ma-az"><span class="muted">Le probabilità partono dalla quota media, non dalle percentuali dei pronostici: è un conto prudente. Il Masaniello divide il rischio, non crea guadagno.</span><button type="button" class="primario" data-az="ma-crea" ${e || occupato ? "disabled" : ""}>Crea il piano</button></div>`;
+    <div class="ma-az"><span class="muted">Le probabilità partono dalla quota media, non dalle percentuali dei pronostici: è un conto prudente. Masaniello e cicli spostano il rischio, non creano guadagno. Fibonacci, D'Alembert e Labouchère vincono spesso poco e ogni tanto perdono molto.</span><button type="button" class="primario" data-az="ma-crea" ${e || occupato ? "disabled" : ""}>Crea il piano</button></div>`;
 }
 
 // --- colonna dei conti -------------------------------------------------------------------------
@@ -133,8 +155,8 @@ function htmlLato(p, k) {
   const blocco = (titolo, l) => { if (!l.length) return ""; const x = somma(l), n = l.filter((y) => y.chiuso).length; return `<section><h3>${titolo}</h3><b class="ma-tot">${euro(x.cassa)}</b><p class="${tinta(x.utile)}">${segno(x.utile)}${n ? `, ${plur(n, "piano chiuso compreso", "piani chiusi compresi")}` : ""}</p>${x.giocato ? voce("Giocato in tutto", euro(x.giocato)) + voce("Resa", `${x.utile > 0 ? "+" : ""}${fmtN((x.utile / x.giocato) * 100, 1)}%`.replace("-", "−"), tinta(x.utile)) : ""}</section>`; };
   let fine = "";
   if (p && !k.finito) {
-    const s = k.cassetti[0], f = p.tipo === "cassetti" ? M.finaliCassetti(k) : M.finali(k.r, s.i, s.w);
-    fine = `<section><h3>Come può finire</h3>${p.tipo === "cassetti" ? `${barra("In utile", f.utile)}${barra(`Sotto ${euro(k.versato)}, ma non a zero`, f.sotto)}${barra("Cassa persa", f.zero)}` : `${s.obiettivo === null ? "" : barra(`Obiettivo: ${euro(s.obiettivo)}`, f.preso)}${k.r.salva > 0 ? barra(`Salvagente: ${euro(s.salva)}`, f.salvo) : ""}${barra("Cassa persa", f.perso)}`}<p class="nota">Calcolato con la quota media di ${fmtN(p.quota)}.</p></section>`;
+    const s = k.cassetti[0], f = s.ciclo ? finaliCiclo(p, s.ciclo) : p.tipo === "cassetti" ? M.finaliCassetti(k) : M.finali(k.r, s.i, s.w);
+    fine = `<section><h3>Come può finire</h3>${s.ciclo ? `${barra("Ciclo riuscito", f.preso)}${barra("Ciclo perso", f.perso)}${voce("Se va male, il ciclo chiude in media a", segno(-f.perdita))}` : p.tipo === "cassetti" ? `${barra("In utile", f.utile)}${barra(`Sotto ${euro(k.versato)}, ma non a zero`, f.sotto)}${barra("Cassa persa", f.zero)}` : `${s.obiettivo === null ? "" : barra(`Obiettivo: ${euro(s.obiettivo)}`, f.preso)}${k.r.salva > 0 ? barra(`Salvagente: ${euro(s.salva)}`, f.salvo) : ""}${barra("Cassa persa", f.perso)}`}<p class="nota">Calcolato con la quota media di ${fmtN(p.quota)}.</p></section>`;
   }
   const avv = p ? `<section><h3>Avvisami quando</h3>${[["perdita", "Perdo più del", "del versato"], ["puntata", "La puntata supera il", "della cassa"]].map(([n, t, d]) => `<label class="ma-v"><span>${t}</span><span><input inputmode="decimal" autocomplete="off" data-cambia="ma-avviso" data-k="${n}" value="${p.avvisi?.[n] ?? ""}" placeholder="no" aria-label="${t}, in percentuale ${d}"> % ${d}</span></label>`).join("")}</section>
     <section><h3>Il piano</h3>${voce("Giocate", M.PARTITE[p.partite])}${voce("Quote", `da ${fmtN(p.qMin)} a ${fmtN(p.qMax)}`)}<div class="ma-b"><button type="button" data-az="ma-nome">Rinomina</button><button type="button" data-az="ma-chiudi">Chiudi il piano</button></div></section>` : "";
@@ -152,7 +174,7 @@ export function renderMasaniello(forza = false) {
   if (state.caricamento && !piani().length) { box.innerHTML = scheletro(); return; }
   const p = attivo(), k = p && conti(p);
   const schede = aperti().map((x) => { const u = conti(x).utile; return `<button type="button" role="tab" class="${x === p ? "on" : ""}" aria-selected="${x === p}" data-az="ma-piano" data-v="${x.id}"><b>${esc(x.nome)}</b><small>${x.prova ? "prova · " : ""}${segno(u)}</small></button>`; }).join("");
-  box.innerHTML = `<div class="intestazione"><h2>Masaniello</h2></div><div class="ma-schede" role="tablist" aria-label="Piani">${schede}${aperti().length < M.MAX_PIANI ? `<button type="button" role="tab" class="${p ? "" : "on"}" aria-selected="${!p}" data-az="ma-piano" data-v="nuovo"><b>+ Nuovo piano</b></button>` : ""}</div>
+  box.innerHTML = `<div class="intestazione"><h2>Masaniello e cicli</h2></div><div class="ma-schede" role="tablist" aria-label="Piani">${schede}${aperti().length < M.MAX_PIANI ? `<button type="button" role="tab" class="${p ? "" : "on"}" aria-selected="${!p}" data-az="ma-piano" data-v="nuovo"><b>+ Nuovo piano</b></button>` : ""}</div>
     <div class="ma-w"><div class="ma-due"><div class="ma-corpo">${!p ? htmlNuovo() : p.tipo === "cassetti" ? htmlCassetti(p, k) : htmlUnico(p, k)}</div><aside class="ma-lato si-ri">${htmlLato(p, k)}</aside></div></div>`;
 }
 const ridisegna = () => {
@@ -194,19 +216,25 @@ export async function annotaMasaniello() {
 azioni["ma-piano"] = (d) => { st.piano = d.v; tutte = false; ridisegna(); };
 azioni["ma-tutte"] = () => { tutte = !tutte; ridisegna(); };
 cambi["ma-campo"] = (d, el) => {
-  const p = base(), k = d.k;
+  const p = base(), k = d.k, prima = st.nuovo.perCicli;
   if (k === "tipo") p.tipo = el.value;
   else if (k === "prova") p.prova = el.checked;
   else if (k === "nc") p.tipi = [...p.tipi, "libero", "libero"].slice(0, Number(el.value));
   else if (k.startsWith("tipo-")) p.tipi = p.tipi.map((t, i) => (i === Number(k.slice(5)) ? el.value : t));
+  else if (k === "ciclo" || k === "seq") p[k] = el.value.trim();
+  else if (k === "tetto") p.tetto = importo(el.value) || 0;
   else p[k] = k === "cassa" ? importo(el.value) : num(el.value);
-  st.nuovo = p;
+  // le quote scritte valgono per i cicli o per il Masaniello, secondo il tipo scelto in quel momento
+  if (st.nuovo.tipo === "ciclo") {
+    const { qMin, qMax, quota } = p, m = { ...M.BASE, ...st.nuovo };
+    st.nuovo = { ...p, qMin: m.qMin, qMax: m.qMax, quota: m.quota, perCicli: { qMin, qMax, quota } };
+  } else st.nuovo = { ...p, perCicli: prima };
   setTimeout(ridisegna); // il fuoco passa prima alla casella dopo
 };
 azioni["ma-crea"] = async () => {
   const p = base();
   if (M.controlla(p)) return;
-  const n = M.nuovoPiano(p, M.nomeLibero(p.tipo, piani()));
+  const n = M.nuovoPiano(p, M.nomeLibero(p.tipo, piani(), M.nomeBase(p)));
   if (await scrivi((l) => (l.filter((x) => !x.chiuso).length < M.MAX_PIANI ? [...l, n] : l), `nuovo piano ${n.nome}`, "Piano creato")) { st.piano = n.id; ridisegna(); scrollTo(0, 0); }
 };
 cambi["ma-scegli"] = (d, el) => { const v = el.type === "radio" ? d.k : el.value; if (v) scelte[chi(attivo(), d.c)] = v; ridisegna(); };
@@ -232,10 +260,10 @@ azioni["ma-gioca"] = async (d) => {
 azioni["ma-esito"] = (d) => scrivi(suPiano(attivo().id, (p) => M.conEsito(p, d.id, d.v)), "esito", `Segnata: ${ESITI[d.v].toLowerCase()}`);
 cambi["ma-riesito"] = (d, el) => scrivi(suPiano(attivo().id, (p) => M.conEsito(p, d.k, el.value)), "esito corretto", "Esito cambiato: i conti sono ricalcolati");
 azioni["ma-togli"] = (d) => scrivi(suPiano(attivo().id, (p) => M.senzaGiocata(p, d.id)), "giocata annullata", "Giocata annullata");
-azioni["ma-riapri"] = (d) => scrivi(suPiano(attivo().id, (p) => M.riapri(p, Number(d.c), state.indiceEsiti)), "cassetto riaperto", "Cassetto riaperto");
+azioni["ma-riapri"] = (d) => scrivi(suPiano(attivo().id, (p) => M.riapri(p, Number(d.c), state.indiceEsiti)), "riaperto", attivo().tipo === "ciclo" ? "Ciclo ricominciato" : "Cassetto riaperto");
 azioni["ma-bankbet"] = (d) => {
   const p = attivo(), g = p.giocate.find((x) => x.id === d.id);
-  window.open(buildUrl({ ...slipParams(g.gambe, new Date(), g.euro), odds: g.o.toFixed(2), tags: "masaniello app", note: `Masaniello di Pronos, piano ${p.nome}` }), "_blank", "noopener");
+  window.open(buildUrl({ ...slipParams(g.gambe, new Date(), g.euro), odds: g.o.toFixed(2), tags: p.tipo === "ciclo" ? "ciclo app" : "masaniello app", note: `${p.tipo === "ciclo" ? "Ciclo" : "Masaniello"} di Pronos, piano ${p.nome}` }), "_blank", "noopener");
   scrivi(suPiano(p.id, (x) => M.segnaInviata(x, d.id)), "mandata a BankBet");
 };
 cambi["ma-avviso"] = (d, el) => { const v = num(el.value); scrivi(suPiano(attivo().id, (p) => ({ ...p, avvisi: { ...p.avvisi, [d.k]: v > 0 && v <= 100 ? v : null } })), "avvisi"); };

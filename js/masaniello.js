@@ -1,10 +1,11 @@
-// Masaniello con i pronostici dell'app: «Con Salvagente» (un piano solo, con un secondo traguardo che riprende la cassa) e
-// «A cassetti» (la cassa divisa in piani corti e separati). I piani stanno in masaniello.json nel repository dei dati, con
+// Masaniello con i pronostici dell'app: «Normale» (un obiettivo solo), «Con Salvagente» (un piano solo, con un secondo traguardo che riprende la cassa) e
+// «A cassetti» (la cassa divisa in piani corti e separati); piu' i cicli progressivi (js/cicli.js). I piani stanno in masaniello.json nel repository dei dati, con
 // una cassa loro: BankBet non c'entra, se non per le giocate che si scelgono di mandare anche li'.
 import { iniziata } from "./model.js";
 import { esitoGamba, esitoBolletta } from "./storico.js";
 import { gambaDa } from "./builder.js";
 import { gambaPulita } from "./slip.js";
+import { CICLI, inizio, avanza, puntataCiclo, finaliCiclo, sePerdiSempre, controllaCiclo } from "./cicli.js";
 
 export const FILE_MASANIELLO = "masaniello.json";
 export const MAX_PIANI = 6;
@@ -28,6 +29,12 @@ export const PARTITE = { 0: "1, 2 o 3 partite", 1: "Una partita", 2: "Due partit
 export const BASE = { partite: 0, tipo: "salvagente", cassa: 100, qMin: 1.5, qMax: 1.9, quota: 1.6, prova: true, n: 12, k: 7, s: 6, prot: 100, cn: 5, ck: 3, tipi: ["ou", "gol", "segni", "libero"],
   avvisi: { perdita: 40, puntata: 35 } };
 
+// Di partenza i cicli hanno quote intorno a 2: una vincita deve ridare quello che si e' perso prima. In media 1,85, perche' si propongono le piu'
+// probabili, vicine alla quota minima.
+export const BASE_CICLO = { qMin: 1.8, qMax: 2.2, quota: 1.85, ciclo: "ladder", base: 5, tetto: 40, target: 5, seq: "1-2-3", passi: 3 };
+const NOMI = { classico: "Normale", salvagente: "Con Salvagente", cassetti: "A cassetti" };
+export const nomeBase = (p) => (p.tipo === "ciclo" ? CICLI[p.ciclo][0] : NOMI[p.tipo]);
+
 // --- il calcolo --------------------------------------------------------------------------------
 // Puntate a passi di 5 centesimi (2,64 -> 2,65; 4,72 -> 4,70), mai piu' della cassa e mai zero.
 export function cinque(v, cassa = Infinity) {
@@ -38,6 +45,7 @@ export function cinque(v, cassa = Infinity) {
 // Regole di un piano corto o lungo: n eventi, k prese per l'obiettivo, s prese per il Salvagente (s = k: non c'e'),
 // salva = euro che il Salvagente ridà, q = quota media prevista.
 export const regole = (p) => (p.tipo === "cassetti" ? { n: p.cn, k: p.ck, s: p.ck, salva: 0, q: p.quota }
+  : p.tipo === "classico" ? { n: p.n, k: p.k, s: p.k, salva: 0, q: p.quota }
   : { n: p.n, k: p.k, s: p.prot > 0 ? p.s : p.k, salva: (p.cassa * p.prot) / 100, q: p.quota });
 
 // Quanto vale ogni punto del piano (i eventi giocati, w prese), a quota equa: [a, b] con valore = a x obiettivo + b x salvagente.
@@ -122,6 +130,7 @@ export const perCassetto = (p) => cent(p.cassa / quanti(p));
 
 // Anteprima di un piano nuovo: obiettivo, probabilita', prima puntata e la piu' alta possibile alla quota prevista.
 export function anteprima(p) {
+  if (p.tipo === "ciclo") { const l = sePerdiSempre(p); return { ...finaliCiclo(p), prima: puntataCiclo(p, inizio(p)), perdite: l, rischio: cent(l.reduce((a, x) => a + x, 0)) }; }
   const r = regole(p), cassa = perCassetto(p), t = tabella(r), { obiettivo } = valuta(r, cassa, 0, 0);
   const v = (i, w) => t[i][w][0] * obiettivo + t[i][w][1] * r.salva;
   let massima = 0;
@@ -138,12 +147,14 @@ export function controlla(p) {
   if (!(p.qMin > 1) || !(p.qMax >= p.qMin)) return "Controlla le quote: la minima sopra 1 e la massima non più bassa.";
   if (!(p.quota >= 1.05 && p.quota <= 10)) return "La quota media prevista deve stare fra 1,05 e 10.";
   if (!PARTITE[p.partite]) return "Scegli di quante partite è fatta ogni giocata.";
+  if (p.tipo === "ciclo") return controllaCiclo(p);
   if (p.tipo === "cassetti") {
     if (!intero(quanti(p), 2, 4)) return "I cassetti vanno da 2 a 4.";
     if (!intero(p.cn, 2, 10) || !intero(p.ck, 1, p.cn)) return "Ogni cassetto ha da 2 a 10 eventi, e le prese non possono essere di più.";
     return "";
   }
   if (!intero(p.n, 2, 30) || !intero(p.k, 1, p.n)) return "Gli eventi vanno da 2 a 30, e le prese non possono essere di più.";
+  if (p.tipo === "classico") return "";
   if (!(p.prot >= 0 && p.prot <= 100)) return "La cassa protetta va da 0 a 100%.";
   if (p.prot > 0 && !intero(p.s, 1, p.k - 1)) return "Le prese del Salvagente devono essere meno di quelle dell'obiettivo.";
   return "";
@@ -153,10 +164,12 @@ export function controlla(p) {
 const nuovoId = (ora) => `${ora.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 export function nuovoPiano(p, nome, ora = new Date(), id = nuovoId(ora)) {
   const comuni = { id, nome, tipo: p.tipo, creato: ora.toISOString(), cassa: cent(p.cassa), qMin: p.qMin, qMax: p.qMax, quota: p.quota, partite: p.partite, prova: !!p.prova, avvisi: { ...p.avvisi }, giocate: [], riaperti: [], chiuso: null };
+  if (p.tipo === "classico") return { ...comuni, n: p.n, k: p.k };
+  if (p.tipo === "ciclo") return { ...comuni, ciclo: p.ciclo, base: cent(p.base), tetto: p.tetto || 0, target: p.target, seq: p.seq, passi: p.passi };
   return p.tipo === "cassetti" ? { ...comuni, cn: p.cn, ck: p.ck, tipi: [...p.tipi] } : { ...comuni, n: p.n, k: p.k, s: p.s, prot: p.prot };
 }
 // Primo nome libero: "Con Salvagente", "Con Salvagente 2"...
-export function nomeLibero(tipo, piani, base = tipo === "cassetti" ? "A cassetti" : "Con Salvagente") {
+export function nomeLibero(tipo, piani, base = NOMI[tipo]) {
   const usati = new Set(piani.map((p) => p.nome));
   for (let i = 1; ; i++) { const n = i === 1 ? base : `${base} ${i}`; if (!usati.has(n)) return n; }
 }
@@ -173,19 +186,21 @@ const guadagno = (g) => (g.esito === "won" ? cent(g.euro * (g.pagata - 1)) : g.e
 // I conti di un piano dalle sue giocate. c = cassetto (0 nel piano unico), giro = quante volte e' stato riaperto.
 // Una partita rimborsata non conta come evento.
 export function conto(p, indice = new Map()) {
-  const r = regole(p), quota = perCassetto(p), riaperti = p.riaperti || [];
+  const r = p.tipo === "ciclo" ? null : regole(p), quota = perCassetto(p), riaperti = p.riaperti || [];
   const giocate = (p.giocate || []).map((g) => { const esiti = esitiGambe(g, indice); return { ...g, esiti, esito: esitoGiocata(g, indice), pagata: quotaPagata(g, esiti) }; });
   const cassetti = Array.from({ length: quanti(p) }, (_, c) => {
     const giro = riaperti.filter((x) => x.c === c).length, mie = giocate.filter((g) => g.c === c && (g.giro || 0) === giro);
     let cassa = quota, i = 0, w = 0;
     const fatte = [];
+    let ciclo = r ? null : inizio(p);
     for (const g of mie.filter((x) => x.esito)) {
       cassa = cent(cassa + guadagno(g));
-      if (g.esito !== "void") { i++; if (g.esito === "won") w++; }
+      if (g.esito !== "void") { i++; if (g.esito === "won") w++; if (ciclo) ciclo = avanza(p, ciclo, g.euro, guadagno(g)); }
       fatte.push({ ...g, dopo: cassa });
     }
-    const stato = fine(r, Math.min(i, r.n), w);
-    return { c, giro, tipo: p.tipi?.[c] || "libero", cassa, i, w, errori: i - w, stato, giocate: fatte, aperta: mie.find((g) => !g.esito) || null, ...valuta(r, cassa, Math.min(i, r.n), w) };
+    const comuni = { c, giro, tipo: p.tipi?.[c] || "libero", cassa, i, w, errori: i - w, giocate: fatte, aperta: mie.find((g) => !g.esito) || null };
+    if (ciclo) return { ...comuni, stato: ciclo.stato, ciclo };
+    return { ...comuni, stato: fine(r, Math.min(i, r.n), w), ...valuta(r, cassa, Math.min(i, r.n), w) };
   });
   const versato = cent(quota * cassetti.length + riaperti.reduce((a, x) => a + (x.nuovi || 0), 0));
   const utile = cent(giocate.reduce((a, g) => a + guadagno(g), 0)), cassa = cent(versato + utile);
@@ -193,6 +208,13 @@ export function conto(p, indice = new Map()) {
   const libera = Math.max(0, cent(cassa - cassetti.filter((x) => !x.stato).reduce((a, x) => a + x.cassa, 0)));
   const finito = cassetti.every((x) => x.stato), giocato = cent(giocate.filter((g) => g.esito && g.esito !== "void").reduce((a, g) => a + g.euro, 0));
   return { r, quota, elenco: giocate, versato, cassa, utile, libera, giocato, finito, cassetti, aperte: cassetti.filter((x) => x.aperta), rischio: cent(cassetti.reduce((a, x) => a + (x.aperta?.euro || 0), 0)) };
+}
+
+// La puntata del cassetto x alla quota scritta. In un ciclo non dipende dalla quota, ma da com'e' andata finora.
+export function prossima(p, k, x, quota) {
+  if (!x.ciclo) return puntata(k.r, x.cassa, x.i, x.w, quota);
+  const euro = puntataCiclo(p, x.ciclo);
+  return euro > 0 && quota > 1 ? { euro, tutto: false } : null;
 }
 
 // Come puo' finire un piano a cassetti da qui; i soldi dei giri gia' chiusi restano.

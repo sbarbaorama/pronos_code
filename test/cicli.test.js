@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo } from "../js/cicli.js";
+import { BASE, BASE_CICLO, nuovoPiano, conto, controlla, nuovaGiocata, conGiocata, conEsito, riapri, prossima, nomeLibero, nomeBase, regole } from "../js/masaniello.js";
+
+const ciclo = (x) => ({ ...BASE, ...BASE_CICLO, tipo: "ciclo", ...x });
+// Puntate e stato dopo una serie di V e P a quota 2.
+const serie = (p, t, q = 2) => { let s = inizio(p); const l = []; for (const e of t) { const x = puntataCiclo(p, s); l.push(x); s = avanza(p, s, x, e === "V" ? x * (q - 1) : -x); } return { l, s }; };
+
+test("Fibonacci: avanti di uno se perdi, indietro di due se vinci, chiuso all'obiettivo", () => {
+  const { l, s } = serie(ciclo({ ciclo: "fibonacci", base: 1, target: 1 }), "PPPPVV");
+  assert.deepEqual(l, [1, 1, 2, 3, 5, 2]);
+  assert.deepEqual([s.utile, s.stato, puntataCiclo(ciclo({ ciclo: "fibonacci", base: 1 }), s)], [0, "", 1]);
+  assert.equal(serie(ciclo({ ciclo: "fibonacci", base: 1, target: 1 }), "V").s.stato, "preso");
+});
+test("D'Alembert: un'unita' in piu' o in meno", () => assert.deepEqual(serie(ciclo({ ciclo: "dalembert", base: 2, target: 50 }), "PPVP").l, [2, 4, 6, 4]));
+test("Labouchere: primo piu' ultimo, finisce con la sequenza vuota", () => {
+  const { l, s } = serie(ciclo({ ciclo: "labouchere", base: 1, seq: "1,2,3" }), "PVV"); // 1-2-3-4 poi 2-3
+  assert.deepEqual([l, s.stato, s.utile], [[4, 5, 5], "preso", 6]);
+});
+test("Scalata: si rigioca l'incasso, una perdita la chiude", () => {
+  const p = ciclo({ ciclo: "ladder", base: 5, passi: 3 }), a = serie(p, "VVV", 1.9);
+  assert.deepEqual(a.l, [5, 9.5, 18.05]); assert.equal(a.s.stato, "preso");
+  const b = serie(p, "VP"); assert.deepEqual([b.s.stato, b.s.utile], ["perso", -5]);
+});
+test("si ferma quando la puntata supera il massimo o la cassa", () => {
+  const p = ciclo({ ciclo: "fibonacci", base: 5, tetto: 40 });
+  assert.deepEqual(sePerdiSempre(p), [5, 5, 10, 15, 25, 40]);
+  assert.equal(sePerdiSempre({ ...p, cassa: 50 }).length, 4);
+  assert.equal(serie(p, "PPPPPP").s.motivo, "tetto");
+});
+test("a quota equa il ciclo in media non guadagna", () => {
+  for (const c of ["ladder", "fibonacci", "dalembert", "labouchere"]) {
+    const p = ciclo({ ciclo: c, quota: 2 }), f = finaliCiclo(p), vinci = c === "ladder" ? 35 : c === "labouchere" ? 30 : 6;
+    assert.ok(Math.abs(f.preso * vinci - f.perso * f.perdita) < 2.5, `${c} ${JSON.stringify(f)}`);
+  }
+});
+test("impostazioni", () => {
+  for (const c of ["ladder", "fibonacci", "dalembert", "labouchere"]) assert.equal(controlla(ciclo({ ciclo: c })), "");
+  for (const x of [{ ciclo: "boh" }, { base: null }, { base: 200 }, { ciclo: "fibonacci", tetto: 2 }, { ciclo: "labouchere", seq: "" }, { passi: 0 }, { ciclo: "dalembert", target: null }, { ciclo: "labouchere", base: 15 }]) assert.notEqual(controllaCiclo(ciclo(x)), "", JSON.stringify(x));
+});
+
+let n = 0;
+const gioca = (p, esito, quota = 2) => {
+  const k = conto(p), x = k.cassetti[0], g = nuovaGiocata({ gambe: [{ partita: `C${++n} - D`, mercato: "1X2", selezione: "1", quando: "2026-12-29 20:45", prob: 55, quota }], quota, prob: 55 }, { giro: x.giro, euro: prossima(p, k, x, quota).euro }, new Date(2026, 11, 29), `c${n}`);
+  return conEsito(conGiocata(p, g), g.id, esito);
+};
+test("un piano a ciclo dai suoi pronostici: puntate, rimborso, fine e nuovo giro", () => {
+  let p = nuovoPiano(ciclo({ ciclo: "fibonacci" }), "F");
+  assert.equal(controlla(p), ""); assert.equal(p.prova, true);
+  p = gioca(gioca(gioca(p, "lost"), "void"), "lost");
+  let k = conto(p);
+  assert.deepEqual([k.cassa, prossima(p, k, k.cassetti[0], 2).euro], [90, 10]);
+  p = gioca(gioca(p, "won"), "won"); k = conto(p);
+  assert.deepEqual([k.cassa, k.finito, k.cassetti[0].stato], [105, true, "preso"]);
+  p = riapri(p, 0); k = conto(p);
+  assert.deepEqual([k.finito, k.versato, k.cassa, k.cassetti[0].giro, k.cassetti[0].cassa], [false, 100, 105, 1, 100]);
+});
+test("Masaniello normale: come il Salvagente senza Salvagente", () => {
+  const p = nuovoPiano({ ...BASE, tipo: "classico" }, "N");
+  assert.equal(controlla(p), ""); assert.deepEqual(regole(p), regole({ ...BASE, prot: 0 }));
+  const k = conto(p); assert.ok(Math.abs(k.cassetti[0].obiettivo - 137.2) < 0.1);
+  assert.equal(nomeLibero("classico", [{ nome: "Normale" }]), "Normale 2"); assert.equal(nomeBase(ciclo({ ciclo: "dalembert" })), "D'Alembert");
+});

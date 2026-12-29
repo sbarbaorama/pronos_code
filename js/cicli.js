@@ -1,0 +1,82 @@
+// Cicli progressivi, gli stessi di BankBet (bankbet/js/staking.js, cycleState): Scalata, Fibonacci, D'Alembert, Labouchère. Funzioni pure.
+// Un piano di tipo "ciclo" ha: ciclo, cassa (il budget), base (puntata base o valore di un'unita'), tetto (puntata massima, 0 = nessuno),
+// target (utile che chiude il ciclo), seq (sequenza della Labouchère), passi (vincite da concatenare nella Scalata).
+export const CICLI = {
+  ladder: ["Scalata", "Si parte dalla puntata base e a ogni vincita si rigioca tutto l'incasso. Una sola perdita chiude il ciclo e costa la puntata base."],
+  fibonacci: ["Fibonacci", "Dopo una perdita si va avanti di un passo nella serie 1-1-2-3-5-8, dopo una vincita si torna indietro di due. Si chiude quando l'utile arriva all'obiettivo."],
+  dalembert: ["D'Alembert", "Dopo una perdita la puntata sale di un'unità, dopo una vincita scende di un'unità. Sale più piano della Fibonacci."],
+  labouchere: ["Labouchère", "Si scrive una sequenza, per esempio 1-2-3, e si punta la somma del primo e dell'ultimo numero. Se vinci li togli, se perdi aggiungi in fondo le unità perse. Si chiude quando la sequenza è finita."],
+};
+const FIB = [1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597];
+export const sequenza = (t) => String(t ?? "").split(/[^0-9]+/).map(Number).filter((x) => x > 0);
+
+const somma = (l) => (l.length > 1 ? l[0] + l.at(-1) : l[0] || 0);
+const unita = (p, s) => (p.ciclo === "fibonacci" ? FIB[s.passo] : p.ciclo === "dalembert" ? s.livello : p.ciclo === "labouchere" ? somma(s.lista) : 1);
+// Quanto si punterebbe adesso, prima di arrotondare.
+const grezza = (p, s) => (p.ciclo === "ladder" ? s.montante : p.base * unita(p, s));
+
+// Passi di 5 centesimi; nella Scalata per difetto: non si puo' rigiocare piu' di quanto si e' incassato.
+const tondo = (p, v) => Math.round((p.ciclo === "ladder" ? Math.floor(v * 20 + 1e-6) : Math.round(v * 20 + 1e-9)) * 5) / 100;
+export const puntataCiclo = (p, s) => (s.stato ? 0 : tondo(p, grezza(p, s)));
+
+function ferma(p, s) {
+  const x = tondo(p, grezza(p, s));
+  if (p.ciclo === "ladder") return s;
+  if (p.tetto > 0 && x > p.tetto + 0.005) return { ...s, stato: "fermo", motivo: "tetto", mancata: x };
+  return x > p.cassa + s.utile + 0.005 ? { ...s, stato: "fermo", motivo: "cassa", mancata: x } : s;
+}
+export const inizio = (p) => ferma(p, { utile: 0, passo: 0, livello: 1, lista: sequenza(p.seq), montante: p.base, giocate: 0, stato: "", motivo: "" });
+
+// Lo stato dopo una giocata chiusa: euro puntati e utile (negativo se persa).
+export function avanza(p, s, euro, utile) {
+  if (s.stato) return s;
+  const vinta = utile > 0, n = { ...s, utile: Math.round((s.utile + utile) * 100) / 100, giocate: s.giocate + 1 };
+  if (p.ciclo === "ladder") {
+    n.montante = euro + utile;
+    if (!vinta) return { ...n, stato: "perso" };
+    return n.giocate >= p.passi ? { ...n, stato: "preso" } : n;
+  }
+  if (p.ciclo === "fibonacci") n.passo = vinta ? Math.max(0, s.passo - 2) : Math.min(s.passo + 1, FIB.length - 1);
+  else if (p.ciclo === "dalembert") n.livello = vinta ? Math.max(1, s.livello - 1) : s.livello + 1;
+  else {
+    n.lista = vinta ? s.lista.slice(1, -1) : [...s.lista, somma(s.lista)];
+    return n.lista.length ? ferma(p, n) : { ...n, stato: "preso" };
+  }
+  return n.utile >= p.target - 0.005 ? { ...n, stato: "preso" } : ferma(p, n);
+}
+
+// Le puntate se da qui in poi si perde sempre, fino a quando il ciclo si ferma.
+export function sePerdiSempre(p, s = inizio(p)) {
+  const l = [];
+  while (!s.stato && l.length < 40) { const e = puntataCiclo(p, s); l.push(e); s = avanza(p, s, e, -e); }
+  return l;
+}
+
+// Come puo' finire da qui, giocando sempre alla quota q con probabilita' 1/q (come il Masaniello): simulato, sempre con gli stessi numeri a caso.
+// perdita = quanto si perde in media quando non riesce.
+const PROVE = 3000, MAX_GIOCATE = 400;
+export function finaliCiclo(p, s = inizio(p), q = p.quota) {
+  if (p.ciclo === "ladder") { // una sola strada per riuscire: vincerle tutte
+    const v = s.stato === "preso" ? 1 : s.stato ? 0 : q ** -(p.passi - s.giocate);
+    return { preso: v, perso: 1 - v, perdita: p.base };
+  }
+  let seme = 12345, preso = 0, persi = 0, perdita = 0;
+  const caso = () => { seme = (seme + 0x6d2b79f5) | 0; let t = Math.imul(seme ^ (seme >>> 15), 1 | seme); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  for (let i = 0; i < PROVE; i++) {
+    let x = s;
+    while (!x.stato && x.giocate - s.giocate < MAX_GIOCATE) { const e = puntataCiclo(p, x); x = avanza(p, x, e, caso() < 1 / q ? e * (q - 1) : -e); }
+    if (x.stato === "preso") preso++; else { persi++; perdita -= x.utile; }
+  }
+  return { preso: preso / PROVE, perso: persi / PROVE, perdita: persi ? perdita / persi : 0 };
+}
+
+export function controllaCiclo(p) {
+  if (!CICLI[p.ciclo]) return "Scegli il tipo di ciclo.";
+  if (!(p.base >= 0.05 && p.base <= p.cassa)) return "La puntata base deve essere almeno 0,05 € e non più della cassa.";
+  if (!(p.tetto === null || p.tetto === 0 || p.tetto >= p.base)) return "La puntata massima non può essere più bassa della base.";
+  if (p.ciclo === "labouchere" && (!sequenza(p.seq).length || sequenza(p.seq).length > 20)) return "Scrivi la sequenza, per esempio 1-2-3.";
+  if (p.ciclo === "ladder" && !(Number.isInteger(p.passi) && p.passi >= 1 && p.passi <= 20)) return "Le vincite da concatenare vanno da 1 a 20.";
+  if (["fibonacci", "dalembert"].includes(p.ciclo) && !(p.target > 0)) return "Scrivi l'utile da raggiungere.";
+  if (inizio(p).stato) return "La prima puntata supera già la cassa o la puntata massima: abbassa la base.";
+  return "";
+}
