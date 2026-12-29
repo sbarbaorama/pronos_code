@@ -59,6 +59,14 @@ export function esitoGol(mercato, selezione, [c, o], pt = null) {
   if (mg) return dice(c + o >= Number(mg[1]) && c + o <= Number(mg[2]));
   if (/^\d+-\d+$/.test(s)) return dice(s === `${c}-${o}`);
   if (s.includes(" / ")) { const g = s.split(" / "); return dice(g.includes(`${c}-${o}`) || (g.includes("Altro") && Math.max(c, o) > 4)); }
+  const sq = /^(Casa|Ospite) (segna|over 1\.5)$/.exec(s);
+  if (sq) return dice((sq[1] === "Casa" ? c : o) > (sq[2] === "segna" ? 0 : 1));
+  const co = /^(1X|X2|1|2) (\+ Over 1\.5|vince di 2\+|rimborso se pari)$/.exec(s);
+  if (co) {
+    const d = co[1].includes("1") ? c - o : o - c;
+    if (co[2][0] === "+") return dice((co[1].length > 1 ? d >= 0 : d > 0) && c + o > 1);
+    return co[2][0] === "v" ? dice(d > 1) : d === 0 ? "void" : dice(d > 0);
+  }
   const ou = /^(Over|Under) (\d+(?:\.\d+)?)( 1T)?$/.exec(s);
   if (!ou || (ou[3] && !pt)) return null;
   const tot = ou[3] ? pt[0] + pt[1] : c + o;

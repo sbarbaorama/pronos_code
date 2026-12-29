@@ -11,7 +11,7 @@ import { posizioniSquadre } from "./classifiche.js";
 import { sameLeg, legFromRow } from "./slip.js";
 import { dateColumn } from "./model.js";
 import { FAVORITE } from "./favorite.js";
-import { OVER_UNDER, MULTI, mercatoMulti } from "./mercati.js";
+import { OVER_UNDER, MULTI, SQUADRA, COMBO, COLONNE_SQUADRA, COLONNE_COMBO, mercatoMulti } from "./mercati.js";
 import { METRICHE, chiaveDati, quotaDati } from "./dati.js";
 
 // Scelte come oggetti, dalle colonne della sezione (lette per nome).
@@ -203,6 +203,15 @@ const ADATTATORI = {
   calcio_primo_tempo: ["Primo tempo", "Calcio", (g, r) => [calcolata(g, r, "Primo tempo")]],
   calcio_esatto: ["Risultato esatto", "Calcio", (g, r) => [calcolata(g, r, "Risultato esatto")]],
   [MULTI]: ["Risultato esatto multi esiti", "Calcio", (g, r) => [calcolata(g, r, mercatoMulti(g(r, "Multi esiti")))]],
+  // la prima e' la scelta mostrata nella riga, le altre servono in «Crea bolletta»
+  [SQUADRA]: ["Squadra segna", "Calcio", (g, r) => {
+    const l = ["Casa segna", "Ospite segna"].map((selezione, i) => { const prob = num(g(r, COLONNE_SQUADRA[i])); return { ...luogo(g, r), mercato: "Squadra segna", selezione, prob, equa: equaDi(prob) }; });
+    return g(r, "Scelta") === "Ospite segna" ? l.reverse() : l;
+  }],
+  [COMBO]: ["Combo e handicap", "Calcio", (g, r) => [calcolata(g, r, "Combo"), ...[["Combo", "+ Over 1.5"], ["Handicap gol", "vince di 2+"], ["Rimborso se pari", "rimborso se pari"]].map(([mercato, x], i) => {
+    const prob = num(g(r, COLONNE_COMBO[i + 1]));
+    return { ...luogo(g, r), mercato, selezione: `${g(r, "Segno")} ${x}`, prob, equa: equaDi(prob) };
+  })]],
   calcio_corner: ["Corner", "Calcio", (g, r) => ["Over", "Under"].filter((k) => g(r, k)).map((k) => ({ ...luogo(g, r), mercato: "Corner", selezione: g(r, k),
     prob: num(g(r, `Prob. ${k.toLowerCase()} %`)), equa: equaDi(g(r, `Prob. ${k.toLowerCase()} %`)) }))],
   volley_set: ["Pallavolo: set", "Pallavolo", (g, r) => [
@@ -221,7 +230,7 @@ const ADATTATORI = {
 };
 
 // Fonti dei mercati calcolati dall'app (e dei corner): lo storico degli esiti della VM non li copre.
-export const FONTI_SENZA_STORICO = new Set(["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_over", "calcio_primo_tempo", "calcio_esatto", MULTI, "calcio_corner", "volley_set", "basket_handicap"]
+export const FONTI_SENZA_STORICO = new Set(["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_over", "calcio_primo_tempo", "calcio_esatto", MULTI, SQUADRA, COMBO, "calcio_corner", "volley_set", "basket_handicap"]
   .map((id) => ADATTATORI[id][0]));
 
 const chiavePartita = (r) => `${r.sport}|${r.giorno}|${r.partita}`.toLowerCase();
@@ -255,7 +264,7 @@ export function sceltaDaRiga(sec, riga, pool = []) {
   if (!scelte && sec.colonne.includes("Partita") && sec.colonne.includes("Selezione")) {
     scelte = poolFromSection({ colonne: sec.colonne, righe: [riga] }).map((r) => ({ ...r, sport: r.sport || NOME_SPORT[sec.sport] || "", fonti: [sec.titolo] }));
   }
-  let r = sec.id === "calcio_over15" ? scelte?.[0] : scelte && [...scelte].sort((a, b) => (b.prob ?? -1) - (a.prob ?? -1))[0];
+  let r = ["calcio_over15", SQUADRA, COMBO].includes(sec.id) ? scelte?.[0] : scelte && [...scelte].sort((a, b) => (b.prob ?? -1) - (a.prob ?? -1))[0];
   if (!r) {
     const l = legFromRow(sec.titolo, sec.colonne, riga), di = dateColumn(sec.colonne);
     const quando = di >= 0 ? String(riga[di] ?? "").replace("T", " ") : "";
