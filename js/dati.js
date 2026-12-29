@@ -28,6 +28,10 @@ export const chiaveDati = (giorno, partita) => `${giorno}|${String(partita).trim
 const QUOTE = { "1": "Q.1", X: "Q.X", "2": "Q.2", "1X": "Q.1X", X2: "Q.X2", "12": "Q.12", Goal: "Q.GG", "No Goal": "Q.NG",
   "Over 1.5": "Q.O1.5", "Over 2.5": "Q.O2.5", "Over 3.5": "Q.O3.5", "Under 1.5": "Q.U1.5", "Under 2.5": "Q.U2.5", "Under 3.5": "Q.U3.5" };
 
+// Quote su una squadra: stesse chiavi di betting_max (betwin/odds.py, core/mercati.py).
+const SQUADRE = { S1: "Casa segna", S2: "Ospite segna", D1: "Casa over 1.5", D2: "Ospite over 1.5", H1: "1 vince di 2+", H2: "2 vince di 2+",
+  P1: "1 rimborso se pari", P2: "2 rimborso se pari", R1: "1 + Over 1.5", R2: "2 + Over 1.5" };
+
 // La cella Q.altre ("E1-0=7;T+0.5=1.33;C+6.5=1.2": risultato esatto, gol del primo tempo, corner) come
 // {selezione come nell'app: quota}: "1-0", "Over 0.5 1T", "Under 13.5 corner".
 export function quoteAltre(cella) {
@@ -35,7 +39,8 @@ export function quoteAltre(cella) {
   for (const parte of String(cella ?? "").split(";")) {
     const [k, v] = parte.split("="), q = num(v);
     if (!k || !(q > 1)) continue;
-    if (k[0] === "E") out[k.slice(1)] = q;
+    if (SQUADRE[k]) out[SQUADRE[k]] = q;
+    else if (k[0] === "E") out[k.slice(1)] = q;
     else if ((k[0] === "T" || k[0] === "C") && k.length > 2) out[`${k[1] === "+" ? "Over" : "Under"} ${k.slice(2)} ${k[0] === "T" ? "1T" : "corner"}`] = q;
   }
   return out;

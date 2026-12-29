@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { sezioniCalcio, comboFavorita, griglia, SQUADRA, COMBO } from "../js/mercati.js";
 import { sezioneVoce, esitiFasce, VOCI } from "../js/linee.js";
 import { buildPool, sceltaDaRiga } from "../js/builder.js";
+import { parseDati } from "../js/dati.js";
 import { esitoGol } from "../js/live.js";
 
 // la stessa partita e gli stessi numeri nel test di betting_max (tests/test_mercati.py)
@@ -39,4 +40,12 @@ test("fasce: il rimborso se pari conta solo le partite non pareggiate", () => {
   const r = (p, esito) => ["mercati", "singola", "Calcio", "", "2027-01-02", "A - B", "L", [["rimborso", "Rimborso se pari", "1 rimborso se pari", p, null, esito, ""], ["segna_c", "Squadra segna", "Casa segna", 80, null, esito === 1 ? 1 : 0, ""]]];
   const e = esitiFasce([{ righe: [r(70, 1), r(70, 2), r(66, 0)] }]);
   assert.deepEqual([e["Rimborso se pari"][0], e["Casa segna"][0]], [[2, 1], [3, 1]]);
+});
+
+test("quote Bet365 sulle squadre: nelle voci e in «Crea bolletta»", () => {
+  const dati = { ...DATI, colonne: [...DATI.colonne, "Q.altre"], righe: [[...DATI.righe[0], "E1-0=7;S1=1.08;S2=2.4;D1=1.4;H1=1.5;P1=1.03;R1=1.3"]] };
+  const v = (id, nome) => { const s = sezioneVoce(trova(id), dati, nome); return s.righe[0][s.colonne.indexOf("Quota")]; };
+  assert.deepEqual([v(SQUADRA, "Ospite segna"), v(SQUADRA, "Ospite over 1.5"), v(COMBO, "Favorita + Over 1.5"), v(COMBO, "Favorita di 2+ gol"), v(COMBO, "Rimborso se pari")], [2.4, "", 1.3, 1.5, 1.03]);
+  const pool = buildPool([trova(SQUADRA), trova(COMBO)], new Map(), {}, new Map(), parseDati(dati));
+  assert.deepEqual(pool.filter((r) => r.quota).map((r) => [r.selezione, r.quota]).sort(), [["1 + Over 1.5", 1.3], ["1 rimborso se pari", 1.03], ["1 vince di 2+", 1.5], ["Casa segna", 1.08], ["Ospite segna", 2.4]]);
 });
