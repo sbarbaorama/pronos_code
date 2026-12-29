@@ -217,7 +217,7 @@ export function formatCell(col, value) {
 
 const LABELS = { date: "Data", data: "Data", league: "Lega", league_name: "Lega", home: "Casa", home_team: "Casa",
   away: "Ospite", away_team: "Ospite", favorite_team: "Favorita", favorite_prob: "Prob. fav.", favorite: "Fav.",
-  "corner fatti casa": "Fatti casa", "corner subiti casa": "Subiti casa", "corner fatti ospite": "Fatti osp.", "corner subiti ospite": "Subiti osp." };
+  "gol ospite": "Gol osp.", "corner fatti casa": "Fatti casa", "corner subiti casa": "Subiti casa", "corner fatti ospite": "Fatti osp.", "corner subiti ospite": "Subiti osp." };
 
 export function label(col) {
   const k = String(col).toLowerCase();

@@ -937,3 +937,9 @@ td.date .live{display:table}
 @media(max-width:700px){.ma-schede{flex-wrap:nowrap;overflow-x:auto}.ma-schede button{flex:none}.ma-p label input,.ma-due-c input,.ma-c input,.ma-v input{font-size:16px;min-height:42px}}
 /* con sette voci le icone non ci stanno sul tablet in verticale */
 @media(min-width:701px) and (max-width:900px){.rubriche .ico{display:none}}
+
+/* Over / Under, una linea: fasce di probabilita' e etichetta TOP */
+tr.fascia th{position:static;background:var(--velo);padding:8px 10px;text-align:left;font:800 14px var(--testo);color:var(--ink);text-transform:none;letter-spacing:0}
+h3.fascia{background:var(--velo);padding:8px 10px;font-size:15px;margin:0}.fascia small{margin-left:6px;font-weight:500}
+.bol.bol-top{background:var(--vinto);border-color:var(--vinto);color:var(--card);margin-left:4px}td small>.bol.bol-top{margin-left:0}.gol-att{display:block;margin-top:2px}
+.una-riga{white-space:nowrap}

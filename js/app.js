@@ -33,7 +33,7 @@ import { caricaPiani, inAttesa } from "./masaniello.js";
 
 const VISTE = { oggi: renderOggi, sezione: renderSezione, costruttore: renderCostruttore, masaniello: renderMasaniello, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
 const STRUMENTI = [["oggi", "oggi", "Oggi"], ["costruttore", "crea", "Crea bolletta"], ["masaniello", "masaniello", "Masaniello"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
-// Titolo di una sezione senza lo sport davanti ("Pallavolo: giocate piu' probabili" -> "Giocate più probabili").
+// Titolo di una sezione senza lo sport davanti ("Pallavolo: favorite del giorno" -> "Favorite del giorno").
 const titoloBreve = (s) => s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/\bpiu'/g, "più").replace(/^./, (c) => c.toUpperCase());
 const SPORT = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
 const ICO_SPORT = { calcio: "calcio", basket: "basket", volley: "volley", misto: "misto" };
@@ -48,7 +48,7 @@ function ricalcola() {
   const adesso = new Date(), extra = { basket: state.class2.basket.mappa, volley: state.class2.volley.mappa };
   const vm = conProbabilitaUniche(buildSections(state.feed, state.pron)); // calcio: le stesse probabilita' dappertutto
   // mercati calcolati dall'app (doppia chance, multigol, under, primo tempo, esatto, set, handicap) dai numeri della VM
-  const costruite = conSegni(conMercati(vm));
+  const costruite = conSegni(conMercati(vm)).map((s) => (s.id === "volley_giocate" ? { ...s, titolo: "Pallavolo: favorite del giorno" } : s));
   // calcio: il campionato con bandiera e sigla del paese, come nelle scelte
   const intere = conOverUnder(decoraLeghe(costruite, indicePaesi(parseClassifiche(costruite.find((s) => s.id === "classifiche")))));
   state.leghe = leghePartite(intere);

@@ -101,11 +101,12 @@ export const metriche = (r) => `<span class="metr"><span class="m"><small>Prob.<
 // multipla. Tutto il resto (bollini, storico, valore, dati delle sezioni, altri mercati) e' nella scheda della partita,
 // che si apre toccando la riga.
 export const bolliniHtml = (r) => { const b = bollini(r); return b.length ? `<div class="bollini">${b.map(([k, t]) => `<span class="bol ${k}">${esc(t)}</span>`).join("")}</div>` : ""; };
+export const BOLLO_TOP = ' <span class="bol bol-top">TOP</span>'; // Over / Under: fra le piu' probabili della linea (linee.js)
 export function cardScelta(r, extra = "", spiega = false, pos = 0) {
   return `<article class="sc riga-p ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label>${pos ? `<span class="sc-pos" title="Posizione ${pos}">${pos}</span>` : ""}<div class="sc-c">
     <div class="sc-m"><span>${ICONE[r.sport] || ""} ${quandoLive(r)}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}</div>
-    <div class="sc-s"><span class="sc-pk"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b> <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><b>${fmtPct(r.prob)}</b><span class="q">${quotaOEqua(r)}</span></span></div>${extra}</div></article>`;
+    <div class="sc-s"><span class="sc-pk"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b>${r.top ? BOLLO_TOP : ""} <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><b>${fmtPct(r.prob)}</b><span class="q">${quotaOEqua(r)}</span></span></div>${extra}</div></article>`;
 }
 
 // Riga della classifica dei consigli (Oggi su schermo largo): una riga per scelta, cifre in colonna.

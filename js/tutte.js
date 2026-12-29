@@ -99,6 +99,35 @@ export function conTutteVolley(lista, sec) {
   return lista;
 }
 
+// Colonne in piu' (bottone «Colonne»), dalle sezioni che non sono nel menu: [sezione, [colonna, campo o funzione]...].
+const pct100 = (c) => (o) => { const n = num(o[c]); return n === null ? "" : Math.round((n <= 1 ? n * 100 : n) * 10) / 10; };
+const uguali = (...cc) => cc.map((c) => [c, (o) => o[c] ?? ""]);
+const DA_SEZIONI = {
+  basket: [
+    ["basket_handicap", uguali("Handicap", "Prob. handicap %", "Quota handicap", "Scarto previsto", "Punti squadra", "Prob. punti %", "Punti casa", "Punti ospite")],
+    ["basket_linee_alt", [["Linea over", (o) => o.alt_over_line ?? ""], ["Prob. linea over %", pct100("alt_over_p")], ["Linea under", (o) => o.alt_under_line ?? ""], ["Prob. linea under %", pct100("alt_under_p")]]]],
+  volley: [
+    ["volley_set", uguali("Handicap", "Prob. handicap %", "Totale set", "Prob. totale %", "Prob. 3-0 %", "Prob. 3-1 %", "Prob. 3-2 %", "Prob. 2-3 %", "Prob. 1-3 %", "Prob. 0-3 %", "Prob. over 3.5 set %", "Prob. set casa %")],
+    ["volley_quote_basse", [["Squadra a quota bassa", (o) => o.team ?? ""], ["Quota bassa", (o) => o.odd ?? ""]]]],
+};
+export const colonneAggiunte = (sport) => (DA_SEZIONI[sport] || []).flatMap(([, cc]) => cc.map(([c]) => c));
+// Per ogni partita i valori delle colonne in piu': stessa partita per nome o, con i nomi scritti in un altro modo, per
+// giorno, orario e prima parola delle squadre.
+function conAggiunte(sport, sections, lista) {
+  const larga = (p) => `${chiaveLarga(p)}|${String(p.quando ?? "").slice(0, 16)}`;
+  const fonti = (DA_SEZIONI[sport] || []).map(([id, cc]) => {
+    const esatte = new Map(), larghe = new Map(), sec = sections.find((s) => s.id === id);
+    for (const r of sec?.righe || []) {
+      const o = Object.fromEntries(sec.colonne.map((k, i) => [k, r[i]])), casa = o.home_team ?? o.home, osp = o.away_team ?? o.away;
+      esatte.set(chiave(o.date, casa, osp), o);
+      larghe.set(larga({ quando: o.date, giorno: String(o.date).slice(0, 10), partita: `${casa} - ${osp}` }), o);
+    }
+    return { cc, trova: (p) => esatte.get(chiave(p.quando, ...squadre(p.partita))) || larghe.get(larga(p)) };
+  });
+  for (const p of lista) p.extra = Object.fromEntries(fonti.flatMap(({ cc, trova }) => { const o = trova(p); return cc.map(([c, f]) => [c, o ? f(o) : ""]); }));
+  return lista;
+}
+
 // sections = sezioni gia' con bandiere e posizioni; partite = partite(pool) dell'app; cl = classifiche (vedi rigaClassifica).
 // Torna [{quando, giorno, lega, partita, ref, cl: {c, o}, v: {campo: valore}, stima: Set(campi calcolati), pron, vinc, ou}].
 export function tuttePartite(sport, sections, partite, cl = {}) {
@@ -150,7 +179,7 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
   const bf = sport === "basket" ? indice(per("basket_favorite"), "home_team", "away_team", "date") : new Map();
   const lista = unisci(partite.filter((p) => p.sport === nome));
   if (sport === "volley") conTutteVolley(lista, per("volley_tutte"));
-  return lista.map((p) => {
+  return conAggiunte(sport, sections, lista.map((p) => {
     const [c, o] = squadre(p.partita), v = {}, stima = new Set(), m = p.modello;
     const vincenti = p.scelte.filter((s) => /testa a testa|vincente/i.test(s.mercato || ""));
     // la vincente: la scelta piu' probabile; la quota del bookmaker anche da un'altra fonte sulla stessa squadra
@@ -192,5 +221,5 @@ export function tuttePartite(sport, sections, partite, cl = {}) {
     return { quando: p.quando, giorno: p.giorno, lega, partita: p.partita, ref: p.ref, v, stima, vinc, ou,
       pron: sport === "volley" ? vinc : daScelta(dellaVm(p.scelte)),
       cl: { c: rigaClassifica(cl, sport, lega, c, pos0.posC ?? null), o: rigaClassifica(cl, sport, lega, o, pos0.posO ?? null) } };
-  }).sort((a, b) => String(a.quando).localeCompare(String(b.quando)) || a.partita.localeCompare(b.partita));
+  }).sort((a, b) => String(a.quando).localeCompare(String(b.quando)) || a.partita.localeCompare(b.partita)));
 }
