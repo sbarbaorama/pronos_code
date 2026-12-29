@@ -30,11 +30,11 @@ export const VOCI = {
     voci: lati(["8.5", "9.5", "10.5"], (lato, l) => voce(`${lato} ${l}`, "Corner", `${lato} ${l} corner`, (d) => complementare(lato, num(d[`Prob. O${l} %`])), (d) => quoteAltre(d["Q.altre"])[`${lato} ${l} corner`] ?? null)),
     altre: ["Corner attesi", "Linea book", "Corner fatti casa", "Corner subiti casa", "Corner fatti ospite", "Corner subiti ospite"].map((c) => [c, dato(c)]) },
   [SQUADRA]: { scelte: "La più probabile", filtri: [], sotto: "Gol attesi", accese: ["Quota equa", "Gol attesi", "xG casa", "xG ospite"],
-    voci: ["Casa segna", "Ospite segna", "Casa over 1.5", "Ospite over 1.5"].map((s, i) => voce(s, "Squadra segna", s, (d) => num(d[COLONNE_SQUADRA[i]]))),
+    voci: ["Casa segna", "Ospite segna", "Casa over 1.5", "Ospite over 1.5"].map((s, i) => voce(s, "Squadra segna", s, (d) => num(d[COLONNE_SQUADRA[i]]), (d) => quoteAltre(d["Q.altre"])[s] ?? null)),
     altre: [...GOL, ...COLONNE_SQUADRA.map((c) => [c, dato(c)])] },
   [COMBO]: { scelte: "Favorita o X + Over 1.5", filtri: [], sotto: "Gol attesi", accese: ["Quota equa", "Gol attesi", "xG casa", "xG ospite"],
     voci: [["Favorita + Over 1.5", "Combo", (d) => `${d.Segno} + Over 1.5`], ["Favorita di 2+ gol", "Handicap gol", (d) => `${d.Segno} vince di 2+`], ["Rimborso se pari", "Rimborso se pari", (d) => `${d.Segno} rimborso se pari`]]
-      .map(([s, m, sel], i) => voce(s, m, s, (d) => num(d[COLONNE_COMBO[i + 1]]), undefined, sel)),
+      .map(([s, m, sel], i) => voce(s, m, s, (d) => num(d[COLONNE_COMBO[i + 1]]), (d) => quoteAltre(d["Q.altre"])[sel(d)] ?? null, sel)),
     altre: [...GOL, ...COLONNE_COMBO.map((c) => [c, dato(c)])] },
 };
 export const voceDi = (id, nome) => VOCI[id]?.voci.find((v) => v.nome === nome) || null;
