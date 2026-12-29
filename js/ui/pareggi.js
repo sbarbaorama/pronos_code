@@ -1,20 +1,21 @@
-// Crea bolletta, scheda «Pareggi»: le partite con la X piu' probabile, giocate in tutte le coppie possibili. A sinistra le partite e le coppie, a
+// Crea bolletta, scheda «Pareggi»: le partite con la X piu' probabile, giocate a gruppi di 2, 3, 4 o 5. A sinistra le partite e le colonne, a
 // destra i conti e l'invio a BankBet, dove diventano una scommessa sola.
 import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
+import { MIN_BOLLETTA } from "../girevole.js";
 import { buildUrl, pareggiParams } from "../bankbet.js";
 import { partiteSistema, MIN_SISTEMA } from "../sistema.js";
-import { QUANTI, X_MIN, pX, perX, adattaX, contiPareggi, testoPareggi } from "../pareggi.js";
+import { QUANTI, PER_COLONNA, X_MIN, pX, perX, adattaX, nomeGruppi, contiPareggi, testoPareggi } from "../pareggi.js";
 import { pct, euro, barra, pareggiAttivo } from "./sistema.js";
 
 const MIN = Math.min(...QUANTI), MAX = Math.max(...QUANTI), SOGLIA = `${Math.round(X_MIN * 100)}%`;
 // Quello che si ricorda nel browser. scelte = partite messe a mano, null = quelle consigliate; quote = {partita: quota X di Sisal};
-// euro = puntata di ogni coppia.
-const st = { n: 4, giorno: null, scelte: null, quote: {}, euro: 0.5, ...load("pronos.pareggi", {}) };
+// n = partite, k = partite in ogni colonna, euro = puntata di ogni colonna.
+const st = { n: 4, k: 2, giorno: null, scelte: null, quote: {}, euro: 0.5, ...load("pronos.pareggi", {}) };
 const salva = () => save("pronos.pareggi", st);
-let partite = [], calcolate = -1, cerca = "", elenco = false; // le partite ancora da giocare, dalla X piu' probabile
+let partite = [], calcolate = -1, cerca = "", elenco = false, tutte = false; // le partite ancora da giocare, dalla X piu' probabile
 
 function leggi() {
   if (calcolate !== state.calcolato) {
@@ -41,6 +42,9 @@ function giocate() {
 const mia = (m) => st.quote[m.ref] ?? null;
 const gambe = () => giocate().map((m) => ({ m, quota: mia(m) ?? m.es.X.q, stimata: !mia(m) }));
 
+// Partite in ogni colonna: mai piu' di quelle giocate.
+const perColonna = (n = giocate().length) => Math.min(st.k, Math.max(2, n));
+
 // --- pagina ------------------------------------------------------------------------------------
 const spunta = (m, dentro) => `<input type="checkbox" data-cambia="par-partita" data-k="${esc(m.ref)}" ${dentro ? "checked" : ""} aria-label="${esc(`Metti fra i pareggi ${m.partita}`)}">`;
 const ora = (m) => `<time title="${esc(nomeGiorno(m.giorno))}">${giornoAttivo() || giorni().length < 2 ? "" : `<small>${m.giorno.slice(8, 10)}/${m.giorno.slice(5, 7)}</small>`}${m.quando.slice(11, 16)}</time>`;
@@ -54,35 +58,37 @@ function htmlAltre() {
   const l = delGiorno().filter((m) => !dentro.has(m.ref) && (!q || `${m.partita} ${m.lega}`.toLowerCase().includes(q)));
   return l.map(altra).join("") || vuoto(q ? "Nessuna partita con questo nome." : "Nessun'altra partita.");
 }
-function htmlCoppie() {
-  const g = gambe(), c = contiPareggi(g, st.euro);
-  if (!c.coppie.length) return "";
-  return `<div class="gi-tb pa-co"><div class="gi-tt"><b>Le coppie: ${c.coppie.length}</b></div>
-    ${c.coppie.map(([a, b], n) => { const x = g[a], y = g[b]; return `<div class="pa-c"><span class="pa-n">${n + 1}</span><span class="pa-d"><span>${esc(x.m.partita)}</span><span>${esc(y.m.partita)}</span></span>
-      <span class="pa-v"><b>${euro(x.quota * y.quota * st.euro)}</b><small>quota ${fmtN(x.quota * y.quota)} · ${pct(pX(x.m) * pX(y.m))}</small></span></div>`; }).join("")}</div>`;
+const POCHE = 6; // colonne mostrate prima di «Mostra tutte»
+function htmlColonne() {
+  const g = gambe(), k = perColonna(g.length), l = contiPareggi(g, st.euro, k).colonne;
+  if (!l.length) return "";
+  const una = (c, n) => { const q = c.reduce((a, i) => a * g[i].quota, 1), p = c.reduce((a, i) => a * pX(g[i].m), 1);
+    return `<div class="pa-c"><span class="pa-n">${n + 1}</span><span class="pa-d">${c.map((i) => `<span>${esc(g[i].m.partita)}</span>`).join("")}</span><span class="pa-v"><b>${euro(q * st.euro)}</b><small>quota ${fmtN(q)} · ${pct(p)}</small></span></div>`; };
+  return `<div class="gi-tb pa-co"><div class="gi-tt"><b>Le colonne: ${l.length}</b>${l.length > POCHE ? `<button type="button" aria-expanded="${tutte}" data-az="par-tutte">${tutte ? "Mostra meno" : "Mostra tutte"}</button>` : ""}</div>${(tutte ? l : l.slice(0, POCHE)).map(una).join("")}</div>`;
 }
 export function htmlRiepilogoPareggi() {
   leggi();
-  const g = gambe(), c = contiPareggi(g, st.euro);
+  const g = gambe(), k = perColonna(g.length), c = contiPareggi(g, st.euro, k), sola = c.colonne.length === 1, min = sola ? MIN_BOLLETTA : MIN_SISTEMA;
   if (g.length < 2) return '<div class="si-ri"><h3>I tuoi pareggi</h3><p class="muted">Scegli almeno due partite.</p></div>';
-  const con = (k) => c.con[k] && `<div class="si-max"><span>Con ${k} pareggi<small>incasso totale</small></span><b>${euro(c.con[k][0]) === euro(c.con[k][1]) ? euro(c.con[k][0]) : `${euro(c.con[k][0])} – ${euro(c.con[k][1])}`}</b></div>`;
-  return `<div class="si-ri"><h3>I tuoi pareggi</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>€ a coppia<input inputmode="decimal" autocomplete="off" data-cambia="par-euro" value="${fmtN(st.euro)}"></label></div>
-    <p class="muted">${plur(g.length, "partita", "partite")}, ${plur(c.coppie.length, "coppia", "coppie")} di X</p>${c.spesa < MIN_SISTEMA - 1e-9 ? `<div class="giallo">Sotto i ${euro(MIN_SISTEMA)} minimi di Sisal per un sistema: metti almeno ${fmtN(Math.ceil((MIN_SISTEMA / c.coppie.length) * 100 - 1e-9) / 100)} € a coppia.</div>` : ""}
-    <h3>Quanto è probabile</h3>${barra("Vincere almeno una coppia", c.vincere)}${barra("Riprendere la spesa", c.riprendere)}
-    ${[2, 3].map(con).filter(Boolean).join("")}
+  const con = (x) => { const r = c.con[x]; return r && `<div class="si-max"><span>Con ${x} pareggi<small>probabilità ${pct(r.p)}</small></span><b>${euro(r.min) === euro(r.max) ? euro(r.min) : `${euro(r.min)} – ${euro(r.max)}`}</b></div>`; };
+  return `<div class="si-ri"><h3>I tuoi pareggi</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>€ a colonna<input inputmode="decimal" autocomplete="off" data-cambia="par-euro" value="${fmtN(st.euro)}"></label></div>
+    <p class="muted">${plur(g.length, "partita", "partite")}, ${plur(c.colonne.length, "colonna", "colonne")} da ${k} X</p>${c.spesa < min - 1e-9 ? `<div class="giallo">Sotto il minimo di Sisal, ${euro(min)}: metti almeno ${fmtN(Math.ceil((min / c.colonne.length) * 100 - 1e-9) / 100)} € a colonna.</div>` : ""}
+    <h3>Quanto è probabile</h3>${barra(sola ? "Vincere" : "Vincere almeno una colonna", c.vincere)}${barra("Riprendere la spesa", c.riprendere)}
+    ${[k, k + 1, k + 2].map(con).filter(Boolean).join("")}
     <div class="si-max"><span>In media torna<small>per ogni euro, con le nostre probabilità</small></span><b class="${c.torna < 1 ? "neg" : "pos"}">${euro(c.torna)}</b></div>
     ${c.tornaBook === null ? "" : `<div class="si-max"><span>Secondo Bet365<small>per ogni euro, con le probabilità delle sue quote</small></span><b class="${c.tornaBook < 1 ? "neg" : "pos"}">${euro(c.tornaBook)}</b></div>`}
     <button type="button" class="primario" data-az="par-invia">Invia a BankBet</button><button type="button" data-az="par-copia">Copia le partite</button>
-    <p class="nota">Con un solo pareggio non si vince niente. Le quote sono di Bet365: scrivi quella di Sisal accanto alla partita.</p></div>`;
+    <p class="nota">${k === 2 ? "Con un solo pareggio" : `Con meno di ${k} pareggi`} non si vince niente. Le quote sono di Bet365: scrivi quella di Sisal accanto alla partita.</p></div>`;
 }
 const chips = (l, sel, az) => `<div class="chips">${l.map(([v, t]) => `<button type="button" class="chip ${sel === v ? "on" : ""}" aria-pressed="${sel === v}" data-az="${az}" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
 function htmlComandi() {
-  const g = giorni(), quante = QUANTI.map((n) => [String(n), String(n)]), n = st.scelte ? "" : String(st.n);
-  const voci = [...(g.length > 1 ? [["Giorno", "par-giorno", [["", "Tutti"], ...g.map((x) => [x, nomeGiorno(x)])], giornoAttivo()]] : []), ["Partite", "par-n", telefono() || !st.scelte ? quante : [["", "a mano"], ...quante], n]];
-  const aiuto = `Le partite con la X più probabile, almeno al ${SOGLIA}, giocate in tutte le coppie: servono due pareggi per vincere.`;
+  const g = giorni(), quante = QUANTI.map((n) => [String(n), String(n)]), n = st.scelte ? "" : String(st.n), tot = giocate().length, k = perColonna(tot);
+  const voci = [...(g.length > 1 ? [["Giorno", "par-giorno", [["", "Tutti"], ...g.map((x) => [x, nomeGiorno(x)])], giornoAttivo()]] : []), ["Partite", "par-n", telefono() || !st.scelte ? quante : [["", "a mano"], ...quante], n],
+    ["Per colonna", "par-k", PER_COLONNA.filter((x) => x <= Math.max(2, tot)).map((x) => [String(x), String(x)]), String(k)]];
+  const aiuto = `Le partite con la X più probabile, almeno al ${SOGLIA}, ${k >= tot ? `tutte in una colonna: servono ${k} pareggi su ${k}` : `giocate in ${k === 2 ? "tutte le" : "tutti i"} ${nomeGruppi(k)}: servono almeno ${k} pareggi`} per vincere.`;
   if (!telefono()) return `<div class="si-cm">${voci.map(([t, az, l, v]) => `<label>${t}<select data-cambia="par-menu" data-a="${az}">${l.map(([k, nome]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(nome)}</option>`).join("")}</select></label>`).join("")}<span class="muted">${aiuto}</span></div>`;
-  const riassunto = [giornoAttivo() ? nomeGiorno(giornoAttivo()) : "Tutti i giorni", st.scelte ? "partite scelte da te" : `${st.n} partite`].join(" · ");
-  return `<div class="intestazione"><h2>Pareggi a coppie</h2><span class="conteggio">calcio</span></div><details class="rias"${$("cos-pareggi")?.querySelector(".rias")?.open ? " open" : ""}><summary><span>${esc(riassunto)}</span><b>Cambia</b></summary><div class="si-com">${voci.map(([t, az, l, v]) => `<div><span class="et">${t}</span>${chips(l, v, az)}</div>`).join("")}</div></details>
+  const riassunto = [giornoAttivo() ? nomeGiorno(giornoAttivo()) : "Tutti i giorni", st.scelte ? "partite scelte da te" : `${st.n} partite`, `${k} per colonna`].join(" · ");
+  return `<div class="intestazione"><h2>Pareggi</h2><span class="conteggio">calcio</span></div><details class="rias"${$("cos-pareggi")?.querySelector(".rias")?.open ? " open" : ""}><summary><span>${esc(riassunto)}</span><b>Cambia</b></summary><div class="si-com">${voci.map(([t, az, l, v]) => `<div><span class="et">${t}</span>${chips(l, v, az)}</div>`).join("")}</div></details>
     <p class="aiuto">${aiuto}</p>`;
 }
 function avviso(g) {
@@ -99,7 +105,7 @@ export function renderPareggi(forza = false) {
   box.innerHTML = `${htmlComandi()}${avviso(g)}<div class="gi-w"><div class="gi-due"><div class="gi-tb"><div class="gi-tt"><b>${aMano ? "Partite scelte da te" : "Partite consigliate"}: ${g.length}</b>
       ${aMano ? '<button type="button" data-az="par-rifai">Torna alle partite consigliate</button>' : ""}<button type="button" class="${elenco ? "on" : ""}" aria-expanded="${elenco}" data-az="par-elenco">Aggiungi partite</button></div>
       ${elenco ? `<div class="gi-altre"><input type="search" class="si-cerca" data-scrivi="par-cerca" value="${esc(cerca)}" placeholder="Cerca squadra o campionato" aria-label="Cerca una partita da aggiungere"><div id="par-lista" class="gi-lista">${htmlAltre()}</div></div>` : ""}
-      ${g.map(riga).join("") || vuoto("Nessuna partita scelta: spuntale nell'elenco.")}</div><div class="si-tel">${htmlRiepilogoPareggi()}</div><div class="gi-bo">${htmlCoppie()}</div></div></div>`;
+      ${g.map(riga).join("") || vuoto("Nessuna partita scelta: spuntale nell'elenco.")}</div><div class="si-tel">${htmlRiepilogoPareggi()}</div><div class="gi-bo">${htmlColonne()}</div></div></div>`;
 }
 
 // --- azioni ------------------------------------------------------------------------------------
@@ -117,6 +123,8 @@ function ridisegna(el = null) {
 cambi["par-menu"] = (d, el) => azioni[d.a]({ v: el.value }, el);
 azioni["par-giorno"] = (d, el) => { st.giorno = d.v; st.scelte = null; ridisegna(el); };
 azioni["par-n"] = (d, el) => { if (!d.v) return; st.n = Number(d.v); st.scelte = null; ridisegna(el); };
+azioni["par-k"] = (d, el) => { st.k = Number(d.v); tutte = false; ridisegna(el); };
+azioni["par-tutte"] = (d, el) => { tutte = !tutte; ridisegna(el); };
 azioni["par-rifai"] = (d, el) => { st.scelte = null; elenco = false; cerca = ""; ridisegna(el); };
 azioni["par-elenco"] = (d, el) => { elenco = !elenco; cerca = ""; ridisegna(el); };
 scritture["par-cerca"] = (d, el) => { cerca = el.value; $("par-lista").innerHTML = htmlAltre(); };
@@ -144,9 +152,10 @@ azioni["par-invia"] = (d, el) => {
   const prima = giocate().map((m) => m.ref).join();
   leggi(); // la pagina puo' essere aperta da ore
   const g = gambe();
-  if (g.length < 2 || g.map((x) => x.m.ref).join() !== prima) { toast("Una partita è già iniziata: controlla le coppie aggiornate"); ridisegna(el); return; }
-  window.open(buildUrl(pareggiParams(g, st.euro, contiPareggi(g, st.euro).vincere)), "_blank", "noopener");
+  if (g.length < 2 || g.map((x) => x.m.ref).join() !== prima) { toast("Una partita è già iniziata: controlla le colonne aggiornate"); ridisegna(el); return; }
+  const k = perColonna(g.length);
+  window.open(buildUrl(pareggiParams(g, st.euro, contiPareggi(g, st.euro, k).vincere, k)), "_blank", "noopener");
 };
 azioni["par-copia"] = async () => {
-  try { await navigator.clipboard.writeText(testoPareggi(gambe())); toast("Partite copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }
+  try { await navigator.clipboard.writeText(testoPareggi(gambe(), perColonna())); toast("Partite copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }
 };
