@@ -78,11 +78,13 @@ export function sistemaParams(gambe, cent, { stimata = () => false, vincere = nu
       p: ids.map((id, k) => ({ ...sceltaSistema(m, id), o: q[k] > 1 ? q[k] : 0, ...(q[k] > 1 && stimata(m, id) ? { x: 1 } : {}) })) }))),
   };
 }
-// I pareggi a coppie in una scommessa sola: un sistema con una X per partita, in cui ogni colonna prende due partite (su = 2). gambe = [{m, quota, stimata}],
-// euro = puntata di ogni coppia, vincere = probabilita' di almeno una coppia.
-export function pareggiParams(gambe, euro, vincere) {
-  const p = sistemaParams(gambe.map(({ m, quota }) => ({ m, ids: ["X"], quote: [quota] })), euro, { stimata: (m) => gambe.find((g) => g.m === m).stimata }), g = p.date;
-  return { ...p, ev: `Pareggi ${g.slice(8, 10)}/${g.slice(5, 7)} (${gambe.length} partite a coppie)`, tags: "pareggi app", note: `probabilità di almeno una coppia ${Math.round(vincere * 100)}%`, su: "2" };
+// I pareggi in una scommessa sola: un sistema con una X per partita, in cui ogni colonna prende k partite (su = k); se le prende tutte la colonna e' una
+// e diventa una multipla. gambe = [{m, quota, stimata}], euro = puntata di ogni colonna, vincere = probabilita' di almeno una colonna.
+export function pareggiParams(gambe, euro, vincere, k = 2) {
+  const nome = (giorno, come) => `Pareggi ${giorno.slice(8, 10)}/${giorno.slice(5, 7)} (${gambe.length} partite${come})`;
+  if (k >= gambe.length) { const p = girevoleParams(gambe.map((g) => ({ ...g, id: "X" })), 1, 1, euro, vincere); return { ...p, ev: nome(p.date, " insieme"), tags: "pareggi app" }; }
+  const p = sistemaParams(gambe.map(({ m, quota }) => ({ m, ids: ["X"], quote: [quota] })), euro, { stimata: (m) => gambe.find((g) => g.m === m).stimata });
+  return { ...p, ev: nome(p.date, k === 2 ? " a coppie" : ` a gruppi di ${k}`), tags: "pareggi app", note: `probabilità di almeno una colonna ${Math.round(vincere * 100)}%`, su: String(k) };
 }
 // Una bolletta di soli multi esiti: con una scelta per partita e' una multipla, altrimenti un sistema. gambe come sistemaParams, euro = puntata o euro a colonna.
 export function multiParams(gambe, euro, { stimata, vincere }) {
