@@ -157,6 +157,7 @@ export function chiedi({ titolo, testo = "", campo = null, ok = "Conferma", peri
   c.value = campo ?? "";
   $("ch-ok").textContent = ok;
   $("ch-ok").className = pericolo ? "pericolo" : "primario";
+  $("ch-no").onclick = () => d.close(); // non un submit: con Invio partirebbe il primo pulsante, Annulla
   d.returnValue = "";
   d.showModal();
   if (campo !== null) c.select();
