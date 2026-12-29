@@ -7,7 +7,7 @@ import { messaggioErrore } from "../repo.js";
 import { chiaveTutte } from "./tutte.js";
 
 export const METEO = "meteo_calcio";
-const ORARI = "7:20, 11:20, 14:20, 17:20 e 19:20";
+const ORARI = "alle 7:20 e poi ogni ora dalle 11:20 alle 20:20";
 const casaDi = (r) => r.partita.split(" - ")[0].trim();
 
 // La sezione nel menu, dalle stesse righe di "Tutte le partite"; null se la VM non manda ancora il meteo.
@@ -60,7 +60,7 @@ export function renderMeteo(sec) {
     ${daFare ? `<div class="card alias mt-fare"><h3>Città da abbinare (${mancanti.length})</h3><p class="aiuto">Scegli dove gioca in casa la squadra: vale per tutte le sue partite in casa, su ogni dispositivo.</p><ul>${daFare}</ul></div>` : ""}
     ${lista ? `<ul class="mt-lista">${lista}</ul>` : vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : "Nessuna partita in questo giorno.")}
     ${fatti ? `<details class="card alias" id="mt-fatti" ${aperti ? "open" : ""}><summary>Città scelte a mano (${state.luoghi.size})</summary><ul>${fatti}</ul></details>` : ""}
-    <p class="nota">Temperatura all'inizio, probabilità di pioggia e vento durante la partita. La VM aggiorna il meteo alle ${ORARI}: una città cambiata qui vale dal giro successivo. Non cambia i pronostici. Dati <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0).</p>`;
+    <p class="nota">Temperatura all'inizio, probabilità di pioggia e vento durante la partita. La VM aggiorna il meteo ${ORARI}: una città cambiata qui vale dal giro successivo. Non cambia i pronostici. Dati <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0).</p>`;
 }
 
 const fuoco = () => { const i = $("v-sezione").querySelector("[data-scrivi=mt-testo]"); i?.focus(); i?.select(); };
