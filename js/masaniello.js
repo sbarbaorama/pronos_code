@@ -5,7 +5,7 @@ import { iniziata } from "./model.js";
 import { esitoGamba, esitoBolletta } from "./storico.js";
 import { gambaDa } from "./builder.js";
 import { gambaPulita } from "./slip.js";
-import { CICLI, inizio, avanza, puntataCiclo, finaliCiclo, sePerdiSempre, controllaCiclo } from "./cicli.js";
+import { CICLI, quoteCiclo, inizio, avanza, puntataCiclo, finaliCiclo, sePerdiSempre, controllaCiclo } from "./cicli.js";
 
 export const FILE_MASANIELLO = "masaniello.json";
 export const MAX_PIANI = 6;
@@ -29,9 +29,7 @@ export const PARTITE = { 0: "1, 2 o 3 partite", 1: "Una partita", 2: "Due partit
 export const BASE = { partite: 0, tipo: "salvagente", cassa: 100, qMin: 1.5, qMax: 1.9, quota: 1.6, prova: true, n: 12, k: 7, s: 6, prot: 100, cn: 5, ck: 3, tipi: ["ou", "gol", "segni", "libero"],
   avvisi: { perdita: 40, puntata: 35 } };
 
-// Di partenza i cicli hanno quote intorno a 2: una vincita deve ridare quello che si e' perso prima. In media 1,85, perche' si propongono le piu'
-// probabili, vicine alla quota minima.
-export const BASE_CICLO = { qMin: 1.8, qMax: 2.2, quota: 1.85, ciclo: "ladder", base: 5, tetto: 40, target: 5, seq: "1-2-3", passi: 3 };
+export const BASE_CICLO = { ...quoteCiclo("ladder"), ciclo: "ladder", base: 5, tetto: 40, target: 5, seq: "1-2-3", passi: 3 };
 const NOMI = { classico: "Normale", salvagente: "Con Salvagente", cassetti: "A cassetti" };
 export const nomeBase = (p) => (p.tipo === "ciclo" ? CICLI[p.ciclo][0] : NOMI[p.tipo]);
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo } from "../js/cicli.js";
+import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo, perQuota, quoteCiclo } from "../js/cicli.js";
 import { BASE, BASE_CICLO, nuovoPiano, conto, controlla, nuovaGiocata, conGiocata, conEsito, riapri, prossima, nomeLibero, nomeBase, regole } from "../js/masaniello.js";
 
 const ciclo = (x) => ({ ...BASE, ...BASE_CICLO, tipo: "ciclo", ...x });
@@ -61,4 +61,11 @@ test("Masaniello normale: come il Salvagente senza Salvagente", () => {
   assert.equal(controlla(p), ""); assert.deepEqual(regole(p), regole({ ...BASE, prot: 0 }));
   const k = conto(p); assert.ok(Math.abs(k.cassetti[0].obiettivo - 137.2) < 0.1);
   assert.equal(nomeLibero("classico", [{ nome: "Normale" }]), "Normale 2"); assert.equal(nomeBase(ciclo({ ciclo: "dalembert" })), "D'Alembert");
+});
+test("a quote diverse: la Scalata riesce meno e guadagna di piu', e il conto si aggiorna con le impostazioni", () => {
+  const p = ciclo({ ciclo: "ladder" }), a = perQuota(p);
+  assert.ok(Math.abs(a[0].preso - 1.5 ** -3) < 1e-9 && Math.abs(a[0].utile - 11.875) < 1e-9);
+  assert.ok(a.every((x, i) => !i || (x.preso < a[i - 1].preso && x.utile > a[i - 1].utile)));
+  assert.notEqual(perQuota({ ...p, passi: 2 })[0].preso, a[0].preso);
+  for (const c of ["ladder", "fibonacci"]) assert.equal(controlla({ ...p, ciclo: c, ...quoteCiclo(c) }), "");
 });
