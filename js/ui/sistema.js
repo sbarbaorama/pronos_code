@@ -4,8 +4,10 @@ import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, li
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
+import { contiMulti } from "../multiesiti.js";
 import { buildUrl, sistemaParams } from "../bankbet.js";
 import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisciPartita, suggerisci, copertura, tuttiGliIds, analisi, alternative, alternativeAlta, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
+import { htmlCassa, usaIn, conConto } from "./cassa.js";
 
 const MODI = [["insieme", "Escono insieme", "pronostici che possono uscire tutti"], ["copertura", "Con copertura", "gol, punteggi e il pronostico che ti salva"], ["alta", "Probabile + quota alta", "esce di rado, ma paga molto"], ["zero", "Da zero", "scegli tu partite e pronostici"]];
 const FORME = { insieme: [["2", "2 per partita"], ["misto", "Misto 3 e 2"], ["3", "3 per partita"]], copertura: [["2", "1 più copertura"], ["misto", "Misto"], ["3", "2 più copertura"]] };
@@ -29,6 +31,7 @@ export const girevoleAttivo = () => state.vista === "costruttore" && state.creaM
 export const multiAttivo = () => state.vista === "costruttore" && state.creaModo === "multiesiti";
 export const pareggiAttivo = () => state.vista === "costruttore" && state.creaModo === "pareggi";
 export const setAttivo = () => state.vista === "costruttore" && state.creaModo === "set";
+export const combinateAttivo = () => state.vista === "costruttore" && state.creaModo === "combinate";
 const trova = (ref) => partite.find((m) => m.ref === ref);
 // La scelta delle coppie prova molte combinazioni e serve piu' volte a ogni disegno: si rifa' solo se cambiano dati, partite o modo.
 let memoria = { chi: null, lista: [] };
@@ -201,6 +204,7 @@ export function htmlRiepilogo() {
   const stimate = g.some((x) => x.ids.some((id) => stimata(x.m, id)));
   return `<div class="si-ri"><h3>Il tuo sistema</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>€ a colonna<input inputmode="decimal" autocomplete="off" data-cambia="sis-cent" value="${fmtN(st.cent)}"></label></div>
     <p class="muted">${g.map((x) => x.ids.length).join(" × ")} = ${plur(c.colonne, "colonna", "colonne")}${fisse ? `, ${plur(fisse, "fissa", "fisse")}` : ""}</p>${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
+    ${htmlCassa("sistema", { pezzi: c.colonne, sistema: true, resa: contiMulti(g, st.cent).torna, unita: "a colonna" })}
     <h3>Quanto è probabile</h3>${barra("Vincere almeno una colonna", c.vincere)}${barra("Riprendere la spesa", c.riprendere)}${barra("Incassare 10 volte la spesa", c.dieci)}
     ${unaColonna(c)}<div class="si-max"><span>Incasso massimo<small>${c.pMax === null ? "" : pct(c.pMax)}</small></span><b class="${c.max !== null && c.max < c.spesa ? "neg" : "pos"}">${euro(c.max)}</b></div>
     <button type="button" class="primario" data-az="sis-invia" ${c.partite < 2 ? "disabled" : ""}>Invia a BankBet</button>
@@ -263,11 +267,11 @@ function barraTel() {
   return `<button type="button" class="si-barra" data-az="sis-giu"><span><small>${plur(c.partite, "partita", "partite")} · ${plur(c.colonne, "colonna", "colonne")}</small>Spesa ${euro(c.spesa)}</span><span><small>incasso massimo</small>${euro(c.colonne ? c.max : null)}</span></button>`;
 }
 
-// Le schede di Crea bolletta. Su schermo largo, entrando in Sistema, Girevole, Multi esiti, Pareggi o Set, il pannello a destra mostra il riepilogo.
-export const htmlSchede = () => `<div class="si-schede" role="tablist" aria-label="Tipo di bolletta">${[["multipla", "Multipla"], ["sistema", "Sistema"], ["girevole", "Girevole"], ["multiesiti", "Multi esiti"], ["pareggi", "Pareggi"], ["set", "Set"]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${state.creaModo === k}" class="${state.creaModo === k ? "on" : ""}" data-az="crea-modo" data-v="${k}">${t}</button>`).join("")}</div>`;
+// Le schede di Crea bolletta. Su schermo largo, entrando in Sistema, Girevole, Multi esiti, Pareggi, Set o Favorite, il pannello a destra mostra il riepilogo.
+export const htmlSchede = () => `<div class="si-schede" role="tablist" aria-label="Tipo di bolletta">${[["multipla", "Multipla"], ["sistema", "Sistema"], ["girevole", "Girevole"], ["multiesiti", "Multi esiti"], ["pareggi", "Pareggi"], ["set", "Set"], ["combinate", "Favorite"]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${state.creaModo === k}" class="${state.creaModo === k ? "on" : ""}" data-az="crea-modo" data-v="${k}">${t}</button>`).join("")}</div>`;
 // Da chiamare prima di disegnare il pannello: la scheda "sistema", con il riepilogo di Sistema, Girevole o Multi esiti, esiste solo qui.
 export function sistemaPannello() {
-  if (attivo() || girevoleAttivo() || multiAttivo() || pareggiAttivo() || setAttivo()) { if (primaScheda === null) { primaScheda = state.scheda === "sistema" ? "multipla" : state.scheda; if (matchMedia("(min-width:1200px)").matches) state.scheda = "sistema"; } return; }
+  if (attivo() || girevoleAttivo() || multiAttivo() || pareggiAttivo() || setAttivo() || combinateAttivo()) { if (primaScheda === null) { primaScheda = state.scheda === "sistema" ? "multipla" : state.scheda; if (matchMedia("(min-width:1200px)").matches) state.scheda = "sistema"; } return; }
   if (state.scheda === "sistema") state.scheda = primaScheda || "multipla";
   primaScheda = null;
 }
@@ -413,6 +417,7 @@ cambi["sis-quota"] = (d, el) => {
   st.quote = { ...st.quote, [d.ref]: q > 1 ? { ...resto, [d.id]: Math.round(q * 100) / 100 } : resto };
   ridisegna();
 };
+usaIn.sistema = (v) => { st.cent = v; salva(); };
 cambi["sis-cent"] = (d, el) => {
   const v = num(el.value);
   if (v >= 0.01) st.cent = Math.round(v * 100) / 100; else toast("Scrivi quanti euro vuoi mettere su ogni colonna");
@@ -424,7 +429,7 @@ azioni["sis-invia"] = () => {
   leggi(); // la pagina puo' essere aperta da ore
   const g = gambe();
   if (g.length < 2) { toast("Per un sistema servono almeno due partite ancora da giocare"); ridisegna(); return; }
-  window.open(buildUrl(sistemaParams(g, st.cent, { stimata, vincere: conti(g, st.cent).vincere })), "_blank", "noopener");
+  window.open(buildUrl(conConto("sistema", sistemaParams(g, st.cent, { stimata, vincere: conti(g, st.cent).vincere }))), "_blank", "noopener");
 };
 azioni["sis-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoGiocata(gambe())); toast("Giocate copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }

@@ -7,6 +7,7 @@ import { buildUrl, girevoleParams } from "../bankbet.js";
 import { partiteSistema } from "../sistema.js";
 import { VERSIONI, QUANTE, QUANTE_ZERO, SCHEDINE, TIPI, GIRI, ESEMPIO, schedineDi, ALTE, GOL, MIN_BOLLETTA, ruoliDi, nome, partiteGirevole, calcolate as bolletteCalcolate, cambiaCasella, quanteAMano, schedineConsigliate, contiGirevole, testoBolletta } from "../girevole.js";
 import { pct, euro, punti, barra } from "./sistema.js";
+import { htmlCassa, usaIn, conConto } from "./cassa.js";
 
 const TITOLI = { multigol: ["Su misura", "scegli tu schedine e pronostici"], zero: ["Da zero", "scegli tu i pronostici che girano"], originale: ["Originale", "le 12 bollette del tuo Excel"] };
 const NOMI_ALTE = { X: "X", M: "Multi esiti" }, NOMI_GOL = { T: "Multigol", A: "No Goal", C: "Over corner" };
@@ -108,6 +109,7 @@ export function htmlRiepilogoGirevole() {
     st.euro < MIN_BOLLETTA && `Sotto ${euro(MIN_BOLLETTA)} a bolletta: è il minimo di Sisal per una multipla.`].filter(Boolean);
   return `<div class="si-ri"><h3>Le tue ${v.length} bollette</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>€ a bolletta<input inputmode="decimal" autocomplete="off" data-cambia="gir-euro" value="${fmtN(st.euro)}"></label></div>
     <p class="muted">${plur(g.length, "partita", "partite")}, ${v.length} multiple separate</p>${st.versione === "originale" || g.length < minimo() ? "" : `<p class="muted">${consigliate(g) === v.length ? `${v.length} è il numero consigliato` : `Il numero consigliato è ${consigliate(g)}`} per riprendere più spesso la spesa.</p>`}${note.map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}
+    ${htmlCassa("girevole", { pezzi: v.length, separate: v.length, resa: c.torna, unita: "a bolletta" })}
     <h3>Quanto è probabile</h3>${barra("Vincere almeno una bolletta", c.almenoUna)}${barra("Riprendere la spesa", c.riprende)}${barra("Incassare 5 volte la spesa", c.cinque)}
     <div class="si-max"><span>In media torna<small>per ogni euro giocato</small></span><b class="${c.torna < 1 ? "neg" : "pos"}">${euro(c.torna)}</b></div>
     <div class="si-max"><span>Vincita di una bolletta</span><b>${euro(Math.min(...v))} – ${euro(Math.max(...v))}</b></div>
@@ -212,6 +214,7 @@ cambi["gir-quota"] = (d, el) => {
   st.quote = { ...st.quote, [d.ref]: q > 1 ? { ...resto, [d.id]: Math.round(q * 100) / 100 } : resto };
   dopo();
 };
+usaIn.girevole = (v) => { st.euro = v; salva(); };
 cambi["gir-euro"] = (d, el) => {
   const v = num(el.value);
   if (v >= 0.01) st.euro = Math.round(v * 100) / 100; else toast("Scrivi quanti euro vuoi mettere su ogni bolletta");
@@ -222,7 +225,7 @@ azioni["gir-invia"] = (d, el) => {
   leggi(); // la pagina puo' essere aperta da ore
   const g = giocate(), n = Number(d.n), lista = conti(g).lista, b = lista[n];
   if (g.length < 2 || firma(g, { ids: g.map(() => "") }) !== prima) { toast("Una partita è già iniziata: controlla le bollette aggiornate"); ridisegna(); return; }
-  window.open(buildUrl(girevoleParams(g.map((x, k) => ({ m: x.m, id: b.ids[k], quota: quota(x, b.ids[k]), stimata: stimata(x, b.ids[k]) })), n + 1, lista.length, st.euro, b.p)), "_blank", "noopener");
+  window.open(buildUrl(conConto("girevole", girevoleParams(g.map((x, k) => ({ m: x.m, id: b.ids[k], quota: quota(x, b.ids[k]), stimata: stimata(x, b.ids[k]) })), n + 1, lista.length, st.euro, b.p))), "_blank", "noopener");
   ferma(opzioni(g));
   st.inviate = [...new Set([...st.inviate, firma(g, b)])];
   ridisegna(el);

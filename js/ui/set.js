@@ -10,6 +10,7 @@ import { MIN_SISTEMA } from "../sistema.js";
 import { nomeGruppi, contiPareggi } from "../pareggi.js";
 import { QUANTI, PER_COLONNA, P_MIN, partiteSet, perSet, adattaSet, quotaMinima, giocata, testoSet } from "../set.js";
 import { pct, euro, barra, setAttivo } from "./sistema.js";
+import { htmlCassa, usaIn, conConto } from "./cassa.js";
 
 const MIN = Math.min(...QUANTI), MAX = Math.max(...QUANTI), SOGLIA = `${Math.round(P_MIN * 100)}%`;
 // Quello che si ricorda nel browser. scelte = partite messe a mano, null = quelle consigliate; quote = {partita: {tre, uno}}, le quote scritte del 3-0 e del 3-1;
@@ -81,6 +82,7 @@ export function htmlRiepilogoSet() {
   return `<div class="si-ri"><h3>I tuoi set</h3><div class="si-sp"><div><small>Spesa</small><b>${euro(c.spesa)}</b></div><label>€ a colonna<input inputmode="decimal" autocomplete="off" data-cambia="set-euro" value="${fmtN(st.euro)}"></label></div>
     <p class="muted">${plur(g.length, "partita", "partite")}, ${plur(c.colonne.length, "colonna", "colonne")} da ${k} risultati</p>${c.spesa < min - 1e-9 ? `<div class="giallo">Sotto il minimo di Sisal, ${euro(min)}: metti almeno ${fmtN(Math.ceil((min / c.colonne.length) * 100 - 1e-9) / 100)} € a colonna.</div>` : ""}
     ${mancano ? `<div class="giallo">${mancano === 1 ? "Manca la quota di 1 partita" : `Mancano le quote di ${mancano} partite`}: gli incassi sono calcolati con la quota minima.</div>` : ""}
+    ${htmlCassa("set", { pezzi: c.colonne.length, sistema: !sola, resa: mancano ? null : c.torna, unita: "a colonna" })}
     <h3>Quanto è probabile</h3>${barra(sola ? "Vincere" : "Vincere almeno una colonna", c.vincere)}${barra("Riprendere la spesa", c.riprendere)}
     ${[k, k + 1, k + 2].map(con).filter(Boolean).join("")}
     ${mancano ? "" : `<div class="si-max"><span>In media torna<small>per ogni euro, con le nostre probabilità</small></span><b class="${c.torna < 1 ? "neg" : "pos"}">${euro(c.torna)}</b></div>`}
@@ -151,6 +153,7 @@ cambi["set-quota"] = (d, el) => {
   st.quote = Object.keys(nuove).length ? { ...resto, [d.ref]: nuove } : resto;
   dopo();
 };
+usaIn.set = (v) => { st.euro = v; salva(); };
 cambi["set-euro"] = (d, el) => {
   const v = num(el.value);
   if (v >= 0.01) st.euro = Math.round(v * 100) / 100; else toast("Scrivi quanti euro vuoi giocare");
@@ -162,7 +165,7 @@ azioni["set-invia"] = (d, el) => {
   const g = gambe();
   if (g.length < 2 || g.map((x) => x.m.ref).join() !== prima) { toast("Una partita è già iniziata: controlla le colonne aggiornate"); ridisegna(el); return; }
   const k = perColonna(g.length);
-  window.open(buildUrl(setParams(g, st.euro, contiPareggi(g, st.euro, k).vincere, k)), "_blank", "noopener");
+  window.open(buildUrl(conConto("set", setParams(g, st.euro, contiPareggi(g, st.euro, k).vincere, k))), "_blank", "noopener");
 };
 azioni["set-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoSet(gambe(), perColonna())); toast("Partite copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }
