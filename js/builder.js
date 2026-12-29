@@ -235,7 +235,8 @@ const NOME_SPORT = { calcio: "Calcio", basket: "Basket", volley: "Pallavolo" };
 function scelteDaAdattatore(sec, riga) {
   const ad = ADATTATORI[sec.id];
   if (!ad) return null;
-  const [fonte, sport, estrai] = ad;
+  // sec.linea: la sezione con una voce sola (linee.js), una scelta per riga con le colonne delle sezioni calcolate
+  const [fonte, sport, estrai] = sec.linea ? [ad[0], ad[1], (g, r) => [calcolata(g, r, sec.mercato)]] : ad;
   const g = (r, n) => { const i = sec.colonne.indexOf(n); return i >= 0 ? r[i] ?? "" : ""; };
   return estrai(g, riga).map((x) => {
     const quando = String(x.data || "").replace("T", " ");

@@ -3,7 +3,7 @@ import { $, esc, state, save, load, chipCoppe, chipInCorso, soloInCorso, manigli
 import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
-import { LINEE, FASCE, eLinea, fasciaDi, sezioneLinea, sogliaTop, esitiFasce } from "../linee.js";
+import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, sogliaTop, esitiFasce } from "../linee.js";
 import { scriviCache, leggiCache } from "../cache.js";
 import { barra, attiva } from "./strategia.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
@@ -14,6 +14,10 @@ import { renderTutte } from "./tutte.js";
 import { METEO, renderMeteo } from "./meteo.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra, cambiaExtra, nessunaExtra } from "./colonne.js";
 
+// Tolte dal menu: i loro dati sono colonne di "Tutte le partite" e restano nella scheda della partita, nel pool e nei consigli.
+const FUORI_MENU = { volley_set: "tutte_volley", volley_quote_basse: "tutte_volley", basket_handicap: "tutte_basket", basket_linee_alt: "tutte_basket" };
+if (FUORI_MENU[state.sec]) state.sec = FUORI_MENU[state.sec];
+for (const [k, v] of Object.entries(state.secSport || {})) if (FUORI_MENU[v]) state.secSport = { ...state.secSport, [k]: FUORI_MENU[v] };
 const NASCOSTE = ["scelte", "calcio_dati", "volley_tutte", ...UNITE];
 // chi aveva aperta una delle sezioni unite ritrova la voce unica
 if (UNITE.includes(state.sec)) state.sec = OVER_UNDER;
@@ -23,8 +27,8 @@ export const GRUPPI_SEZIONI = {
   tutte_calcio: "Partite", [METEO]: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_segno2: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
   [OVER_UNDER]: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol", [MULTI]: "Gol",
   calcio_corner: "Corner", calcio_candidate: "Bollette",
-  tutte_basket: "Partite", basket_favorite: "Esito", basket_handicap: "Punti", basket_linee_alt: "Punti", basket_candidate: "Bollette",
-  tutte_volley: "Partite", volley_giocate: "Esito", volley_quote_basse: "Esito", volley_set: "Set", volley_candidate: "Bollette",
+  tutte_basket: "Partite", basket_favorite: "Esito", basket_candidate: "Bollette",
+  tutte_volley: "Partite", volley_giocate: "Esito", volley_candidate: "Bollette",
 };
 const ORDINE_SEZIONI = Object.keys(GRUPPI_SEZIONI);
 const posSezione = (id) => { const i = ORDINE_SEZIONI.indexOf(id); return i < 0 ? 999 : i; };
@@ -34,11 +38,14 @@ export const gruppoSezione = (s) => GRUPPI_SEZIONI[s.id] || "Altre";
 state.multi = 0;
 const elenco = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"))
   .map((s, i) => [s, i]).sort(([a, i], [b, j]) => posSezione(a.id) - posSezione(b.id) || i - j).map(([s]) => s);
-export const lista = () => elenco().map((s) => (s.id === MULTI ? soloMulti(s, state.multi) : s));
+export const lista = () => elenco().filter((s) => !FUORI_MENU[s.id]).map((s) => (s.id === MULTI ? soloMulti(s, state.multi) : s));
+// La voce scelta con i pulsanti in Over / Under, Multigol, Goal / No Goal e Corner ("" = le scelte dell'app), sezione per sezione.
+state.voci = {};
+const voceScelta = (id) => state.voci[id] || "";
 const datiCalcio = () => state.sections.find((s) => s.id === "calcio_dati");
 export const sezione = () => {
   const s = lista().find((x) => x.id === state.sec) || lista().find((x) => x.righe.length) || lista()[0] || null;
-  return s?.id === OVER_UNDER && eLinea(state.ou) ? sezioneLinea(s, datiCalcio(), state.ou) : s; // una linea: tutte le partite
+  return voceDi(s?.id, voceScelta(s?.id)) ? sezioneVoce(s, datiCalcio(), voceScelta(s.id)) : s; // una voce sola: tutte le partite
 };
 
 // Gambe di una bolletta della VM, con orario e, se la stessa scelta e' nel pool, probabilita', sport e lega.
@@ -121,13 +128,13 @@ function tabella(sec, rows, sort) {
 }
 
 // Sul telefono: una riga corta per scelta; i dati della riga sono nella scheda della partita.
-const golAttesi = (sec, riga) => { const v = sec.linea ? riga[sec.colonne.indexOf("Gol attesi")] : ""; return v === "" ? "" : `<small class="gol-att">Gol attesi ${fmtN(v, 1)}</small>`; };
+const golAttesi = (sec, riga) => { const c = sec.linea ? VOCI[sec.id].sotto : "", v = c ? riga[sec.colonne.indexOf(c)] : ""; return v === "" ? "" : `<small class="gol-att">${c} ${fmtN(v, 1)}</small>`; };
 const schede = (sec, rows, sort) => {
   const elenco = (l) => `<div class="schede">${l.map(({ r, riga }) => cardScelta(r, golAttesi(sec, riga))).join("")}</div>`;
   return aFasce(sec, sort) ? inFasce(rows).map(([f, l]) => `<h3 class="fascia">${titoloFascia(sec, f, l)}</h3>${elenco(l)}`).join("") : elenco(rows);
 };
 
-// --- Over / Under, una linea: fasce di probabilita' con quante volte sono uscite finora ---------------------
+// --- una voce sola: fasce di probabilita' con quante volte sono uscite finora ---------------------
 // Le fasce ci sono solo se l'ordine e' quello della probabilita'.
 const aFasce = (sec, sort) => Boolean(sec.linea) && (!sort.col || (sort.col === "prob" && sort.dir === "desc"));
 const inFasce = (rows) => FASCE.map((_, k) => [k, rows.filter(({ r }) => fasciaDi(r.prob) === k)]).filter(([, l]) => l.length);
@@ -135,7 +142,7 @@ const MIN_CHIUSE = 20, MESI_FASCE = 3;
 const fasce = { esiti: null, di: null, letto: 0 };
 function titoloFascia(sec, k, l) {
   const [n, uscite] = fasce.esiti?.[sec.linea]?.[k] || [0, 0];
-  const storia = !fasce.esiti ? "" : n < MIN_CHIUSE ? ` · finora ${n ? `solo ${plur(n, "partita chiusa", "partite chiuse")}` : "nessuna partita chiusa"}` : ` · finora uscite ${Math.round((100 * uscite) / n)} su 100 (${n} partite chiuse)`;
+  const storia = !n ? "" : n < MIN_CHIUSE ? ` · finora solo ${plur(n, "partita chiusa", "partite chiuse")}` : ` · finora uscite ${Math.round((100 * uscite) / n)} su 100 (${n} partite chiuse)`;
   return `${FASCE[k][1]} <small>${plur(l.length, "partita", "partite")}${storia}</small>`;
 }
 // Gli ultimi mesi dello storico si scaricano solo quando cambiano (una volta al giorno); nel browser resta il conto gia' fatto.
@@ -148,16 +155,16 @@ async function leggiFasce() {
     const mesi = ((await rp.getJson("storico/indice.json"))?.data.mesi || []).slice(-MESI_FASCE);
     if (!mesi.length) return;
     const impronta = mesi.map((m) => m.impronta).join("-");
-    let nota = await leggiCache("fasce-ou");
+    let nota = await leggiCache("fasce-voci");
     if (nota?.impronta !== impronta) {
       const file = [];
       for (const m of mesi) file.push((await rp.getJson(`storico/${m.mese}.json`))?.data);
       nota = { impronta, esiti: esitiFasce(file) };
-      scriviCache("fasce-ou", nota);
+      scriviCache("fasce-voci", nota);
     }
     if (rp !== repo()) return;
     fasce.esiti = nota.esiti;
-    if (state.vista === "sezione" && state.sec === OVER_UNDER && eLinea(state.ou)) renderSezione();
+    if (state.vista === "sezione" && voceDi(state.sec, voceScelta(state.sec))) renderSezione();
   } catch { fasce.letto = 0; /* senza storico le fasce restano senza il conto */ }
 }
 
@@ -174,24 +181,28 @@ export function righeDellaPartita(ref) {
 }
 
 // Righe della sezione con i filtri della pagina: giorno, ricerca, coppe e, in Over / Under, il lato o la linea scelta.
-state.ou = "";
 function visibili(sec) {
   const rows = filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }), i = sec.colonne.indexOf("Scelta");
-  return sec.id === OVER_UNDER && !sec.linea ? rows.filter(({ riga }) => sceltaOu(riga[i], state.ou)) : rows;
+  return sec.id === OVER_UNDER && !sec.linea ? rows.filter(({ riga }) => sceltaOu(riga[i], voceScelta(sec.id))) : rows;
 }
+// I pulsanti delle voci: le scelte dell'app (con i filtri Over e Under) oppure una voce sola, con tutte le partite.
 function chipOu(sec) {
-  if (sec.id !== OVER_UNDER) return "";
-  // "Over e under", "Over" e "Under": le scelte dell'app; una linea: tutte le partite
-  const filtri = { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }, scelte = lista().find((s) => s.id === OVER_UNDER), i = scelte.colonne.indexOf("Scelta");
-  const rows = filterRows(scelte, filtri).map((x) => x.riga[i]), quante = (v) => (eLinea(v) ? filterRows(sezioneLinea(scelte, datiCalcio(), v), filtri).length : rows.filter((x) => sceltaOu(x, v)).length);
-  const voci = ["", "Over", "Under", ...LINEE];
-  return `<div class="chips chips-ou" role="group" aria-label="Over o under">${voci.map((v) => `<button type="button" class="chip ${state.ou === v ? "on" : ""}" aria-pressed="${state.ou === v}" data-az="ou" data-v="${v}">${v || "Over e under"} <small>${quante(v)}</small></button>`).join("")}</div>`;
+  const def = VOCI[sec.id];
+  if (!def || !datiCalcio()) return "";
+  const filtri = { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }, scelte = lista().find((s) => s.id === sec.id), i = scelte.colonne.indexOf("Scelta");
+  const rows = filterRows(scelte, filtri), quante = (v) => (voceDi(sec.id, v) ? filterRows(sezioneVoce(scelte, datiCalcio(), v), filtri).length : rows.filter((x) => !v || sceltaOu(x.riga[i], v)).length);
+  return `<div class="chips chips-ou" role="group" aria-label="Quale pronostico">${["", ...def.filtri, ...def.voci.map((v) => v.nome)].map((v) => `<button type="button" class="chip ${voceScelta(sec.id) === v ? "on" : ""}" aria-pressed="${voceScelta(sec.id) === v}" data-az="ou" data-v="${v}">${v || def.scelte} <small>${quante(v)}</small></button>`).join("")}</div>`;
 }
 
 const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou" role="group" aria-label="Quale multi esiti">${[0, ...MULTI_ESITI.map((_, k) => k + 1)].map((n) =>
   `<button type="button" class="chip ${state.multi === n ? "on" : ""}" aria-pressed="${state.multi === n}" data-az="multi" data-v="${n}">${n ? `Multi esiti ${n}` : "Il migliore"}</button>`).join("")}</div>`);
 
-const notaLinea = (l) => `Tutte le partite con dati, dalla più probabile. ${l === "Over 1.5" ? "Nell'Over 1.5 non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre." : "TOP è il 20% di partite con la probabilità più alta su questa linea, solo se almeno al 50%."} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli. Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;
+function notaVoce(sec) {
+  const top = SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta in questo elenco, solo se almeno al 50%.";
+  if (sec.id === "calcio_corner") return `Tutte le partite con i dati dei corner, dalla più probabile. ${top} Per i corner a queste linee la VM non registra gli esiti: le fasce non dicono quante volte sono uscite. La probabilità viene dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle squadre (25%); la quota è Bet365 dove Betwin l'ha scaricata.`;
+  const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker." : "";
+  return `Tutte le partite con dati, dalla più probabile. ${top} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli.${quota} Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;
+}
 
 export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
@@ -226,9 +237,9 @@ export function renderSezione() {
     ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per" title="Ordina per"><option value="">Ordina…</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
     ${sec.gambe ? "" : popColonne(sec)}
     ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>${chipOu(sec)}${chipMulti(sec)}
-    ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : state.ou && sec.id === OVER_UNDER ? `Nessun «${esc(state.ou)}» in questa sezione.` : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita ancora da giocare in questa sezione.")
+    ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : voceScelta(sec.id) ? `Nessun «${esc(voceScelta(sec.id))}» in questa sezione.` : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita ancora da giocare in questa sezione.")
     : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows, sort) : tabella(sec, rows, sort)}
-    <p class="nota">${sec.linea ? notaLinea(sec.linea) : notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " Per tutti i dati del modello apri «Dettagli» sulla riga."}</p>`;
+    <p class="nota">${sec.linea ? notaVoce(sec) : notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " Per tutti i dati del modello apri «Dettagli» sulla riga."}</p>`;
   if (popAperto && $("colonne")) $("colonne").open = true;
   applicaLarghezze(box.querySelector("table[data-tab]"));
   const nuovo = box.querySelector(".tabella-box");
@@ -236,7 +247,7 @@ export function renderSezione() {
 }
 
 azioni.giorno = (d) => { state.day = d.g; renderSezione(); };
-azioni.ou = (d) => { state.ou = d.v || ""; renderSezione(); };
+azioni.ou = (d) => { state.voci[state.sec] = d.v || ""; renderSezione(); };
 azioni.multi = (d) => { state.multi = Number(d.v); state.aperte.clear(); disegna.vista(); disegna.nav?.(); };
 azioni.coppe = () => { state.senzaCoppe = !state.senzaCoppe; save("pronos.senzaCoppe", state.senzaCoppe); renderSezione(); };
 // Primo clic: ordine naturale della colonna (numeri dal piu' alto), secondo clic al contrario, terzo: ordine della sezione.

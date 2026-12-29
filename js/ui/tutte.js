@@ -1,6 +1,7 @@
 // Vista "Tutte le partite" di uno sport: tabella su PC, schede sul telefono. I valori calcolati dall'app sono in corsivo matita.
 import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, quandoLive, plur, spunta, chipCoppe, chipInCorso, soloInCorso, quotaCalc } from "./base.js";
 import { filterRows, nomeGiorno, nomeLega, quanteInCorso } from "../model.js";
+import { colonneAggiunte } from "../tutte.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra } from "./colonne.js";
 import { applicaLarghezze, ico } from "./base.js";
 import { corto, esteso } from "../meteo.js";
@@ -32,8 +33,9 @@ export function sezioneTutte(sport, righe) {
       (r) => [t(r, "c").pos, t(r, "c").pt, t(r, "c").g, t(r, "o").pos, t(r, "o").pt, t(r, "o").g,
         ...["p1", "q1", "p2", "q2"].map((k) => conStima(r.stima.has(k), r.v[k])), ...pr(r.vinc).filter((_, i) => i !== 1)]],
   }[sport];
-  return { id: `tutte_${sport}`, titolo: "Tutte le partite", sport, tutte: righe, colonne: ["Data", "Lega", "Partita", ...def[0]],
-    righe: righe.map((r) => [r.quando, r.lega, r.partita, ...def[1](r)].map(v0)) };
+  const aggiunte = colonneAggiunte(sport);
+  return { id: `tutte_${sport}`, titolo: "Tutte le partite", sport, tutte: righe, aggiunte, colonne: ["Data", "Lega", "Partita", ...def[0], ...aggiunte],
+    righe: righe.map((r) => [r.quando, r.lega, r.partita, ...def[1](r), ...aggiunte.map((c) => r.extra?.[c])].map(v0)) };
 }
 
 // Meteo previsto (solo calcio): riga corta sotto la partita, con l'avviso se le condizioni sono pesanti; per esteso nella scheda.
@@ -132,7 +134,7 @@ export function renderTutte(sec) {
     calcio: "Sotto ogni probabilità c'è la quota; sotto gli xG, la probabilità di Goal e di Over 2.5. In classifica: posizione, punti e partite giocate (passa sopra per la forma). Sotto la partita, il meteo previsto durante il gioco: temperatura, probabilità di pioggia e vento (dati Open-Meteo); non cambia i pronostici.",
     basket: "In classifica: posizione, vinte-perse e il record in casa (per chi gioca in casa) o fuori (per l'ospite).",
     volley: "Sotto ogni probabilità del modello (1 = casa, 2 = ospite) c'è la quota. In classifica: posizione, punti e partite giocate.",
-  }[sport];
+  }[sport] + (sec.aggiunte.length && !telefono() ? ` Con «Colonne» si aggiungono ${sport === "basket" ? "handicap, punti squadra e linee alternative, stimati dai modelli" : "handicap, risultati e totale dei set, stimati dall'app, e le quote basse"}.` : "");
   box.innerHTML = `<div class="intestazione"><h2>Tutte le partite</h2><span class="conteggio">${plur(rows.length, "partita", "partite")}</span>
     <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipInCorso(quanteInCorso(sec, state.day))}
     <span class="grow"></span>${popColonne(sec)}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>

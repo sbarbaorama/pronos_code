@@ -1,7 +1,8 @@
 // Colonne in piu' nelle tabelle delle sezioni e di "Tutte le partite": le colonne fisse restano, dal bottone
 // «Colonne» si aggiungono gli altri dati della VM (in fondo, ordinabili). La scelta vale per sezione.
 import { esc, state, save, load, maniglia, haLarghezze } from "./base.js";
-import { MULTI, OVER_UNDER, COLONNE_GRUPPI, CORNER_SQUADRE } from "../mercati.js";
+import { MULTI, COLONNE_GRUPPI, CORNER_SQUADRE } from "../mercati.js";
+import { VOCI } from "../linee.js";
 import { formatCell, label } from "../model.js";
 
 state.colExtra = load("pronos.colextra", {});
@@ -24,13 +25,13 @@ const RIPETUTE = {
   basket_favorite: ["favorite", "favorite_team", "favorite_prob"], volley_giocate: ["game", "market", "pick", "p", "odds"],
 };
 
-// "Tutte le partite" mostra gia' tutto: li' non c'e' niente da aggiungere.
-// Over / Under con una linea scelta (linee.js) ha colonne sue: anche le colonne accese si ricordano a parte.
+// "Tutte le partite" mostra gia' quasi tutto: si aggiungono solo i dati delle sezioni tolte dal menu (sec.aggiunte).
+// Una sezione con una voce scelta (linee.js) ha colonne sue: anche le colonne accese si ricordano a parte.
 const idColonne = (sec) => (sec.linea ? `${sec.id}_linea` : sec.id);
-export const disponibili = (sec) => (sec.tutte ? [] : sec.colonne.filter((c) => !GIA.test(c) && !SQUADRE.test(c) && !RIPETUTE[sec.id]?.includes(c)));
+export const disponibili = (sec) => (sec.tutte ? sec.aggiunte || [] : sec.colonne.filter((c) => !GIA.test(c) && !SQUADRE.test(c) && !(sec.linea ? ["Scelta", "Prob %", "Quota"] : RIPETUTE[sec.id] || []).includes(c)));
 // Colonne accese di partenza, finche' non si tocca il menu: nei multi esiti la quota equa, da confrontare con quella di Sisal;
 // nei corner quanti ne fanno e ne subiscono le due squadre.
-const INIZIALI = { [`${OVER_UNDER}_linea`]: ["Quota equa", "Gol attesi", "Gol casa", "Gol ospite"], [MULTI]: ["Quota equa"], calcio_corner: CORNER_SQUADRE };
+const INIZIALI = { ...Object.fromEntries(Object.entries(VOCI).map(([id, v]) => [`${id}_linea`, v.accese])), [MULTI]: ["Quota equa"], calcio_corner: CORNER_SQUADRE };
 export const extraDi = (sec) => { const d = disponibili(sec); return (state.colExtra[idColonne(sec)] || INIZIALI[idColonne(sec)] || []).filter((c) => d.includes(c)); };
 export const chiaveExtra = (c) => `x:${c}`;
 export const eExtra = (k) => String(k).startsWith("x:");
