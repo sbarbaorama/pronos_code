@@ -10,7 +10,7 @@ export const ok = (tipi, r) => {
 export const conTipi = (pool, tipi) => (tipi && Object.keys(tipi).length ? pool.filter((r) => ok(tipi, r)) : pool);
 
 // Ordine fisso dei mercati (filtri e scheda della partita): prima l'esito, poi gol, corner, punti e set; gli altri in fondo.
-export const ORDINE_MERCATI = ["1X2", "Testa a testa", "Vincente", "Doppia chance", "Over/Under", "Goal/No Goal", "Multigol", "Primo tempo", "Risultato esatto",
+export const ORDINE_MERCATI = ["1X2", "Testa a testa", "Vincente", "Doppia chance", "Over/Under", "Goal/No Goal", "Multigol", "Squadra segna", "Combo", "Handicap gol", "Rimborso se pari", "Primo tempo", "Risultato esatto",
   ...[1, 2, 3, 4, 5].map((x) => `Multi esiti ${x}`),
   "Corner", "Handicap", "Punti squadra", "Totale punti", "Handicap set", "Totale set"];
 export const posMercato = (m) => { const i = ORDINE_MERCATI.findIndex((x) => n(x) === n(m)); return i < 0 ? 99 : i; };

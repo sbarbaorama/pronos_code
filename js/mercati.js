@@ -1,7 +1,7 @@
 // Mercati calcolati dall'app con i numeri che la VM pubblica gia' (nessun dato nuovo, nessuna chiamata a pagamento).
 // Ogni funzione restituisce una sezione nel formato del feed ({id, titolo, sport, colonne, righe, calcolata}), cosi'
 // le nuove scelte passano dagli stessi adattatori, filtri, multipla e scheda partita delle sezioni della VM.
-//   calcio:    doppia chance, multigol, under, over 2.5 / 3.5, primo tempo, risultato esatto anche multi esiti  (dagli xG e dal modello 1X2 della VM)
+//   calcio:    doppia chance, multigol, under, over 2.5 / 3.5, primo tempo, risultato esatto anche multi esiti, squadra segna, combo e handicap  (dagli xG e dal modello 1X2 della VM)
 //   pallavolo: risultato in set, handicap set, totale set                      (dalla probabilita' di vittoria)
 //   basket:    handicap e punti di squadra                                     (da scarto e punti previsti)
 // Quote del bookmaker solo per doppia chance e under (le scarica gia' Betwin); per gli altri si mostra la quota equa
@@ -216,6 +216,23 @@ export function soloMulti(sec, n) {
     ...(sec.giorniInCorso ? { giorniInCorso: sec.giorniInCorso.filter((_, k) => k % MULTI_ESITI.length === 0) } : {}) };
 }
 
+// --- calcio: squadra segna, combo e handicap ------------------------------------------------------
+// Tutto dalla stessa griglia dei gol. Le selezioni non hanno il nome della squadra, cosi' app, VM e BankBet le chiudono allo stesso modo:
+// "Casa segna", "Ospite over 1.5", "1X + Over 1.5", "2 vince di 2+", "1 rimborso se pari" (se pareggia la puntata torna: probabilita' senza
+// contare i pareggi). Stesse regole di betting_max/core/mercati.py.
+export const SQUADRA = "calcio_squadra", COMBO = "calcio_combo";
+export function squadraSegna(g) {
+  return [["Casa segna", somma(g, (i) => i > 0)], ["Ospite segna", somma(g, (i, j) => j > 0)], ["Casa over 1.5", somma(g, (i) => i > 1)], ["Ospite over 1.5", somma(g, (i, j) => j > 1)]];
+}
+// La favorita e' quella che vince piu' spesso nella griglia; [selezione, probabilita', mercato].
+export function comboFavorita(g) {
+  const casa = somma(g, (i, j) => i > j) >= somma(g, (i, j) => i < j), s = casa ? "1" : "2", d = (i, j) => (casa ? i - j : j - i), p = (f) => somma(g, (i, j) => f(d(i, j), i + j));
+  return [[`${casa ? "1X" : "X2"} + Over 1.5`, p((x, t) => x >= 0 && t > 1), "Combo"], [`${s} + Over 1.5`, p((x, t) => x > 0 && t > 1), "Combo"],
+    [`${s} vince di 2+`, p((x) => x > 1), "Handicap gol"], [`${s} rimborso se pari`, p((x) => x > 0) / p((x) => x !== 0), "Rimborso se pari"]];
+}
+export const COLONNE_COMBO = ["Prob. favorita o X + Over 1.5 %", "Prob. favorita + Over 1.5 %", "Prob. favorita di 2+ %", "Prob. rimborso se pari %"];
+export const COLONNE_SQUADRA = ["Prob. casa segna %", "Prob. ospite segna %", "Prob. casa over 1.5 %", "Prob. ospite over 1.5 %"];
+
 // --- sezioni -----------------------------------------------------------------------------------
 const BASE = ["Date", "League", "Home", "Away"];
 const sezione = (id, titolo, sport, colonne, righe) => ({ id, titolo, sport, colonne, righe, calcolata: true });
@@ -240,7 +257,7 @@ export function sezioniCalcio(sections) {
   const dati = righe(sections.find((s) => s.id === "calcio_dati"));
   if (!dati.length) return [];
   const m1x2 = indice1x2(sections);
-  const dc = [], mg = [], un = [], ovr = [], pt = [], es = [], me = [];
+  const dc = [], mg = [], un = [], ovr = [], pt = [], es = [], me = [], sq = [], co = [];
   for (const d of dati) {
     const base = [d.Date, d.League, d.Home, d.Away], { g, p, o } = modelloCalcio(d, m1x2.get(chiave(d.Date, d.Home, d.Away)));
     if (p) {
@@ -264,6 +281,9 @@ export function sezioniCalcio(sections) {
       const ris = risultatiEsatti(g, p);
       es.push([...base, ris[0][0], pc(ris[0][1]), equa(pc(ris[0][1])), `${ris[1][0]} (${pc(ris[1][1])}%)`, `${ris[2][0]} (${pc(ris[2][1])}%)`]);
       me.push(...righeMulti(g, base));
+      const seg = squadraSegna(g), bs = piu(seg[0], seg[1]), com = comboFavorita(g);
+      sq.push([...base, ...seg.map((x) => pc(x[1])), bs[0], pc(bs[1]), equa(pc(bs[1]))]);
+      co.push([...base, com[1][0][0], ...com.map((x) => pc(x[1])), com[0][0], pc(com[0][1]), equa(pc(com[0][1]))]);
     }
     // under: dalle probabilita' over (le stesse delle sezioni Over); la linea piu' bassa al 65%,
     // altrimenti la piu' probabile
@@ -286,6 +306,8 @@ export function sezioniCalcio(sections) {
     sezione("calcio_primo_tempo", "Calcio: primo tempo", "calcio", [...BASE, "Prob. 1 1T %", "Prob. X 1T %", "Prob. 2 1T %", "Prob. O0.5 1T %", "Prob. U1.5 1T %", "Scelta", "Prob %", "Quota equa"], pt),
     sezione("calcio_esatto", "Calcio: risultato esatto", "calcio", [...BASE, "Scelta", "Prob %", "Quota equa", "Secondo", "Terzo"], es),
     sezione(MULTI, "Calcio: risultato esatto multi esiti", "calcio", COLONNE_MULTI, me),
+    sezione(SQUADRA, "Calcio: squadra segna", "calcio", [...BASE, ...COLONNE_SQUADRA, "Scelta", "Prob %", "Quota equa"], sq),
+    sezione(COMBO, "Calcio: combo e handicap", "calcio", [...BASE, "Segno", ...COLONNE_COMBO, "Scelta", "Prob %", "Quota equa"], co),
   ].filter((s) => s.righe.length);
 }
 

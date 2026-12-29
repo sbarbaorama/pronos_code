@@ -1,10 +1,11 @@
 // Una voce alla volta ("Over 2.5", "Multigol 1-3", "Goal", "Over 9.5 corner"): tutte le partite di calcio con la loro probabilita', divise
 // in fasce, le piu' probabili segnate TOP, e quante volte ogni fascia e' uscita finora (storico della VM).
-import { righe, num, chiave } from "./mercati.js";
+import { righe, num, chiave, SQUADRA, COMBO, COLONNE_SQUADRA, COLONNE_COMBO } from "./mercati.js";
 import { quoteAltre } from "./dati.js";
 
 const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100;
-const voce = (nome, mercato, sel, p, q = () => null) => ({ nome, mercato, sel, p, q });
+// sel = selezione uguale per tutte le partite; selDi(d) dove cambia (favorita 1 o 2): allora sel e' il titolo.
+const voce = (nome, mercato, sel, p, q = () => null, selDi = () => sel) => ({ nome, mercato, sel, p, q, selDi });
 const lati = (linee, fai) => ["Over", "Under"].flatMap((lato) => linee.map((l) => fai(lato, l)));
 const complementare = (lato, x) => (x === null ? null : lato === "Over" ? x : 100 - x);
 const goal = (d) => num(d["GG %"]);
@@ -28,17 +29,25 @@ export const VOCI = {
   calcio_corner: { scelte: "Over e under", filtri: [], sotto: "Corner attesi", accese: ["Corner attesi", "Corner fatti casa", "Corner fatti ospite"],
     voci: lati(["8.5", "9.5", "10.5"], (lato, l) => voce(`${lato} ${l}`, "Corner", `${lato} ${l} corner`, (d) => complementare(lato, num(d[`Prob. O${l} %`])), (d) => quoteAltre(d["Q.altre"])[`${lato} ${l} corner`] ?? null)),
     altre: ["Corner attesi", "Linea book", "Corner fatti casa", "Corner subiti casa", "Corner fatti ospite", "Corner subiti ospite"].map((c) => [c, dato(c)]) },
+  [SQUADRA]: { scelte: "La più probabile", filtri: [], sotto: "Gol attesi", accese: ["Quota equa", "Gol attesi", "xG casa", "xG ospite"],
+    voci: ["Casa segna", "Ospite segna", "Casa over 1.5", "Ospite over 1.5"].map((s, i) => voce(s, "Squadra segna", s, (d) => num(d[COLONNE_SQUADRA[i]]))),
+    altre: [...GOL, ...COLONNE_SQUADRA.map((c) => [c, dato(c)])] },
+  [COMBO]: { scelte: "Favorita o X + Over 1.5", filtri: [], sotto: "Gol attesi", accese: ["Quota equa", "Gol attesi", "xG casa", "xG ospite"],
+    voci: [["Favorita + Over 1.5", "Combo", (d) => `${d.Segno} + Over 1.5`], ["Favorita di 2+ gol", "Handicap gol", (d) => `${d.Segno} vince di 2+`], ["Rimborso se pari", "Rimborso se pari", (d) => `${d.Segno} rimborso se pari`]]
+      .map(([s, m, sel], i) => voce(s, m, s, (d) => num(d[COLONNE_COMBO[i + 1]]), undefined, sel)),
+    altre: [...GOL, ...COLONNE_COMBO.map((c) => [c, dato(c)])] },
 };
 export const voceDi = (id, nome) => VOCI[id]?.voci.find((v) => v.nome === nome) || null;
 
 export const FASCE = [[65, "Dal 65% in su"], [50, "Dal 50 al 65%"], [0, "Sotto il 50%"]];
 export const fasciaDi = (p) => FASCE.findIndex(([min]) => p >= min);
 
-// La sezione sec con tutte le partite sulla voce scelta, dalla piu' probabile. dati = calcio_dati; Multigol e Corner hanno gia' una riga per partita.
+const PROPRIE = ["calcio_multigol", "calcio_corner", SQUADRA, COMBO];
+// La sezione sec con tutte le partite sulla voce scelta, dalla piu' probabile. dati = calcio_dati; le sezioni in PROPRIE hanno gia' una riga per partita.
 export function sezioneVoce(sec, dati, nome) {
   const v = voceDi(sec?.id, nome);
   if (!v || !dati) return sec;
-  const def = VOCI[sec.id], base = ["calcio_multigol", "calcio_corner"].includes(sec.id) ? sec : dati, per = new Map();
+  const def = VOCI[sec.id], base = PROPRIE.includes(sec.id) ? sec : dati, per = new Map();
   if (base !== dati) for (const d of righe(dati)) per.set(chiave(d.Date, d.Home, d.Away), d);
   const pos = ["Pos. casa", "Pos. ospite"].filter((c) => base.colonne.includes(c));
   const out = [];
@@ -46,7 +55,7 @@ export function sezioneVoce(sec, dati, nome) {
     const d = { ...per.get(chiave(x.Date, x.Home, x.Away)), ...x }, p0 = v.p(d);
     if (p0 === null) continue;
     const p = r1(p0), q = v.q(d);
-    out.push([d.Date, d.League, d.Home, d.Away, v.sel, p, q > 1 ? q : "", p > 0 ? r2(100 / p) : "", ...def.altre.map(([, f]) => f(d)), ...pos.map((c) => d[c] ?? "")]);
+    out.push([d.Date, d.League, d.Home, d.Away, v.selDi(d), p, q > 1 ? q : "", p > 0 ? r2(100 / p) : "", ...def.altre.map(([, f]) => f(d)), ...pos.map((c) => d[c] ?? "")]);
   }
   out.sort((a, b) => b[5] - a[5]);
   return { ...sec, titolo: v.sel, linea: v.sel, mercato: v.mercato, html: null, righe: out,
@@ -91,6 +100,8 @@ export function multigolDa(p) {
 // Dai mesi dello storico: { "Over 2.5": [[partite chiuse, uscite], ...una per fascia] }. Le scelte "under" e "multigol" sono la copia di
 // una delle linee, che sono gia' registrate una per una.
 const COPIE = ["under", "multigol"];
+// i tipi della VM che nell'app hanno il nome del pulsante; combo_dc non ha fasce (e' la vista iniziale)
+const PER_TIPO = { segna_c: "Casa segna", segna_o: "Ospite segna", segna2_c: "Casa over 1.5", segna2_o: "Ospite over 1.5", combo_fav: "Favorita + Over 1.5", handicap_gol: "Favorita di 2+ gol", rimborso: "Rimborso se pari" };
 export function esitiFasce(mesi) {
   const out = {};
   const conta = (sel, p, uscita) => { const f = (out[sel] ??= FASCE.map(() => [0, 0]))[fasciaDi(p)]; f[0]++; f[1] += uscita ? 1 : 0; };
@@ -99,6 +110,7 @@ export function esitiFasce(mesi) {
     const chiuse = (r[7] || []).filter(([, , , p, , esito]) => p > 0 && (esito === 0 || esito === 1));
     for (const [tipo, mercato, sel, p, , esito] of chiuse) {
       if (["Over/Under", "Multigol", "Goal/No Goal"].includes(mercato) && !COPIE.includes(tipo)) conta(sel, p, esito);
+      else if (PER_TIPO[tipo]) conta(PER_TIPO[tipo], p, esito);
     }
     const mg = multigolDa(Object.fromEntries(chiuse.map(([tipo, , , p]) => [tipo, p])));
     const gol = /^(\d+)-(\d+)/.exec(chiuse.find(([tipo]) => tipo === "mg02")?.[6] ?? "");
