@@ -63,17 +63,51 @@ export function sogliaTop(sel, prob) {
   return Math.max(s, 50);
 }
 
+// I corner a 8.5 / 9.5 / 10.5 e i multigol 1-4 e 2-5 la VM non li registra, ma si ricavano da quello che registra della stessa partita.
+// Corner: la VM salva una linea lontana con la sua probabilita' ("Over 6.5 corner", 84%) presa da una binomiale negativa: trovata la media
+// che la da', le altre linee vengono da li'. DISPERSIONE e' quella della VM (32,6-36,5 a dicembre 2026): sulle 169 partite del 29/12/2026
+// l'errore e' al massimo 0,2 punti.
+const DISPERSIONE = 34;
+function overCorner(media, linea) {
+  const q = DISPERSIONE / (DISPERSIONE + media);
+  let p = q ** DISPERSIONE, sotto = p;
+  for (let k = 1; k < linea; k++) sotto += p *= ((k - 1 + DISPERSIONE) / k) * (1 - q);
+  return 100 * (1 - sotto);
+}
+export function cornerDa(linea, over) {
+  let a = 0.5, b = 40;
+  for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (overCorner(m, linea) < over) a = m; else b = m; }
+  return (l) => overCorner(a, l);
+}
+// Multigol: 1-4 = 1-3 piu' i 4 gol, 2-5 = 2-4 piu' i 5 gol; 4 e 5 gol si ottengono togliendo gli altri dalle fasce e dagli Under salvati.
+// null se manca un dato o se gli Under vengono da un altro calcolo (Under 2.5 diverso dal Multigol 0-2).
+export function multigolDa(p) {
+  const v = ["mg02", "mg13", "mg24", "mg35", "under15", "under25", "under35"].map((k) => p[k]);
+  if (v.some((x) => typeof x !== "number") || Math.abs(p.mg02 - p.under25) > 0.15) return null;
+  const due = p.under25 - p.under15, tre = p.under35 - p.under25, quattro = p.mg24 - due - tre, cinque = p.mg35 - tre - quattro;
+  return { "1-4": p.mg13 + quattro, "2-5": p.mg24 + cinque };
+}
+
 // Dai mesi dello storico: { "Over 2.5": [[partite chiuse, uscite], ...una per fascia] }. Le scelte "under" e "multigol" sono la copia di
-// una delle linee, che sono gia' registrate una per una. I corner alle linee fisse e i multigol 1-4 e 2-5 la VM non li registra.
+// una delle linee, che sono gia' registrate una per una.
 const COPIE = ["under", "multigol"];
 export function esitiFasce(mesi) {
   const out = {};
+  const conta = (sel, p, uscita) => { const f = (out[sel] ??= FASCE.map(() => [0, 0]))[fasciaDi(p)]; f[0]++; f[1] += uscita ? 1 : 0; };
   for (const m of mesi) for (const r of m?.righe || []) {
     if (r[0] !== "mercati" || r[2] !== "Calcio") continue;
-    for (const [tipo, mercato, sel, p, , esito] of r[7] || []) {
-      if (!["Over/Under", "Multigol", "Goal/No Goal"].includes(mercato) || COPIE.includes(tipo) || !(p > 0) || (esito !== 0 && esito !== 1)) continue;
-      const f = (out[sel] ??= FASCE.map(() => [0, 0]))[fasciaDi(p)];
-      f[0]++; f[1] += esito;
+    const chiuse = (r[7] || []).filter(([, , , p, , esito]) => p > 0 && (esito === 0 || esito === 1));
+    for (const [tipo, mercato, sel, p, , esito] of chiuse) {
+      if (["Over/Under", "Multigol", "Goal/No Goal"].includes(mercato) && !COPIE.includes(tipo)) conta(sel, p, esito);
+    }
+    const mg = multigolDa(Object.fromEntries(chiuse.map(([tipo, , , p]) => [tipo, p])));
+    const gol = /^(\d+)-(\d+)/.exec(chiuse.find(([tipo]) => tipo === "mg02")?.[6] ?? "");
+    if (mg && gol) for (const [k, p] of Object.entries(mg)) { const n = Number(gol[1]) + Number(gol[2]), [da, a] = k.split("-").map(Number); conta(`Multigol ${k}`, r1(p), n >= da && n <= a); }
+    // una linea per partita: la prima registrata (l'altra darebbe la stessa media)
+    const c = chiuse.find(([, mercato]) => mercato === "Corner"), l = /^(Over|Under) (\d+\.5) corner$/.exec(c?.[2] ?? ""), n = parseInt(c?.[6], 10);
+    if (l && Number.isFinite(n)) {
+      const over = cornerDa(Number(l[2]), l[1] === "Over" ? c[3] : 100 - c[3]);
+      for (const x of [8.5, 9.5, 10.5]) { const p = r1(over(x)); conta(`Over ${x} corner`, p, n > x); conta(`Under ${x} corner`, r1(100 - p), n < x); }
     }
   }
   return out;

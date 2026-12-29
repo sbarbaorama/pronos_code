@@ -155,12 +155,12 @@ async function leggiFasce() {
     const mesi = ((await rp.getJson("storico/indice.json"))?.data.mesi || []).slice(-MESI_FASCE);
     if (!mesi.length) return;
     const impronta = mesi.map((m) => m.impronta).join("-");
-    let nota = await leggiCache("fasce-voci");
+    let nota = await leggiCache("fasce-voci2");
     if (nota?.impronta !== impronta) {
       const file = [];
       for (const m of mesi) file.push((await rp.getJson(`storico/${m.mese}.json`))?.data);
       nota = { impronta, esiti: esitiFasce(file) };
-      scriviCache("fasce-voci", nota);
+      scriviCache("fasce-voci2", nota);
     }
     if (rp !== repo()) return;
     fasce.esiti = nota.esiti;
@@ -199,8 +199,8 @@ const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou"
 
 function notaVoce(sec) {
   const top = SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta in questo elenco, solo se almeno al 50%.";
-  if (sec.id === "calcio_corner") return `Tutte le partite con i dati dei corner, dalla più probabile. ${top} Per i corner a queste linee la VM non registra gli esiti: le fasce non dicono quante volte sono uscite. La probabilità viene dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle squadre (25%); la quota è Bet365 dove Betwin l'ha scaricata.`;
-  const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker." : "";
+  if (sec.id === "calcio_corner") return `Tutte le partite con i dati dei corner, dalla più probabile. ${top} Quante volte sono uscite si ricava dai corner finali e dalle probabilità che la VM ha salvato per ogni partita. La probabilità viene dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle squadre (25%); la quota è Bet365 dove Betwin l'ha scaricata.`;
+  const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker. Per 1-4 e 2-5 quante volte sono uscite si ricava dalle altre fasce salvate." : "";
   return `Tutte le partite con dati, dalla più probabile. ${top} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli.${quota} Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;
 }
 
