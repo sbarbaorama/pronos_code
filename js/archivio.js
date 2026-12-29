@@ -127,6 +127,18 @@ export function conta(l) {
     previsti: prob.length ? uno(prob.reduce((a, p) => a + p.prob, 0) / prob.length) : null };
 }
 
+// Basket, per leggere l'esito a colpo d'occhio: la squadra col suo nome corto ("Hornets +13.5") e che cosa ha fatto
+// ("persa di 6", "119 punti"). Una squadra con +13.5 centra anche se perde, purche' di meno di 13.5 punti.
+const corto = (nome) => (/ Trail Blazers$/.test(nome) ? "Trail Blazers" : nome.split(" ").pop());
+export function cellaBasket(r, p) {
+  const [casa, osp] = p.partita.split(" - "), sel = String(r.selezione), squadra = [casa, osp].find((n) => n && (sel === n || sel.startsWith(`${n} `)));
+  if (!squadra) return { testo: sel, fatto: "" };
+  const testo = (corto(squadra) + sel.slice(squadra.length)).replace(/ punti$/, "");
+  if (!p.gol) return { testo, fatto: "" };
+  const [suoi, altri] = squadra === casa ? p.gol : [p.gol[1], p.gol[0]], d = suoi - altri;
+  return { testo, fatto: r.tipo === "Punti squadra" ? `${suoi} punti` : `${d > 0 ? "vinta" : "persa"} di ${Math.abs(d)}` };
+}
+
 // I giorni con partite di uno sport, dal piu' recente: [{giorno, n, chiuse}].
 export function giorni(partite, sport) {
   const m = new Map();

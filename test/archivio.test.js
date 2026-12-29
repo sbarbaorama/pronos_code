@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { archivio, conMesi, daMese, inFila, perTipologia, perEsito, giorni, giornoIniziale, tipoDi, conta } from "../js/archivio.js";
+import { archivio, conMesi, daMese, inFila, perTipologia, perEsito, giorni, giornoIniziale, tipoDi, conta, cellaBasket } from "../js/archivio.js";
 
 const mk = (chiave, mercato, selezione, prob, esito, risultato = "2-0", extra = {}) => ({ id: `mk-${chiave}`, progetto: "mercati", tipo: "singola", sport: "Calcio", quando: "2026-12-26T13:30", giorno: "2026-12-26",
   evento: "Aston Villa - Leeds", comp: "Premier League", risultato, scelte: [{ chiave, mercato, selezione, prob, quota: null, esito }], ...extra });
@@ -76,4 +76,14 @@ test("mesi passati: pronostici.json vale per i giorni che copre, prima valgono i
   const [p] = archivio(conMesi(vivo, file, "2026-11")).partite;
   assert.deepEqual([p.risultato, p.primoTempo, p.conto.vinti, p.conto.chiusi], ["2-1", "0-0", 1, 2]);
   assert.deepEqual(archivio(conMesi(null, file, "2026-12")).partite.length, 2);
+});
+
+test("basket: la cella dice la squadra e che cosa ha fatto", () => {
+  const p = { partita: "Miami Heat - Portland Trail Blazers", gol: [123, 129] };
+  const c = (tipo, selezione, q = p) => Object.values(cellaBasket({ tipo, selezione }, q));
+  assert.deepEqual(c("Handicap", "Miami Heat +13.5"), ["Heat +13.5", "persa di 6"]);
+  assert.deepEqual(c("Handicap", "Portland Trail Blazers -3.5"), ["Trail Blazers -3.5", "vinta di 6"]);
+  assert.deepEqual(c("Testa a testa", "Miami Heat"), ["Heat", "persa di 6"]);
+  assert.deepEqual(c("Punti squadra", "Miami Heat over 106.5 punti"), ["Heat over 106.5", "123 punti"]);
+  assert.deepEqual(c("Handicap", "Miami Heat +13.5", { ...p, gol: null }), ["Heat +13.5", ""]);
 });
