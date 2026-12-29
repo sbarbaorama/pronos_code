@@ -9,7 +9,7 @@ import { gambaPulita } from "./slip.js";
 export const FILE_MASANIELLO = "masaniello.json";
 export const MAX_PIANI = 6;
 export const VALORE_MAX = 125; // probabilita' x quota: oltre, la stima e' quasi sempre troppo ottimista
-const FUORI = ["primo tempo", "risultato esatto"]; // mercati che non si propongono
+const FUORI = ["primo tempo", "risultato esatto", "cartellini"]; // mercati che non si propongono
 const cent = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 // Tipi di pronostico di un cassetto; il piano unico usa "libero".

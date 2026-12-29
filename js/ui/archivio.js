@@ -81,7 +81,7 @@ const segno = (e) => `<i class="ar-s" role="img" aria-label="${SEGNO[e]?.[1] || 
 const suTot = (c) => (c.chiusi ? `${c.vinti} su ${c.chiusi}` : "–");
 // selezione accorciata per la cella: la colonna dice gia' il mercato
 const breve = (r, p) => {
-  let s = String(r.selezione).replace(/^Multigol /, "").replace(/ (1T|corner|set|punti)$/, "");
+  let s = String(r.selezione).replace(/^Multigol /, "").replace(/ (1T|corner|cartellini|set|punti)$/, "");
   if (r.tipo === "Goal/No Goal") s = s === "Goal" ? "Sì" : "No";
   const [casa, osp] = p.partita.split(" - ");
   if (p.sport !== "Calcio") s = s.replace(casa, "1").replace(osp, "2");
@@ -135,7 +135,7 @@ function listaPartite() {
 const altre = (tot, viste) => (tot > viste ? `<button type="button" class="ar-altre" data-az="ar-altre">Mostra altri ${Math.min(PASSO, tot - viste)} di ${tot - viste}</button>` : "");
 
 function dettaglio(p) {
-  const fatti = [p.primoTempo && `primo tempo ${p.primoTempo}`, p.corner !== null && `${p.corner} corner`].filter(Boolean).join(" · ");
+  const fatti = [p.primoTempo && `primo tempo ${p.primoTempo}`, p.corner !== null && `${p.corner} corner`, p.cartellini !== null && `${p.cartellini} cartellini`].filter(Boolean).join(" · ");
   return `<div class="ar-dett">${fatti ? `<p class="s">${esc(fatti)}</p>` : ""}<ul>${p.pron.map((r) => `<li class="${r.esito || ""}"><span class="ar-t">${esc(r.tipo)}${r.giocata ? ' <span class="badge media" title="Giocata proposta dalla VM su Telegram">giocata</span>' : ""}</span>${segno(r.esito)}<b>${esc(r.selezione)}</b><span class="num">${fmtPct(r.prob)}</span><span class="num">${r.quota ? fmtN(r.quota) : "–"}</span></li>`).join("")}</ul></div>`;
 }
 

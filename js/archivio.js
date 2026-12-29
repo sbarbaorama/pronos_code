@@ -50,12 +50,13 @@ function segno(scelte, gol) {
   return { tipo: "1X2", mercato: "1X2", selezione, prob: uno(prob), quota: null, esito };
 }
 
-// I punteggi stanno sparsi fra le scelte: "2-0", "2-0 (1T 2-0)", "10 corner", "3-1 (25-17, ...)", "94-84".
+// I punteggi stanno sparsi fra le scelte: "2-0", "2-0 (1T 2-0)", "10 corner", "3-1 (25-17, ...)", "94-84", "5 cartellini".
 function risultati(p, testo) {
-  const t = String(testo ?? ""), pieno = /^(\d+)-(\d+)/.exec(t), tempo = /\(1T (\d+-\d+)\)/.exec(t), corner = /^(\d+) corner$/.exec(t);
+  const t = String(testo ?? ""), pieno = /^(\d+)-(\d+)/.exec(t), tempo = /\(1T (\d+-\d+)\)/.exec(t), corner = /^(\d+) corner$/.exec(t), cartellini = /^(\d+) cartellini$/.exec(t);
   if (pieno) { p.risultato = pieno[0]; p.gol = [Number(pieno[1]), Number(pieno[2])]; }
   if (tempo) p.primoTempo = tempo[1];
   if (corner) p.corner = Number(corner[1]);
+  if (cartellini) p.cartellini = Number(cartellini[1]);
 }
 
 const piuProbabile = (l) => l.reduce((a, b) => ((b.prob ?? 0) > (a.prob ?? 0) ? b : a));
@@ -73,7 +74,7 @@ export function archivio(doc, fino = "9999") {
   const per = new Map(), altri = [];
   const partita = (it) => {
     const quando = String(it.quando || it.giorno || ""), giorno = quando.slice(0, 10), k = `${it.sport}|${giorno}|${norm(it.evento)}`;
-    if (!per.has(k)) per.set(k, { k, sport: it.sport, giorno, quando, partita: it.evento, lega: it.comp || "", risultato: "", gol: null, primoTempo: "", corner: null, grezze: [], giocate: [] });
+    if (!per.has(k)) per.set(k, { k, sport: it.sport, giorno, quando, partita: it.evento, lega: it.comp || "", risultato: "", gol: null, primoTempo: "", corner: null, cartellini: null, grezze: [], giocate: [] });
     const p = per.get(k);
     risultati(p, it.risultato);
     return p;
@@ -150,7 +151,7 @@ export const giornoIniziale = (l) => (l.find((g) => g.chiuse * 2 >= g.n) || l[0]
 
 // Tutti i pronostici in fila, ognuno con la sua partita.
 export const inFila = ({ partite, altri }) => [...partite.flatMap((p) => p.pron.map((r) => ({ ...r, sport: p.sport, giorno: p.giorno, quando: p.quando, partita: p.partita, lega: p.lega,
-  risultato: r.mercato === "Corner" ? (p.corner === null ? "" : `${p.corner} corner`) : r.mercato === "Primo tempo" && p.primoTempo ? `${p.risultato} (1T ${p.primoTempo})` : p.risultato }))), ...altri];
+  risultato: r.mercato === "Corner" ? (p.corner === null ? "" : `${p.corner} corner`) : r.mercato === "Cartellini" ? (p.cartellini === null ? "" : `${p.cartellini} cartellini`) : r.mercato === "Primo tempo" && p.primoTempo ? `${p.risultato} (1T ${p.primoTempo})` : p.risultato }))), ...altri];
 
 const raggruppa = (l, chiave) => { const m = new Map(); for (const x of l) { const k = chiave(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return m; };
 

@@ -11,7 +11,7 @@ import { posizioniSquadre } from "./classifiche.js";
 import { sameLeg, legFromRow } from "./slip.js";
 import { dateColumn } from "./model.js";
 import { FAVORITE } from "./favorite.js";
-import { OVER_UNDER, MULTI, SQUADRA, COMBO, COLONNE_SQUADRA, COLONNE_COMBO, mercatoMulti } from "./mercati.js";
+import { OVER_UNDER, MULTI, SQUADRA, COMBO, CARTELLINI, COLONNE_SQUADRA, COLONNE_COMBO, mercatoMulti } from "./mercati.js";
 import { METRICHE, chiaveDati, quotaDati } from "./dati.js";
 
 // Scelte come oggetti, dalle colonne della sezione (lette per nome).
@@ -214,6 +214,10 @@ const ADATTATORI = {
   })]],
   calcio_corner: ["Corner", "Calcio", (g, r) => ["Over", "Under"].filter((k) => g(r, k)).map((k) => ({ ...luogo(g, r), mercato: "Corner", selezione: g(r, k),
     prob: num(g(r, `Prob. ${k.toLowerCase()} %`)), equa: equaDi(g(r, `Prob. ${k.toLowerCase()} %`)) }))],
+  [CARTELLINI]: ["Cartellini", "Calcio", (g, r) => ["Over", "Under"].filter((k) => g(r, k)).map((k) => {
+    const prob = num(g(r, `Prob. ${k.toLowerCase()} %`)), quota = num(g(r, `Quota ${k[0]}${g(r, k).split(" ")[1]}`));
+    return { ...luogo(g, r), mercato: "Cartellini", selezione: g(r, k), prob, equa: equaDi(prob), quota: quota > 1 ? quota : null, valore: quota > 1 && prob > 0 ? Math.round((prob * quota - 100) * 10) / 10 : null };
+  })],
   volley_set: ["Pallavolo: set", "Pallavolo", (g, r) => [
     { ...luogo(g, r), mercato: "Handicap set", selezione: g(r, "Handicap"), prob: num(g(r, "Prob. handicap %")), equa: equaDi(g(r, "Prob. handicap %")) },
     { ...luogo(g, r), mercato: "Totale set", selezione: g(r, "Totale set"), prob: num(g(r, "Prob. totale %")), equa: equaDi(g(r, "Prob. totale %")) }]],
@@ -230,7 +234,7 @@ const ADATTATORI = {
 };
 
 // Fonti dei mercati calcolati dall'app (e dei corner): lo storico degli esiti della VM non li copre.
-export const FONTI_SENZA_STORICO = new Set(["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_over", "calcio_primo_tempo", "calcio_esatto", MULTI, SQUADRA, COMBO, "calcio_corner", "volley_set", "basket_handicap"]
+export const FONTI_SENZA_STORICO = new Set(["calcio_doppia", "calcio_multigol", "calcio_under", "calcio_over", "calcio_primo_tempo", "calcio_esatto", MULTI, SQUADRA, COMBO, "calcio_corner", CARTELLINI, "volley_set", "basket_handicap"]
   .map((id) => ADATTATORI[id][0]));
 
 const chiavePartita = (r) => `${r.sport}|${r.giorno}|${r.partita}`.toLowerCase();

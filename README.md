@@ -43,6 +43,7 @@ nel `localStorage` del browser.
   `×3` vuol dire che tre sezioni contengono la stessa scelta, `⚠` che un'altra scelta sulla stessa partita la contraddice
   (entrambe con probabilità di almeno il 50%, o senza probabilità).
   «Corner» mostra anche i corner fatti e subiti a partita da ognuna delle due squadre (ultime 15 partite, almeno 5): si tolgono da «Colonne»; sul telefono sono nella scheda della partita.
+  «Cartellini» (in prova, Inghilterra e Scozia) ha i cartellini attesi calcolati dalla VM da arbitro designato, squadre ed equilibrio della partita (`core/cartellini.py` di betting_max): giallo 1, rosso 2. Consigli, Bolletta automatica e Masaniello non li propongono; i primi due li usano solo se «Cartellini» è scelto fra i tipi della strategia (`IN_PROVA` in `js/tipi.js`).
 - **Scheda partita**: clic sul nome di una squadra. Riunisce pronostici, classifica, forma e gol; le stelle segnano i preferiti.
 - **Archivio** (solo su PC e tablet): i pronostici passati con l'esito, dallo stesso `pronostici.json` dello Storico (circa 30 giorni); in alto a destra si sceglie un mese passato o tutto lo storico (`storico/AAAA-MM.json` della VM, scaricati solo quando servono). le partite di calcio finite oggi hanno già l'esito, dai risultati live. «Per partita»: una riga per partita e una
   colonna per tipo, verde centrato e rosso sbagliato; un clic apre quote, multi esiti e giocate. «Per tipo di pronostico»: centrati contro previsti e l'elenco delle partite. Per ogni tipo conta solo il
