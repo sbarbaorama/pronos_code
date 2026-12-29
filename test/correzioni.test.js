@@ -149,3 +149,12 @@ test("la puntata arriva nel link di BankBet, per singole e multiple; senza punta
   assert.equal(q([g, { ...g, e: "C - D" }], "10 €"), "10.00");
   assert.equal(q([g], ""), null);
 });
+
+test("prime contro ultime: probabilita', quota e valore della riga anche se la partita non e' in Favorita", () => {
+  const s = sec("calcio_prime_ultime", "calcio", ["Date", "League", "Home", "H Rk", "Away", "A Rk", "Segno", "Finale %", "Q.Bet365", "Valore %"],
+    ["2026-12-29 20:45", "Championship", "Watford", "20", "Wolves", "2", "2", "58.4", "1.57", "-8.3"]);
+  const [r] = buildPool([s]);
+  assert.deepEqual([r.selezione, r.prob, r.quota, r.valore, r.fonti.length], ["Wolves", 58.4, 1.57, -8.3, 1]);
+  assert.equal(buildPool([PL])[0].prob, null); // VM non aggiornata: nessuna colonna, nessun errore
+  assert.equal(buildPool([PL, FAV])[0].prob, 71);
+});
