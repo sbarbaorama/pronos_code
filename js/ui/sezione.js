@@ -55,7 +55,7 @@ function bolletta(sec, { riga, i }) {
   const legs = gambeBolletta(sec, i), on = tutteDentro(legs);
   const v = (c) => riga[sec.colonne.indexOf(c)] || "";
   return `<article class="boll ${on ? "sel" : ""}"><header><label><input type="checkbox" data-cambia="bolletta" data-i="${i}" ${on ? "checked" : ""}> <b>${esc(v("Partita"))}</b></label>
-    <span class="muted">${quandoHtml(v("Data"))} · ${esc(v("Lega"))}</span><span class="grow"></span><span>Prob. <b>${v("Prob. %") ? `${fmtN(v("Prob. %"), 0)}%` : "–"}</b></span><span>Quota <b class="q">${v("Quota") ? fmtN(v("Quota")) : "n.d."}</b></span></header>
+    <span class="muted">${quandoHtml(v("Data"))} · ${esc(v("Lega"))}</span><span class="grow"></span><span class="tot">Prob. <b>${v("Prob. %") ? `${fmtN(v("Prob. %"), 0)}%` : "–"}</b></span><span class="tot">Quota <b class="q">${v("Quota") ? fmtN(v("Quota")) : "n.d."}</b></span></header>
     ${dettaglioBolletta(sec, i) || `<p>${esc(v("Pronostico"))}</p>`}</article>`;
 }
 
