@@ -10,7 +10,7 @@ const SIGLE = {
   finland: "FI", iceland: "IS", ireland: "IE", poland: "PL", "czech republic": "CZ", czechia: "CZ", slovakia: "SK", hungary: "HU",
   romania: "RO", bulgaria: "BG", greece: "GR", turkey: "TR", cyprus: "CY", croatia: "HR", serbia: "RS", slovenia: "SI",
   "bosnia and herzegovina": "BA", ukraine: "UA", russia: "RU", israel: "IL", "saudi-arabia": "SA", "saudi arabia": "SA",
-  qatar: "QA", "united arab emirates": "AE", japan: "JP", "south korea": "KR", "korea republic": "KR", china: "CN", australia: "AU",
+  qatar: "QA", "united arab emirates": "AE", japan: "JP", "south korea": "KR", "south-korea": "KR", "korea republic": "KR", china: "CN", australia: "AU",
   usa: "US", "united states": "US", canada: "CA", mexico: "MX", brazil: "BR", argentina: "AR", chile: "CL", colombia: "CO",
   uruguay: "UY", paraguay: "PY", peru: "PE", ecuador: "EC", egypt: "EG", morocco: "MA", "south africa": "ZA", india: "IN",
   europe: "EU", estonia: "EE", latvia: "LV", lithuania: "LT", luxembourg: "LU", malta: "MT", albania: "AL", georgia: "GE", kazakhstan: "KZ",

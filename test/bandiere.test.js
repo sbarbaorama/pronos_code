@@ -27,3 +27,8 @@ test("decoraLeghe: dal paese della colonna, dalla squadra o dal nome unico del c
   assert.equal(v, sec[2]);
   assert.equal(nomeLega(b.righe[0][1]), "🇮🇹 Serie A");
 });
+
+test("la Corea del Sud scritta come nelle fonti, con il trattino", async () => {
+  const { siglaPaese } = await import("../js/bandiere.js");
+  assert.equal(siglaPaese("South-Korea"), "KR");
+});
