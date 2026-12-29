@@ -90,6 +90,7 @@ export function controllaCiclo(p) {
   if (p.ciclo === "labouchere" && (!sequenza(p.seq).length || sequenza(p.seq).length > 20)) return "Scrivi la sequenza, per esempio 1-2-3.";
   if (p.ciclo === "ladder" && !(Number.isInteger(p.passi) && p.passi >= 1 && p.passi <= 20)) return "Le vincite da concatenare vanno da 1 a 20.";
   if (["fibonacci", "dalembert"].includes(p.ciclo) && !(p.target > 0)) return "Scrivi l'utile da raggiungere.";
+  if (!(p.quota >= p.qMin && p.quota <= p.qMax)) return "La quota media del ciclo deve stare fra la minima e la massima.";
   if (inizio(p).stato) return "La prima puntata supera già la cassa o la puntata massima: abbassa la base.";
   return "";
 }
