@@ -131,16 +131,40 @@ export function phiInv(p) {
 }
 
 // --- pallavolo: dal match al set ---------------------------------------------------------------
-// Al meglio dei cinque set, con la stessa probabilita' p di vincere ogni set.
-export const setDaP = (p) => { const q = 1 - p; return { "3-0": p ** 3, "3-1": 3 * p ** 3 * q, "3-2": 6 * p ** 3 * q ** 2, "2-3": 6 * q ** 3 * p ** 2, "1-3": 3 * q ** 3 * p, "0-3": q ** 3 }; };
-const vittoria = (p) => { const s = setDaP(p); return s["3-0"] + s["3-1"] + s["3-2"]; };
-// Probabilita' di vincere un set che rende quella di vincere la partita (ricerca per bisezione).
-export function pSet(pMatch) {
-  if (!(pMatch > 0 && pMatch < 1)) return null;
-  let lo = 0, hi = 1;
-  for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (vittoria(m) < pMatch) lo = m; else hi = m; }
+// Lo stesso modello della VM (volleybet/model.py, e core/mercati.py): dalla probabilita' di vincere uno scambio al set a 25 (il quinto a 15,
+// sempre con 2 punti di scarto) e alla partita. I set non sono indipendenti: chi ne vince uno parte un po' avanti nel successivo (SLANCIO, in logit).
+// Con set indipendenti il 3-0 della favorita era dato al 32% e usciva il 39% (1.811 partite, novembre e dicembre 2026).
+export const SLANCIO = 0.3;
+const logit = (p) => Math.log(p / (1 - p)), sigma = (x) => 1 / (1 + Math.exp(-x));
+// Probabilita' di vincere un set a t punti vincendo ogni scambio con probabilita' r.
+function setDaScambio(r, t) {
+  const q = 1 - r;
+  let c = 1, tot = 0; // c = modi di arrivare a t-1 punti fatti e k subiti
+  for (let k = 0; k <= t - 2; k++) { tot += c * r ** t * q ** k; c = (c * (t + k)) / (k + 1); }
+  return tot + c * (r * q) ** (t - 1) * (r * r / (r * r + q * q)); // dal pari a t-1 si va ai vantaggi
+}
+// Il valore in (0, 1) dove f, crescente, arriva a y.
+function cercaP(f, y) {
+  let lo = 0.02, hi = 0.98;
+  for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (f(m) < y) lo = m; else hi = m; }
   return (lo + hi) / 2;
 }
+const PUNTEGGI = ["3-0", "3-1", "3-2", "2-3", "1-3", "0-3"];
+function partitaDaScambio(r) {
+  const set = [setDaScambio(r, 25), setDaScambio(r, 15)], out = Object.fromEntries(PUNTEGGI.map((x) => [x, 0]));
+  const gioca = (h, a, ultimo, p) => {
+    if (h === 3 || a === 3) { out[`${h}-${a}`] += p; return; }
+    const v = sigma(logit(set[h + a === 4 ? 1 : 0]) + SLANCIO * ultimo);
+    gioca(h + 1, a, 1, p * v); gioca(h, a + 1, -1, p * (1 - v));
+  };
+  gioca(0, 0, 0, 1);
+  return out;
+}
+const vittoria = (s) => s["3-0"] + s["3-1"] + s["3-2"];
+// I sei risultati dalla probabilita' p di vincere il primo set.
+export const setDaP = (p) => partitaDaScambio(cercaP((r) => setDaScambio(r, 25), p));
+// Probabilita' di vincere il primo set che rende quella di vincere la partita.
+export const pSet = (pMatch) => (pMatch > 0 && pMatch < 1 ? setDaScambio(cercaP((r) => vittoria(partitaDaScambio(r)), pMatch), 25) : null);
 
 // --- risultato esatto multi esiti (Sisal) --------------------------------------------------------
 // I cinque mercati "Risultato esatto multi esiti" di Sisal: i gruppi di punteggi, nell'ordine del bookmaker. In ognuno i
