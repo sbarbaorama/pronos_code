@@ -1,10 +1,10 @@
 // Masaniello con i pronostici dell'app: «Normale» (un obiettivo solo), «Con Salvagente» (un piano solo, con un secondo traguardo che riprende la cassa) e
 // «A cassetti» (la cassa divisa in piani corti e separati); piu' i cicli progressivi (js/cicli.js). I piani stanno in masaniello.json nel repository dei dati, con
-// una cassa loro: BankBet non c'entra, se non per le giocate che si scelgono di mandare anche li'.
+// una cassa loro; quelli con soldi veri sono anche in BankBet, che tiene la cassa e i risultati (js/registro.js).
 import { iniziata } from "./model.js";
 import { esitoGamba, esitoBolletta } from "./storico.js";
 import { gambaDa } from "./builder.js";
-import { gambaPulita } from "./slip.js";
+import { gambaPulita, riepilogo } from "./slip.js";
 import { CICLI, quoteCiclo, inizio, avanza, puntataCiclo, finaliCiclo, sePerdiSempre, controllaCiclo } from "./cicli.js";
 
 export const FILE_MASANIELLO = "masaniello.json";
@@ -25,11 +25,12 @@ export const TIPI = {
 };
 export const nomeTipo = (t) => (TIPI[t] || TIPI.libero)[0];
 
-export const PARTITE = { 0: "1, 2 o 3 partite", 1: "Una partita", 2: "Due partite", 3: "Tre partite" };
+export const PARTITE = { 0: "1, 2 o 3 partite", 1: "Una partita", 2: "Due partite", 3: "Tre partite", 23: "2 o 3 partite" };
+const NUMERI = { 0: [1, 2, 3], 1: [1], 2: [2], 3: [3], 23: [2, 3] };
 export const BASE = { partite: 0, tipo: "salvagente", cassa: 100, qMin: 1.5, qMax: 1.9, quota: 1.6, prova: true, n: 12, k: 7, s: 6, prot: 100, cn: 5, ck: 3, tipi: ["ou", "gol", "segni", "libero"],
   avvisi: { perdita: 40, puntata: 35 } };
 
-export const BASE_CICLO = { ...quoteCiclo("ladder"), ciclo: "ladder", base: 5, tetto: 40, target: 5, seq: "1-2-3", passi: 3 };
+export const BASE_CICLO = { ...quoteCiclo("ladder"), partite: 23, ciclo: "ladder", base: 5, tetto: 40, target: 5, seq: "1-2-3", passi: 3 };
 const NOMI = { classico: "Normale", salvagente: "Con Salvagente", cassetti: "A cassetti" };
 export const nomeBase = (p) => (p.tipo === "ciclo" ? CICLI[p.ciclo][0] : NOMI[p.tipo]);
 
@@ -161,7 +162,7 @@ export function controlla(p) {
 // --- i piani -----------------------------------------------------------------------------------
 const nuovoId = (ora) => `${ora.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 export function nuovoPiano(p, nome, ora = new Date(), id = nuovoId(ora)) {
-  const comuni = { id, nome, tipo: p.tipo, creato: ora.toISOString(), cassa: cent(p.cassa), qMin: p.qMin, qMax: p.qMax, quota: p.quota, partite: p.partite, prova: !!p.prova, avvisi: { ...p.avvisi }, giocate: [], riaperti: [], chiuso: null };
+  const comuni = { id, nome, tipo: p.tipo, creato: ora.toISOString(), cassa: cent(p.cassa), qMin: p.qMin, qMax: p.qMax, quota: p.quota, partite: p.partite, prova: !!p.prova, ...(!p.prova && p.conto ? { conto: p.conto } : {}), avvisi: { ...p.avvisi }, giocate: [], riaperti: [], chiuso: null };
   if (p.tipo === "classico") return { ...comuni, n: p.n, k: p.k };
   if (p.tipo === "ciclo") return { ...comuni, ciclo: p.ciclo, base: cent(p.base), tetto: p.tetto || 0, target: p.target, seq: p.seq, passi: p.passi };
   return p.tipo === "cassetti" ? { ...comuni, cn: p.cn, ck: p.ck, tipi: [...p.tipi] } : { ...comuni, n: p.n, k: p.k, s: p.s, prot: p.prot };
@@ -179,7 +180,7 @@ export const esitiGambe = (g, indice = new Map()) => g.gambe.map((x) => esitoGam
 export const esitoGiocata = (g, indice) => g.x || esitoBolletta(esitiGambe(g, indice));
 // Una partita rimborsata dentro una giocata da 2 o 3 vale quota 1.
 const quotaPagata = (g, esiti) => (g.x ? g.o : g.gambe.reduce((q, x, i) => (esiti[i] === "void" ? q / x.o : q), g.o));
-const guadagno = (g) => (g.esito === "won" ? cent(g.euro * (g.pagata - 1)) : g.esito === "lost" ? -g.euro : 0);
+const guadagno = (g) => g.u ?? (g.esito === "won" ? cent(g.euro * (g.pagata - 1)) : g.esito === "lost" ? -g.euro : 0);
 
 // I conti di un piano dalle sue giocate. c = cassetto (0 nel piano unico), giro = quante volte e' stato riaperto.
 // Una partita rimborsata non conta come evento.
@@ -282,8 +283,8 @@ export function proponi(pool, p, tipo = "libero", escluse = usate(p), adesso = n
       && vale(r) && !escluse.has(eventoDi(r)) && !iniziata(r.quando, adesso);
   });
   for (const g of [...new Set(buoni.map(giornoDi))].sort()) {
-    const oggi = buoni.filter((r) => giornoDi(r) === g), n = Number(p.partite) || 0;
-    const l = (n ? [n] : [1, 2, 3]).flatMap((x) => combina(oggi, x, p, n ? quante : Math.ceil(quante / 3))).sort((a, b) => b.prob - a.prob || a.gambe.length - b.gambe.length);
+    const oggi = buoni.filter((r) => giornoDi(r) === g), n = NUMERI[p.partite] || NUMERI[0];
+    const l = n.flatMap((x) => combina(oggi, x, p, Math.ceil(quante / n.length))).sort((a, b) => b.prob - a.prob || a.gambe.length - b.gambe.length);
     if (l.length) return l;
   }
   return [];
@@ -306,8 +307,26 @@ export function proposteCassetti(pool, p, k, scelte = {}, adesso = new Date()) {
   return out;
 }
 
+// x = una proposta, o le partite scelte a mano (daMultipla), che hanno gia' il formato della multipla.
 export const nuovaGiocata = (x, { c = 0, giro = 0, euro, quota = x.quota }, ora = new Date(), id = nuovoId(ora)) =>
-  ({ id, c, giro, o: cent(quota), euro: cent(euro), p: x.prob, creata: ora.toISOString(), gambe: x.gambe.map((r) => { const { f, ...g } = gambaPulita(gambaDa(r)); return g; }) });
+  ({ id, c, giro, o: cent(quota), euro: cent(euro), p: x.prob, creata: ora.toISOString(), gambe: (x.legs || x.gambe.map(gambaDa)).map((r) => { const { f, x: segnato, ...g } = gambaPulita(r); return g; }) });
+
+// Le partite della multipla come una giocata sola: quota totale e probabilita' (null se non si conoscono).
+export function daMultipla(legs) { const r = riepilogo(legs); return { legs, quota: r.quota, prob: r.prob }; }
+// Perche' una giocata scelta a mano non puo' entrare nel cassetto x del piano; "" = puo'.
+export function ostacolo(p, x, { legs, quota }) {
+  if (x.stato) return p.tipo === "cassetti" ? "Cassetto finito: riaprilo dal piano." : "Finito: ricomincialo dal piano.";
+  if (x.aperta) return "C'è già una giocata in corso.";
+  if (quota === null) return "Manca la quota di una partita.";
+  if (legs.some((l) => !l.s)) return "Una partita non ha una scelta precisa.";
+  const gia = usate(p), doppia = legs.find((l) => gia.has(chiaveEvento(l.e, l.q)));
+  return doppia ? `${doppia.e} è già in questo piano.` : "";
+}
+// Dove si puo' giocare adesso: ogni piano aperto, e ogni cassetto libero per i piani a cassetti (l'ultimo finito o in gioco se non ce n'e').
+export const posti = (piani, indice) => piani.filter((p) => !p.chiuso).flatMap((p) => {
+  const k = conto(p, indice), liberi = k.cassetti.filter((x) => !x.stato && !x.aperta);
+  return (liberi.length ? liberi : k.cassetti.filter((x) => x.aperta).concat(k.cassetti).slice(0, 1)).map((x) => ({ p, k, x }));
+});
 
 // --- modifiche: ogni funzione torna un piano nuovo ------------------------------------------------
 // Una giocata per volta in ogni cassetto; non si aggiunge se il piano e' cambiato intanto (altro dispositivo).
@@ -319,7 +338,6 @@ export function conGiocata(p, g, indice) {
 }
 export const conEsito = (p, id, esito) => ({ ...p, giocate: p.giocate.map((g) => { if (g.id !== id) return g; const { x, ...resto } = g; return esito ? { ...resto, x: esito } : resto; }) });
 export const senzaGiocata = (p, id) => ({ ...p, giocate: p.giocate.filter((g) => g.id !== id) });
-export const segnaInviata = (p, id, ora = new Date()) => ({ ...p, giocate: p.giocate.map((g) => (g.id === id ? { ...g, inviata: ora.toISOString() } : g)) });
 // Riapre un cassetto finito con la stessa quota: con i soldi messi da parte, e solo quello che manca e' denaro nuovo.
 export function riapri(p, c, indice) {
   const k = conto(p, indice);

@@ -53,7 +53,7 @@ function riga(m, l) {
 // Prima le partite da giocare, bolletta per bolletta, poi le altre.
 function htmlPartite(g, l) {
   const altre = g.filter((m) => !l.some((b) => b.gambe.some((x) => x.ref === m.ref)));
-  return `${l.map((b) => `<div class="gi-tb co-b"><div class="gi-tt co-si"><b>Da giocare${st.quante > 1 ? `, bolletta ${b.n + 1}` : ""}: ${plur(b.gambe.length, "partita", "partite")}</b><span>quota ${fmtN(b.quota)} · ${pct(b.p)}</span>${l.length > 1 ? `<button type="button" data-az="com-invia" data-n="${b.n}" ${b.gambe.length < 2 ? "disabled" : ""}>Invia a BankBet</button>` : ""}</div>${b.gambe.map((m) => riga(m, l)).join("")}</div>`).join("")}
+  return `${l.map((b) => `<div class="gi-tb co-b"><div class="gi-tt co-si"><b>Da giocare${st.quante > 1 ? `, bolletta ${b.n + 1}` : ""}: ${plur(b.gambe.length, "partita", "partite")}</b><span>quota ${fmtN(b.quota)} · ${pct(b.p)}</span>${l.length > 1 ? `<button type="button" data-az="com-invia" data-n="${b.n}" ${b.gambe.length < 2 ? "disabled" : ""}>Invia a BankBet</button><button type="button" data-az="com-piano" data-n="${b.n}">In un Masaniello o ciclo</button>` : ""}</div>${b.gambe.map((m) => riga(m, l)).join("")}</div>`).join("")}
     ${altre.length ? `<div class="gi-tb"><div class="gi-tt"><b>Non in bolletta: ${plur(altre.length, "partita", "partite")}</b><span class="muted">spuntane una per aggiungerla</span></div>${altre.map((m) => riga(m, l)).join("")}</div>` : ""}`;
 }
 export function htmlRiepilogoCombinate() {
@@ -67,7 +67,7 @@ export function htmlRiepilogoCombinate() {
     <h3>Quanto è probabile</h3>${barra(n > 1 ? "Vincere almeno una bolletta" : "Vincere", almeno)}${n > 1 ? barra("Vincerle tutte", l.reduce((a, b) => a * b.p, 1)) : ""}
     <div class="si-max"><span>${n > 1 ? "Incasso di una bolletta" : "Incasso"}</span><b>${euro(Math.min(...q))}${Math.max(...q) - Math.min(...q) > 0.004 ? ` – ${euro(Math.max(...q))}` : ""}</b></div>
     <div class="si-max"><span>In media torna<small>per ogni euro, con le nostre probabilità</small></span><b class="${media(l) < 1 ? "neg" : "pos"}">${euro(media(l))}</b></div>
-    ${n > 1 ? "" : '<button type="button" class="primario" data-az="com-invia" data-n="${l[0].n}">Invia a BankBet</button>'}<button type="button" data-az="com-copia">Copia ${n > 1 ? "le bollette" : "la bolletta"}</button>
+    ${n > 1 ? "" : `<button type="button" class="primario" data-az="com-invia" data-n="${l[0].n}">Invia a BankBet</button><button type="button" data-az="com-piano" data-n="${l[0].n}">In un Masaniello o ciclo</button>`}<button type="button" data-az="com-copia">Copia ${n > 1 ? "le bollette" : "la bolletta"}</button>
     <p class="nota">Basta una favorita persa e la bolletta è persa: più partite metti, più la quota sale e la probabilità scende. Controlla ogni quota prima di giocare.</p></div>`;
 }
 const chips = (l, sel, az) => `<div class="chips">${l.map(([v, t]) => `<button type="button" class="chip ${sel === v ? "on" : ""}" aria-pressed="${sel === v}" data-az="${az}" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
@@ -156,6 +156,7 @@ azioni["com-invia"] = (d, el) => {
   const g = b.gambe[0].giorno, ev = `Favorite pallavolo ${g.slice(8, 10)}/${g.slice(5, 7)}${l.length > 1 ? `, bolletta ${b.n + 1} di ${st.quante}` : ` (${b.gambe.length} partite)`}`;
   window.open(buildUrl(conConto("combinate", { ...slipParams(gambeDi(b), new Date(), st.euro), ev, tags: "favorite volley app" })), "_blank", "noopener");
 };
+azioni["com-piano"] = (d) => { leggi(); const b = bollette().find((x) => x.n === Number(d.n)); if (b) disegna.versoMultipla(gambeDi(b)); };
 azioni["com-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoCombinate(bollette())); toast("Copiato"); } catch { toast("Copia non riuscita: il browser non lo permette"); }
 };

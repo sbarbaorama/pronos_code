@@ -14,6 +14,7 @@ import { htmlRiepilogoMulti } from "./multiesiti.js";
 import { htmlRiepilogoPareggi } from "./pareggi.js";
 import { htmlRiepilogoSet } from "./set.js";
 import { htmlRiepilogoCombinate } from "./combinate.js";
+import { htmlPiani } from "./masaniello.js";
 import { htmlCassa, usaIn, conConto } from "./cassa.js";
 
 const SCADENZA = 24 * 3600e3; // dopo un giorno una richiesta senza risposta non si controlla piu'
@@ -63,7 +64,8 @@ function htmlMultipla() {
     <div id="numeri">${numeri(legs)}</div>
     <div class="si-ri">${htmlCassa("multipla", { resa: resaDi(legs) })}</div>
     <button type="button" class="primario" data-az="invia">Invia a BankBet</button>
-    <div class="riga"><button type="button" data-az="salva">Salva bolletta</button><button type="button" data-az="svuota">Svuota</button></div>`;
+    <div class="riga"><button type="button" data-az="salva">Salva bolletta</button><button type="button" data-az="svuota">Svuota</button></div>
+    <div class="si-ri" id="piani-multipla">${htmlPiani(legs)}</div>`;
 }
 
 function htmlSalvate() {
@@ -235,6 +237,16 @@ cambi.quota = (d, el) => {
   el.value = o > 1 ? fmtN(o) : "";
   $("numeri").innerHTML = numeri(state.legs);
   $("q-top").textContent = totaleTesto();
+  $("piani-multipla").innerHTML = htmlPiani(state.legs);
+};
+// Le partite di un'altra scheda (Favorite, Set) nella multipla, per metterle in un Masaniello o in un ciclo.
+disegna.versoMultipla = (legs) => {
+  const prima = state.legs;
+  state.legs = legs;
+  pannello(true, "multipla");
+  disegna.tutto();
+  $("piani-multipla")?.scrollIntoView({ block: "nearest" });
+  if (prima.length) toast("Multipla sostituita", "Annulla", () => { state.legs = prima; disegna.tutto(); });
 };
 scritture.puntata = (d, el) => { state.puntata = el.value; save("pronos.puntata", el.value); $("numeri").innerHTML = numeri(state.legs); };
 
