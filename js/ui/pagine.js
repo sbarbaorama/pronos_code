@@ -7,6 +7,7 @@ import { posMercato } from "../tipi.js";
 import { elenchi, esportaOggi, conBollino, GIORNI } from "../oggi.js";
 import { BOLLINI, ORDINI, passa } from "../strategia.js";
 import { ordinaLive } from "../live.js";
+import { daSeguireOggi } from "./live.js";
 import { barra, attiva } from "./strategia.js";
 import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
@@ -55,6 +56,7 @@ export function renderOggi() {
   const { consigli: tutti, contro, preferiti: pref, prossime, inCorso: iniziate } = elenchiOggi();
   // calcio: i risultati della VM, anche con «Senza in corso» acceso; in «In corso» restano le partite senza risultato
   const risultati = state.giornoOggi === "domani" ? [] : risultatiLive(), live = iniziate.filter((p) => !liveDi(p)), inCorso = iniziate.filter((p) => liveDi(p)?.gioca ?? true);
+  const seguite = daSeguireOggi();
   if (state.bollino && !BOLLINI[state.bollino]) state.bollino = "";
   const scelti = conBollino(tutti, state.bollino), cons = taglia("consigli", scelti);
   const nb = (k) => conBollino(tutti, k).length;
@@ -69,7 +71,7 @@ export function renderOggi() {
     .map(([k, t]) => `<button type="button" class="chip ${state.giornoOggi === k ? "on" : ""}" aria-pressed="${state.giornoOggi === k}" data-az="giorno-oggi" data-k="${k}">${esc(t).replace(" i giorni", '<span class="lungo"> i giorni</span>')}</button>`).join("")}</div>`;
   box.innerHTML = `<div class="intestazione"><h2>Oggi</h2><span class="conteggio">${esc(oggiNome)}</span><span class="grow"></span>${giorni}${chipInCorso(state.giornoOggi === "domani" ? 0 : state.nInCorsoViste)}
       <button type="button" class="no-tel" data-az="oggi-csv" title="Scarica tutti gli elenchi di Oggi, anche le voci oltre il numero mostrato">Esporta CSV</button></div>
-    <p class="sommario ${st.vecchio ? "allerta" : ""}"><span><b>${prossime.length}</b> partite da giocare</span>${inCorso.length ? `<span><b>${inCorso.length}</b> in corso</span>` : ""}${risultati.length ? `<button type="button" class="lk" data-az="vai-risultati">Risultati di oggi (${risultati.length})</button>` : ""}<span><b>${tutti.length}</b> consigli</span><span><b>${contro.length}</b> in contrasto</span>
+    <p class="sommario ${st.vecchio ? "allerta" : ""}"><span><b>${prossime.length}</b> partite da giocare</span>${inCorso.length ? `<span><b>${inCorso.length}</b> in corso</span>` : ""}${risultati.length ? `<button type="button" class="lk" data-az="vai-risultati">Risultati di oggi (${risultati.length})</button>` : ""}<span><b>${tutti.length}</b> consigli</span><span><b>${contro.length}</b> in contrasto</span>${seguite ? `<button type="button" class="lk" data-az="vista" data-v="live">Le tue scommesse in diretta (${seguite})</button>` : ""}
       <span class="sommario-dati">${st.vecchio ? `${ico("attenzione")} ${esc(st.testo)} · ` : ""}${plur(pool.length, "scelta", "scelte")} da ${plur(conta.length, "sezione", "sezioni")}</span></p>
     ${barra()}
     <div class="oggi-griglia"><div>${blocco("La classifica dei consigli", `Una scelta per partita, in ordine di ${ORDINI[s.ordine].toLowerCase()}. I bollini dicono perché è lì, «Storico» come è andato il modello in quella fascia (sul telefono, toccando la partita). Sono stime dei modelli.`,
