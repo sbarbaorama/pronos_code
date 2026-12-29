@@ -8,7 +8,7 @@ Pagina statica (nessuna build) che legge dal repository privato GitHub in cui la
 - `live.json`: punteggio e minuto delle partite di calcio di oggi, ogni 5 minuti dalle 12:00 alle 23:55 (`betting_max/core/live.py`)
 - `richieste/<id>.json`: richieste di analisi scritte dall'app ed evase dalla VM ogni 2 minuti
 
-L'app scrive nello stesso repository `bollette_salvate.json` e `alias_squadre.json`.
+L'app scrive nello stesso repository `bollette_salvate.json`, `alias_squadre.json` e `masaniello.json`.
 
 ## Installazione
 
@@ -63,6 +63,11 @@ nel `localStorage` del browser.
   «Su misura» non usa la doppia chance e ha cinque pronostici per partita: segno, il più probabile fra Over 2.5 e No Goal, due multigol e una quota alta. Le schedine vanno da 4 a 16: di partenza sono quelle consigliate, cioè il numero minore entro un punto dalla probabilità più alta di riprendere la spesa, calcolato sulle partite scelte. Da 5 schedine in su ogni partita li ha tutti e cinque, con la quota alta una volta sola; le quote alte stanno insieme in 3 schedine. Con 4 schedine ogni partita ha quattro pronostici diversi e la quota alta entra solo in due partite. Due scelte: la quota alta, X o multi esiti (il gruppo più probabile con il risultato esatto previsto e quota da 3,50); e, al posto del primo multigol, il No Goal (l'Over 2.5 dove il No Goal gira già) o l'Over corner (il più probabile con quota da 1,40). Se in una partita mancano multi esiti o corner adatti restano X e multigol.
   Ogni pronostico di ogni bolletta si cambia toccandolo: probabilità e vincite si ricalcolano, «Annulla» riporta le bollette a quelle calcolate.
   Le probabilità sono quelle di tutta l'app: nel calcio, la media fra i modelli della VM e le quote Bet365 tolto il margine (`modelloCalcio` in `js/mercati.js`, stesse regole in `betting_max/core/mercati.py`). Restano della VM la «Finale %» di Favorita e Segni, che è già una media con le quote, e le scelte del piano. Pari (≈1,85), multigol e multi esiti hanno quote stimate: quelle di Sisal si scrivono nella partita. Le bollette non sono un sistema: si mandano a BankBet una per una, e quelle già inviate restano segnate.
+- **Masaniello**: fino a 6 piani aperti, con una cassa separata da quella di BankBet, anche solo «per prova». «Con Salvagente» è un piano solo: un obiettivo (di partenza 7 prese su 12) e, con meno prese (6), il ritorno
+  della cassa o di una sua parte. «A cassetti» divide la cassa in 2-4 piani corti e separati (3 prese su 5), ognuno con il suo tipo di pronostico: si giocano anche insieme e un cassetto finito si riapre.
+  Ogni giocata è di una partita o di 2-3 partite sommate con le regole delle bollette del mattino (quote da 1,08 a 1,45, la più alta al massimo 1,25 volte la più bassa), con la quota totale nei limiti del piano (di partenza 1,50–1,90): si propongono
+  le più probabili del giorno, senza primo tempo, risultati esatti, contrasti e pronostici con probabilità × quota sopra 1,25; i corner solo in un cassetto «Corner». La puntata si calcola sulla quota scritta, è arrotondata a 5 centesimi e si può
+  cambiare. Le probabilità di riuscita partono dalla quota media, più prudenti di quelle dei pronostici. Gli esiti arrivano da soli come nell'Archivio, o si segnano a mano. «Manda a BankBet» è facoltativo. I piani stanno in `masaniello.json` nel repository dei dati.
 - **Multipla** (colonna a destra, si apre da sola alla prima spunta e resta chiusa se è vuota): quote modificabili, puntata, probabilità combinata, valore, vincita e avvisi.
   BankBet riceve una singola se c'è un evento solo e legge al massimo 20 eventi.
 - **Storico**: rendimento dei progetti, probabilità prevista e reale, bilancio delle bollette inviate. Gli esiti sono automatici
