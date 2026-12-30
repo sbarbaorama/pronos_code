@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { griglia, risultatiEsatti, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, conSegni, sceltaOu, OVER_UNDER, MULTI, MULTI_ESITI, gruppiMulti, soloMulti, leggiGruppo } from "../js/mercati.js";
+import { conMercati, griglia, risultatiEsatti, phi, phiInv, pSet, setDaP, sezioniCalcio, sezioniVolley, sezioniBasket, conOverUnder, conSegni, sceltaOu, OVER_UNDER, MULTI, MULTI_ESITI, gruppiMulti, soloMulti, leggiGruppo } from "../js/mercati.js";
 import { buildPool, sceltaDaRiga } from "../js/builder.js";
 
 const sec = (id, colonne, righe) => ({ id, sport: id.split("_")[0], colonne, righe });
@@ -99,12 +99,18 @@ test("multi esiti: una riga per partita con il multi esiti scelto, anche nel con
   for (const r of m.righe) assert.equal(r[p], Math.max(...s.righe.filter((x) => x[2] === r[2]).map((x) => x[p])));
 });
 
-test("pallavolo: handicap e totale set per partita, in scelte del pool", () => {
+test("pallavolo: totale set per partita in scelte del pool, senza handicap set", () => {
   const tv = sec("volley_tutte", ["date", "league", "home", "away", "p_home", "p_away"], [["2026-12-12 18:00", "SuperLega (IT)", "Perugia", "Modena", "0.8", "0.2"]]);
   const [s] = sezioniVolley([tv]);
   const pool = buildPool([s]);
-  assert.deepEqual(pool.map((r) => [r.mercato, r.selezione]).sort(), [["Handicap set", "Perugia -1.5 set"], ["Totale set", "Over 3.5 set"]].sort());
+  assert.deepEqual(pool.map((r) => [r.mercato, r.selezione]).sort(), [["Totale set", "Over 3.5 set"]]);
   assert.ok(pool.every((r) => r.sport === "Pallavolo" && r.equa > 1 && r.quota === null));
+});
+
+test("pallavolo: le giocate della VM con l'handicap set non arrivano nell'app", () => {
+  const g = (...righe) => sec("volley_giocate", ["date", "game", "market", "pick"], righe);
+  const s = conMercati([g(["2026-12-12 18:00", "A - B", "Handicap set", "A -1.5 set"], ["2026-12-12 18:00", "C - D", "Vincente", "C"], ["2026-12-12 18:00", "E - F", "Totale set", "Under 3.5 set"])]);
+  assert.deepEqual(s.find((x) => x.id === "volley_giocate").righe.map((r) => r[1]), ["C - D", "E - F"]);
 });
 
 test("basket: handicap al 65% e punti della favorita al 75%, con le deviazioni dai numeri della VM", () => {

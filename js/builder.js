@@ -219,7 +219,6 @@ const ADATTATORI = {
     return { ...luogo(g, r), mercato: "Cartellini", selezione: g(r, k), prob, equa: equaDi(prob), quota: quota > 1 ? quota : null, valore: quota > 1 && prob > 0 ? Math.round((prob * quota - 100) * 10) / 10 : null };
   })],
   volley_set: ["Pallavolo: set", "Pallavolo", (g, r) => [
-    { ...luogo(g, r), mercato: "Handicap set", selezione: g(r, "Handicap"), prob: num(g(r, "Prob. handicap %")), equa: equaDi(g(r, "Prob. handicap %")) },
     { ...luogo(g, r), mercato: "Totale set", selezione: g(r, "Totale set"), prob: num(g(r, "Prob. totale %")), equa: equaDi(g(r, "Prob. totale %")) }]],
   basket_handicap: ["Basket: handicap e punti", "Basket", (g, r) => [
     { ...luogo(g, r), mercato: "Handicap", selezione: g(r, "Handicap"), prob: num(g(r, "Prob. handicap %")), equa: equaDi(g(r, "Prob. handicap %")),
