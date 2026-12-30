@@ -36,7 +36,7 @@ export const VOCI = {
   calcio_goal: { scelte: "Goal e No Goal", filtri: [], sotto: "Gol attesi", accese: ["Quota equa", "Gol attesi", "xG casa", "xG ospite"],
     voci: [voce("Goal", "Goal/No Goal", "Goal", goal, (d) => num(d["Q.GG"])), voce("No Goal", "Goal/No Goal", "No Goal", (d) => complementare("Under", goal(d)), (d) => num(d["Q.NG"]))],
     altre: [...GOL, ["Pl_H", dato("Pl_H")], ["Pl_A", dato("Pl_A")]] },
-  calcio_corner: { scelte: "Over e under", perLato: true, top: 65, filtri: [], sotto: "Corner attesi", accese: ["Corner attesi", "Corner fatti casa", "Corner fatti ospite"],
+  calcio_corner: { scelte: "Over e under", perLato: true, top: 75, filtri: [], sotto: "Corner attesi", accese: ["Corner attesi", "Corner fatti casa", "Corner fatti ospite"],
     voci: Object.entries(LINEE_CORNER).flatMap(([lato, ll]) => ll.map((l) => voce(`${lato} ${l}`, "Corner", `${lato} ${l} corner`, (d) => complementare(lato, overDaVm(d, l)), (d) => quoteAltre(d["Q.altre"])[`${lato} ${l} corner`] ?? null))),
     altre: ["Corner attesi", "Linea book", "Corner fatti casa", "Corner subiti casa", "Corner fatti ospite", "Corner subiti ospite"].map((c) => [c, dato(c)]) },
   [CARTELLINI]: { scelte: "Over e under", filtri: [], sotto: "Cartellini attesi", accese: ["Quota equa", "Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro"],
@@ -78,7 +78,12 @@ export function sezioneVoce(sec, dati, nome) {
 // La probabilita' minima per l'etichetta TOP: il quinto piu' alto, mai sotto il 50%; null = nessun TOP. Dove sulle 357 partite chiuse di
 // dicembre 2026 il quinto piu' alto non usciva piu' delle altre (Over 1.5: 80% contro 82; Multigol 2-4: 58 contro 61) l'etichetta non c'e'.
 export const SENZA_TOP = ["Over 1.5", "Multigol 2-4"];
-// Una sezione con "top" (corner) ha la stessa soglia in ogni linea: quasi tutte le partite nell'Over 4.5, sempre meno salendo.
+// Una sezione con "top" (corner) ha la stessa soglia in ogni linea, quella di partenza finche' non la si cambia a mano: quasi tutte le partite nell'Over 4.5, sempre meno salendo.
+// La soglia scritta a mano: un numero da 1 a 99 (anche con la virgola), altrimenti quella di partenza.
+export function sogliaScritta(testo, partenza) {
+  const n = num(String(testo ?? "").replace("%", "").replace(",", ".").trim());
+  return n === null ? partenza : Math.min(99, Math.max(1, r1(n)));
+}
 export function sogliaTop(sel, prob, fissa = null) {
   if (fissa) return fissa;
   const n = Math.round(prob.length / 5);
