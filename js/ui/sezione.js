@@ -222,7 +222,7 @@ function tutteLeProb(id) {
 }
 
 function notaVoce(sec) {
-  const top = SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta fra tutte quelle del report, solo se almeno al 50%: non cambia scegliendo il giorno.";
+  const top = VOCI[sec.id].top ? `TOP segna le partite con almeno il ${VOCI[sec.id].top}% di probabilità, la stessa soglia in ogni linea.` : SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta fra tutte quelle del report, solo se almeno al 50%: non cambia scegliendo il giorno.";
   if (sec.id === "calcio_corner") return `Tutte le partite con i dati dei corner, dalla più probabile. ${top} Quante volte sono uscite si ricava dai corner finali e dalle probabilità che la VM ha salvato per ogni partita. La probabilità viene dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle squadre (25%); la quota è Bet365 dove Betwin l'ha scaricata.`;
   if (sec.id === CARTELLINI) return `Tutte le partite di Inghilterra e Scozia, dalla più probabile. ${top} Il giallo vale 1 e il rosso 2, come nella regola di Bet365. La quota è Bet365 dove Betwin l'ha scaricata; sotto la quota equa (100 / probabilità) non conviene.`;
   const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker. Per 1-4 e 2-5 quante volte sono uscite si ricava dalle altre fasce salvate."
@@ -242,7 +242,7 @@ export function renderSezione() {
   const base = visibili(sec).map(({ riga, i }) => ({ riga, i, r: sec.gambe ? null : sceltaDaRiga(sec, riga, state.indice) }));
   if (sec.linea) {
     // la probabilita' e' quella della linea per tutte le partite, anche dove il pool ha quella delle 10:30; TOP non dipende dalla ricerca
-    const c = (n) => sec.colonne.indexOf(n), posDi = (r, n) => Number(r[c(n)]) || null, min = sogliaTop(sec.linea, tutteLeProb(sec.id));
+    const c = (n) => sec.colonne.indexOf(n), posDi = (r, n) => Number(r[c(n)]) || null, min = sogliaTop(sec.linea, tutteLeProb(sec.id), VOCI[sec.id].top);
     for (const x of base) {
       const prob = x.riga[c("Prob %")], quota = x.riga[c("Quota")] || null;
       x.r = { ...x.r, prob, quota, equa: x.riga[c("Quota equa")], valore: quota ? Math.round((prob * quota - 100) * 10) / 10 : null, top: min !== null && prob >= min,

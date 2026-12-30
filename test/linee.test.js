@@ -39,6 +39,7 @@ test("TOP: il quinto piu' alto, mai sotto il 50% e mai nell'Over 1.5", () => {
   assert.equal(sogliaTop("Over 3.5", p.map((x) => x - 30)), 50);
   assert.equal(sogliaTop("Over 1.5", p), null);
   assert.equal(sogliaTop("Over 2.5", [80]), null);
+  assert.deepEqual(["Over 4.5 corner", "Under 7.5 corner"].map((l) => sogliaTop(l, p, VOCI.calcio_corner.top)), [65, 65]); // corner: soglia uguale in ogni linea
 });
 
 test("fasce: quante partite chiuse e quante uscite, senza contare due volte l'under scelto", () => {
