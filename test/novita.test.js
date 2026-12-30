@@ -126,7 +126,7 @@ test("preferiti: squadre e campionati, senza badare a maiuscole", () => {
   assert.ok(inPreferiti(commuta(p, "leghe", "serie a"), S("1X2", "x", { lega: "🇮🇹 Serie A (IT)" })));
 });
 
-import { leghePartite, legaDi, buildSections } from "../js/model.js";
+import { leghePartite, legaDi, partitaDi, buildSections } from "../js/model.js";
 
 test("il campionato di una selezione arriva dalle sezioni dello stesso giorno, anche con la partita gia' iniziata", () => {
   const m = leghePartite([
@@ -140,6 +140,15 @@ test("il campionato di una selezione arriva dalle sezioni dello stesso giorno, a
   assert.equal(legaDi(m, { quando: "2026-11-30 18:00", evento: "Inter - Lecce" }), "");
   assert.equal(legaDi(m, { quando: "2026-11-28", evento: "Bolletta" }), "");
   assert.equal(legaDi(m, { quando: "2026-11-28 03:00", evento: "X - Y", ref: "bb:espn-1" }), "NBA");
+});
+
+test("partitaDi: la selezione di una bolletta trova la sua partita", () => {
+  const p = [{ ref: "a", partita: "Inter - Lecce", quando: "2026-11-28 18:00" }, { ref: "b", partita: "Inter - Lecce", quando: "2026-11-29 18:00" },
+    { ref: "c", partita: "Barcelona - Real Madrid", quando: "2026-11-28 18:30" }, { ref: "d", partita: "Barcelona - Real Madrid", quando: "2026-11-28 21:00" }];
+  assert.equal(partitaDi(p, { quando: "2026-11-28T18:15", evento: "inter - lecce" }).ref, "a");
+  assert.equal(partitaDi(p, { quando: "2026-11-28 21:00", evento: "Barcelona - Real Madrid" }).ref, "d"); // calcio e basket lo stesso giorno
+  assert.equal(partitaDi(p, { quando: "2026-11-28 20:00", evento: "Barcelona - Real Madrid" }), null);
+  assert.equal(partitaDi(p, { quando: "2026-11-30 18:00", evento: "Inter - Lecce" }), null);
 });
 
 test("il dettaglio della bolletta conserva il riferimento della VM", () => {

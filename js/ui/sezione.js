@@ -1,6 +1,6 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
 import { $, esc, state, save, load, chipCoppe, chipInCorso, soloInCorso, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, BOLLO_TOP, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE } from "./base.js";
-import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, nomeLega } from "../model.js";
+import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, partitaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { SQUADRA, COMBO, CARTELLINI, OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
 import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, sogliaTop, esitiFasce } from "../linee.js";
@@ -11,7 +11,7 @@ import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
 import { toggleLeg, sameLeg } from "../slip.js";
 import { messaggioErrore } from "../repo.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
-import { renderTutte } from "./tutte.js";
+import { renderTutte, chiaveTutte } from "./tutte.js";
 import { METEO, renderMeteo } from "./meteo.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra, cambiaExtra, nessunaExtra } from "./colonne.js";
 
@@ -58,10 +58,16 @@ const tutteDentro = (legs) => legs.every((g) => state.legs.some((l) => sameLeg(l
 
 import { cella as cellaHtml } from "./colonne.js";
 
+// Il nome apre la scheda della partita; senza pronostici si cerca in «Tutte le partite». Quelle finite non sono piu' negli elenchi: solo il nome.
+function nomeInBolletta(x) {
+  const p = partitaDi(state.partiteTutte, x), t = p ? null : partitaDi(state.sections.flatMap((s) => s.tutte || []), x);
+  return p || t ? linkPartita(p ? p.ref : chiaveTutte(t), x.evento, x.evento) : `<b>${esc(x.evento)}</b>`;
+}
+
 function dettaglioBolletta(sec, i) {
   const d = sec.dettagli?.[i];
   if (!d?.length) return "";
-  return `<table class="mini"><tbody>${d.map((x) => `<tr><td class="date">${esc(fmtQuando(x.quando))}</td><td class="due"><b>${esc(x.evento)}</b><small>${esc(nomeLega(legaDi(state.leghe, x)))}</small></td><td>${esc(x.mercato)}</td>
+  return `<table class="mini"><tbody>${d.map((x) => `<tr><td class="date">${esc(fmtQuando(x.quando))}</td><td class="due">${nomeInBolletta(x)}<small>${esc(nomeLega(legaDi(state.leghe, x)))}</small></td><td>${esc(x.mercato)}</td>
     <td class="forte pick">${esc(x.selezione)}</td><td class="num quota">${esc(x.quota || "n.d.")}</td><td>${badgeEsito(x.esito)}</td></tr>`).join("")}</tbody></table>`;
 }
 

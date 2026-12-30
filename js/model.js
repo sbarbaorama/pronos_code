@@ -286,3 +286,12 @@ export function leghePartite(sections) {
 
 // Campionato di una selezione di una bolletta; le partite di BasketBet (ref "bb:") sono sempre NBA. "" se non si conosce.
 export const legaDi = (mappa, x) => mappa.get(chiaveLega(x.quando, x.evento)) || (String(x.ref || "").startsWith("bb:") ? "NBA" : "");
+
+// La partita dell'elenco a cui si riferisce la selezione di una bolletta: stesso giorno e stesse squadre. Con piu' partite
+// uguali (squadre con lo stesso nome in due sport) quella con l'orario giusto, e nel dubbio nessuna.
+export function partitaDi(partite, x) {
+  const k = chiaveLega(x.quando, x.evento), stesse = partite.filter((p) => chiaveLega(p.quando, p.partita) === k);
+  if (stesse.length < 2) return stesse[0] || null;
+  const ora = (v) => String(v ?? "").replace("T", " ").slice(0, 16), giuste = stesse.filter((p) => ora(p.quando) === ora(x.quando));
+  return giuste.length === 1 ? giuste[0] : null;
+}
