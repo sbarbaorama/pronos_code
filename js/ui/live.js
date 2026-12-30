@@ -2,7 +2,7 @@
 // js/bankbet/ (diretta, live, calc, sistema): qui ci sono solo i collegamenti con questa app. Le modifiche si fanno in bankbet/js e si ricopiano.
 import { $, esc, state, repo, fmtN, fmtEuro, vuoto, scheletro } from "./base.js";
 import * as LV from "../bankbet/live.js";
-import { daSeguire } from "../bankbet/diretta.js";
+import { daSeguire, elenco } from "../bankbet/diretta.js";
 import { scommesseDiProva } from "../registro.js";
 
 // Le scommesse vere, da BankBet, e le giocate dei piani di prova, che stanno solo qui.
@@ -11,22 +11,20 @@ const pronta = () => !!state.cassa || state.masaniello.length > 0;
 // Quante giocate aperte ci sono per oggi, per il richiamo nella pagina Oggi.
 export const daSeguireOggi = () => daSeguire(scommesse()).filter(({ b, domani }) => !domani && (!b.status || b.status === "pending")).length;
 
-// L'orario di una partita dai pronostici della VM: serve a distinguere partite con nomi simili.
-let orari = { pron: null, partite: null, per: new Map() };
-const chiave = (e) => String(e ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-function orario(evento, giorno) {
-  if (orari.pron !== state.pron || orari.partite !== state.partiteTutte) {
-    orari = { pron: state.pron, partite: state.partiteTutte, per: new Map() };
-    const metti = (e, q) => { if (!e || !/\d\d:\d\d/.test(q || "")) return; const k = chiave(e); if (!orari.per.has(k)) orari.per.set(k, new Set()); orari.per.get(k).add(String(q).slice(0, 16).replace("T", " ")); };
-    for (const p of state.partiteTutte) metti(p.partita, p.quando);
-    for (const pr of Object.values(state.pron?.progetti || {})) for (const it of pr?.pronostici || []) { metti(it.evento, it.quando); for (const s of it.selezioni || []) metti(s.evento, s.quando); }
+// Orario e sport di una partita dai pronostici della VM: servono a non confondere partite con nomi simili o lo stesso club in due sport.
+let note = { pron: null, partite: null, l: elenco() };
+function conosciute() {
+  if (note.pron !== state.pron || note.partite !== state.partiteTutte) {
+    note = { pron: state.pron, partite: state.partiteTutte, l: elenco() };
+    for (const p of state.partiteTutte) note.l.metti(p.partita, p.quando, p.sport);
+    for (const pr of Object.values(state.pron?.progetti || {})) for (const it of pr?.pronostici || []) { note.l.metti(it.evento, it.quando, it.sport); for (const s of it.selezioni || []) note.l.metti(s.evento, s.quando, it.sport); }
   }
-  return [...(orari.per.get(chiave(evento)) || [])].filter((q) => q.slice(0, 10) >= giorno).sort()[0] || "";
+  return note.l;
 }
 
 const attiva = () => state.vista === "live";
 LV.init({
-  esc, money: fmtEuro, fmtOdds: (v) => fmtN(v), getBets: scommesse, orario, contoSeg: () => "", statuses: { half_won: "Mezza vinta", half_lost: "Mezza persa", cashout: "Cashout" },
+  esc, money: fmtEuro, fmtOdds: (v) => fmtN(v), getBets: scommesse, orario: (...a) => conosciute().orario(...a), sport: (...a) => conosciute().sport(...a), contoSeg: () => "", statuses: { half_won: "Mezza vinta", half_lost: "Mezza persa", cashout: "Cashout" },
   chiusura: "Qui niente viene salvato: le scommesse e i loro esiti stanno in BankBet, le giocate di prova in Masaniello.",
   leggiFile: async (nome) => (repo().ready ? (await repo().getJson(nome))?.data ?? null : undefined),
   isActive: attiva, rerender: () => renderLive(),
