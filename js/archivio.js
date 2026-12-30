@@ -13,7 +13,7 @@ const chiuso = (p) => p.esito === "won" || p.esito === "lost";
 export const COLONNE = {
   Calcio: [["1X2", "1X2"], ["Doppia chance", "Doppia"], ["Over/Under 1.5", "O/U 1.5"], ["Over/Under 2.5", "O/U 2.5"], ["Over/Under 3.5", "O/U 3.5"],
     ["Goal/No Goal", "Goal"], ["Multigol", "Multigol"], ["Primo tempo", "1° tempo"], ["Risultato esatto", "Esatto"], ["Corner", "Corner"]],
-  Pallavolo: [["Testa a testa", "Testa a testa"], ["Handicap set", "Handicap set"], ["Totale set", "Totale set"]],
+  Pallavolo: [["Testa a testa", "Testa a testa"]],
   Basket: [["Testa a testa", "Testa a testa"], ["Handicap", "Handicap"], ["Punti squadra", "Punti squadra"]],
 };
 const LIVE = "Live · ";

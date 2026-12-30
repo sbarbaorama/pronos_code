@@ -198,6 +198,9 @@ function chipOu(sec) {
   if (!def || !datiCalcio()) return "";
   const filtri = { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }, scelte = lista().find((s) => s.id === sec.id), i = scelte.colonne.indexOf("Scelta");
   const rows = filterRows(scelte, filtri), quante = (v) => (voceDi(sec.id, v) ? filterRows(sezioneVoce(scelte, datiCalcio(), v), filtri).length : rows.filter((x) => !v || sceltaOu(x.riga[i], v)).length);
+  // corner: tante linee, una riga per lato con il solo numero (le partite sono le stesse in ogni linea)
+  if (def.perLato) return `<div class="linee-lato" role="group" aria-label="Quale pronostico"><button type="button" class="chip ${voceScelta(sec.id) ? "" : "on"}" aria-pressed="${!voceScelta(sec.id)}" data-az="ou" data-v="">${def.scelte} <small>${quante("")}</small></button>${["Over", "Under"].map((lato) =>
+    `<div class="chips"><b>${lato}</b>${def.voci.filter((v) => v.nome.startsWith(lato)).map(({ nome }) => `<button type="button" class="chip ${voceScelta(sec.id) === nome ? "on" : ""}" aria-label="${nome}" aria-pressed="${voceScelta(sec.id) === nome}" data-az="ou" data-v="${nome}">${nome.slice(lato.length + 1)}</button>`).join("")}</div>`).join("")}</div>`;
   return `<div class="chips chips-ou" role="group" aria-label="Quale pronostico">${["", ...def.filtri, ...def.voci.map((v) => v.nome)].map((v) => `<button type="button" class="chip ${voceScelta(sec.id) === v ? "on" : ""}" aria-pressed="${voceScelta(sec.id) === v}" data-az="ou" data-v="${v}">${v || def.scelte} <small>${quante(v)}</small></button>`).join("")}</div>`;
 }
 
@@ -212,8 +215,14 @@ function contoFavorite(sec) {
 const chipMulti = (sec) => (sec.id !== MULTI ? "" : `<div class="chips chips-ou" role="group" aria-label="Quale multi esiti">${[0, ...MULTI_ESITI.map((_, k) => k + 1)].map((n) =>
   `<button type="button" class="chip ${state.multi === n ? "on" : ""}" aria-pressed="${state.multi === n}" data-az="multi" data-v="${n}">${n ? `Multi esiti ${n}` : "Il migliore"}</button>`).join("")}</div>`);
 
+// Le probabilita' della voce scelta in tutto il report, senza i filtri della pagina: cosi' una partita e' TOP o no qualunque giorno si guardi.
+function tutteLeProb(id) {
+  const v = sezioneVoce(state.intere.find((s) => s.id === id), state.intere.find((s) => s.id === "calcio_dati"), voceScelta(id));
+  return v?.linea ? v.righe.map((r) => r[v.colonne.indexOf("Prob %")]) : [];
+}
+
 function notaVoce(sec) {
-  const top = SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta in questo elenco, solo se almeno al 50%.";
+  const top = SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta fra tutte quelle del report, solo se almeno al 50%: non cambia scegliendo il giorno.";
   if (sec.id === "calcio_corner") return `Tutte le partite con i dati dei corner, dalla più probabile. ${top} Quante volte sono uscite si ricava dai corner finali e dalle probabilità che la VM ha salvato per ogni partita. La probabilità viene dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle squadre (25%); la quota è Bet365 dove Betwin l'ha scaricata.`;
   if (sec.id === CARTELLINI) return `Tutte le partite di Inghilterra e Scozia, dalla più probabile. ${top} Il giallo vale 1 e il rosso 2, come nella regola di Bet365. La quota è Bet365 dove Betwin l'ha scaricata; sotto la quota equa (100 / probabilità) non conviene.`;
   const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker. Per 1-4 e 2-5 quante volte sono uscite si ricava dalle altre fasce salvate."
@@ -233,7 +242,7 @@ export function renderSezione() {
   const base = visibili(sec).map(({ riga, i }) => ({ riga, i, r: sec.gambe ? null : sceltaDaRiga(sec, riga, state.indice) }));
   if (sec.linea) {
     // la probabilita' e' quella della linea per tutte le partite, anche dove il pool ha quella delle 10:30; TOP non dipende dalla ricerca
-    const c = (n) => sec.colonne.indexOf(n), posDi = (r, n) => Number(r[c(n)]) || null, min = sogliaTop(sec.linea, filterRows(sec, { day: state.day, senzaCoppe: state.senzaCoppe }).map((x) => x.riga[c("Prob %")]));
+    const c = (n) => sec.colonne.indexOf(n), posDi = (r, n) => Number(r[c(n)]) || null, min = sogliaTop(sec.linea, tutteLeProb(sec.id));
     for (const x of base) {
       const prob = x.riga[c("Prob %")], quota = x.riga[c("Quota")] || null;
       x.r = { ...x.r, prob, quota, equa: x.riga[c("Quota equa")], valore: quota ? Math.round((prob * quota - 100) * 10) / 10 : null, top: min !== null && prob >= min,
