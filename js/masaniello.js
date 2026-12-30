@@ -225,10 +225,12 @@ export function finaliCassetti(k) {
 }
 
 // Le cose da far notare: perdita oltre il limite scelto, puntata troppo alta rispetto alla cassa.
+// Nella Scalata si rigioca sempre tutto l'incasso: l'avviso sulla puntata non serve.
+export const avvisaPuntata = (p) => p.ciclo !== "ladder";
 export function avvisi(p, k, euro = null) {
   const a = p.avvisi || {}, l = [], perc = (v) => `${String(v).replace(".", ",")}%`;
   if (a.perdita > 0 && k.utile <= -(k.versato * a.perdita) / 100) l.push(`Hai perso più del ${perc(a.perdita)} di quanto versato: valuta se fermarti.`);
-  if (a.puntata > 0 && euro !== null && k.cassa > 0 && euro > (k.cassa * a.puntata) / 100 + 1e-9) l.push(`La puntata supera il ${perc(a.puntata)} della cassa.`);
+  if (avvisaPuntata(p) && a.puntata > 0 && euro !== null && k.cassa > 0 && euro > (k.cassa * a.puntata) / 100 + 1e-9) l.push(`La puntata supera il ${perc(a.puntata)} della cassa.`);
   return l;
 }
 
