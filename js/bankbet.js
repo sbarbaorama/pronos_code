@@ -43,7 +43,7 @@ export function slipParams(legs, now = new Date(), puntata = null) {
     date: legs.map((l) => String(l.q || "").slice(0, 10)).filter(Boolean).sort()[0] || oggi,
     tags: uno ? "singola app" : "multipla app",
     note,
-    legs: uno ? "" : JSON.stringify(legs.map((l) => ({ e: l.e, m: l.m, s: l.s, o: Number(l.o) > 1 ? Math.round(l.o * 100) / 100 : 0 }))),
+    legs: uno ? "" : JSON.stringify(legs.map((l) => ({ e: l.e, m: l.m, s: l.s, o: Number(l.o) > 1 ? Math.round(l.o * 100) / 100 : 0, ...(sports.length > 1 && l.sp ? { sp: l.sp } : {}) }))),
   };
 }
 

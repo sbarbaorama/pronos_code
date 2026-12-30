@@ -24,7 +24,7 @@ export function scommessa(p, g, ora = new Date()) {
     market: n > 1 ? "Multipla" : s.mkt, selection: n > 1 ? `${n} selezioni` : s.sel, bookmaker: p.conto || "", odds: g.o, stake: g.euro, prob: g.p || "", closingOdds: "",
     strategy: p.tipo === "ciclo" ? "cycle" : "masaniello", masanielloId: p.tipo === "ciclo" ? "" : idPiano(p), cycleId: p.tipo === "ciclo" ? idPiano(p) : "", confidence: "",
     status: esito, payout: "", settledDate: esito === "pending" ? "" : giorno(ora), tags: p.tipo === "ciclo" ? "ciclo app" : "masaniello app", notes: `piano ${p.nome}`, freebet: false,
-    legs: n > 1 ? g.gambe.map((x) => ({ event: x.e, market: x.m, selection: x.s, odds: x.o || "", status: esito === "won" ? "won" : "pending", ref: "" })) : [], sistema: null, source: "pronos", ref: "",
+    legs: n > 1 ? g.gambe.map((x) => ({ event: x.e, market: x.m, selection: x.s, odds: x.o || "", status: esito === "won" ? "won" : "pending", ref: "", ...(s.sport === "Misto" && x.sp ? { sport: x.sp } : {}) })) : [], sistema: null, source: "pronos", ref: "",
   };
 }
 
