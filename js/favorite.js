@@ -8,7 +8,7 @@ export const REGOLA = { prob: 80, quotaMax: 1.45, resa: 1 }; // probabilita' min
 export const PROVA = { n: 181, prese: 171, resa: 1.08 };
 export const DAL = "2026-12-30";
 
-export const conviene = (prob, quota) => prob >= REGOLA.prob && quota > 1 && quota <= REGOLA.quotaMax && (prob * quota) / 100 >= REGOLA.resa - 1e-9;
+export const conviene = (prob, quota, r = REGOLA) => prob >= r.prob - 1e-9 && quota > 1 && quota <= r.quotaMax + 1e-9 && (prob * quota) / 100 >= r.resa - 1e-9;
 
 // La sezione, dalle partite di "volley_tutte": una riga per partita, prima quelle che rendono di piu'. null se la VM non le pubblica.
 export function sezioneFavorite(sections) {
