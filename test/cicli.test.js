@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo, perQuota, quoteCiclo } from "../js/cicli.js";
+import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo, perQuota, quoteCiclo, gradini } from "../js/cicli.js";
 import { BASE, BASE_CICLO, nuovoPiano, conto, controlla, nuovaGiocata, conGiocata, conEsito, riapri, prossima, nomeLibero, nomeBase, regole } from "../js/masaniello.js";
 
 const ciclo = (x) => ({ ...BASE, ...BASE_CICLO, tipo: "ciclo", ...x });
@@ -68,4 +68,10 @@ test("a quote diverse: la Scalata riesce meno e guadagna di piu', e il conto si 
   assert.ok(a.every((x, i) => !i || (x.preso < a[i - 1].preso && x.utile > a[i - 1].utile)));
   assert.notEqual(perQuota({ ...p, passi: 2 })[0].preso, a[0].preso);
   for (const c of ["ladder", "fibonacci"]) assert.equal(controlla({ ...p, ciclo: c, ...quoteCiclo(c) }), "");
+});
+test("la Scalata step per step, come lo schema di Stefano: 5 euro a quota 1,40 per 10 step", () => {
+  const p = ciclo({ ciclo: "ladder", base: 5, passi: 10, quota: 1.4 }), l = gradini(p), f = finaliCiclo(p);
+  assert.deepEqual(l.map((x) => x.punti.toFixed(2)), ["5.00", "7.00", "9.80", "13.72", "19.21", "26.89", "37.65", "52.71", "73.79", "103.31"]);
+  assert.ok(Math.abs(l[9].incassi - 144.627) < 1e-3 && Math.abs(l[9].riesce - f.preso) < 1e-9 && Math.abs(l[9].incassi - 5 - f.utile) < 1e-9);
+  for (const x of [{ passi: null }, { passi: 21 }, { quota: 1 }, { base: null }]) assert.deepEqual(gradini({ ...p, ...x }), []);
 });
