@@ -14,6 +14,16 @@ const dato = (c) => (d) => d[c] ?? "";
 const GOL = [["Gol attesi", attesi], ["xG casa", dato("xG H")], ["xG ospite", dato("xG A")], ["Gol casa", dato("gph")], ["Gol ospite", dato("gpa")]];
 const linea = (l) => [`Prob. ${l[0]}${l.slice(1)} %`, (d) => { const x = complementare(l[0] === "O" ? "Over" : "Under", num(d[`O${l.slice(1)}`])); return x === null ? "" : r1(x); }];
 
+// Over di una linea dei corner: la VM pubblica 8.5, 9.5 e 10.5, le altre si ricavano dalla piu' vicina (cornerDa; errore entro 0,1 punti
+// sulle 114 partite del 30/12/2026).
+function overDaVm(d, l) {
+  const v = num(d[`Prob. O${l} %`]);
+  if (v !== null) return v;
+  const vicina = l < 9 ? "8.5" : "10.5", p = num(d[`Prob. O${vicina} %`]);
+  return p === null ? null : cornerDa(Number(vicina), p)(Number(l));
+}
+const LINEE_CORNER = { Over: ["4.5", "5.5", "6.5", "7.5", "8.5", "9.5", "10.5", "11.5"], Under: ["7.5", "8.5", "9.5", "10.5", "11.5", "12.5", "13.5"] };
+
 // Per sezione: il nome del pulsante con le scelte dell'app, gli eventuali filtri su un lato, le voci, le altre colonne (accese di partenza
 // quelle in "accese") e il dato scritto anche sul telefono.
 export const VOCI = {
@@ -26,8 +36,8 @@ export const VOCI = {
   calcio_goal: { scelte: "Goal e No Goal", filtri: [], sotto: "Gol attesi", accese: ["Quota equa", "Gol attesi", "xG casa", "xG ospite"],
     voci: [voce("Goal", "Goal/No Goal", "Goal", goal, (d) => num(d["Q.GG"])), voce("No Goal", "Goal/No Goal", "No Goal", (d) => complementare("Under", goal(d)), (d) => num(d["Q.NG"]))],
     altre: [...GOL, ["Pl_H", dato("Pl_H")], ["Pl_A", dato("Pl_A")]] },
-  calcio_corner: { scelte: "Over e under", filtri: [], sotto: "Corner attesi", accese: ["Corner attesi", "Corner fatti casa", "Corner fatti ospite"],
-    voci: lati(["8.5", "9.5", "10.5"], (lato, l) => voce(`${lato} ${l}`, "Corner", `${lato} ${l} corner`, (d) => complementare(lato, num(d[`Prob. O${l} %`])), (d) => quoteAltre(d["Q.altre"])[`${lato} ${l} corner`] ?? null)),
+  calcio_corner: { scelte: "Over e under", perLato: true, filtri: [], sotto: "Corner attesi", accese: ["Corner attesi", "Corner fatti casa", "Corner fatti ospite"],
+    voci: Object.entries(LINEE_CORNER).flatMap(([lato, ll]) => ll.map((l) => voce(`${lato} ${l}`, "Corner", `${lato} ${l} corner`, (d) => complementare(lato, overDaVm(d, l)), (d) => quoteAltre(d["Q.altre"])[`${lato} ${l} corner`] ?? null))),
     altre: ["Corner attesi", "Linea book", "Corner fatti casa", "Corner subiti casa", "Corner fatti ospite", "Corner subiti ospite"].map((c) => [c, dato(c)]) },
   [CARTELLINI]: { scelte: "Over e under", filtri: [], sotto: "Cartellini attesi", accese: ["Quota equa", "Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro"],
     voci: lati(["3.5", "4.5", "5.5"], (lato, l) => voce(`${lato} ${l}`, "Cartellini", `${lato} ${l} cartellini`, (d) => complementare(lato, num(d[`Prob. O${l} %`])), (d) => num(d[`Quota ${lato[0]}${l}`]))),
@@ -75,7 +85,7 @@ export function sogliaTop(sel, prob) {
   return Math.max(s, 50);
 }
 
-// I corner a 8.5 / 9.5 / 10.5 e i multigol 1-4 e 2-5 la VM non li registra, ma si ricavano da quello che registra della stessa partita.
+// Le linee dei corner e i multigol 1-4 e 2-5 la VM non li registra, ma si ricavano da quello che registra della stessa partita.
 // Corner: la VM salva una linea lontana con la sua probabilita' ("Over 6.5 corner", 84%) presa da una binomiale negativa: trovata la media
 // che la da', le altre linee vengono da li'. DISPERSIONE e' quella della VM (32,6-36,5 a dicembre 2026): sulle 169 partite del 29/12/2026
 // l'errore e' al massimo 0,2 punti.
@@ -122,7 +132,8 @@ export function esitiFasce(mesi) {
     const c = chiuse.find(([, mercato]) => mercato === "Corner"), l = /^(Over|Under) (\d+\.5) corner$/.exec(c?.[2] ?? ""), n = parseInt(c?.[6], 10);
     if (l && Number.isFinite(n)) {
       const over = cornerDa(Number(l[2]), l[1] === "Over" ? c[3] : 100 - c[3]);
-      for (const x of [8.5, 9.5, 10.5]) { const p = r1(over(x)); conta(`Over ${x} corner`, p, n > x); conta(`Under ${x} corner`, r1(100 - p), n < x); }
+      for (const x of LINEE_CORNER.Over) conta(`Over ${x} corner`, r1(over(Number(x))), n > x);
+      for (const x of LINEE_CORNER.Under) conta(`Under ${x} corner`, r1(100 - over(Number(x))), n < x);
     }
   }
   return out;
