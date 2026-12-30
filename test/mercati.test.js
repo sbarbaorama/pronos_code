@@ -99,18 +99,17 @@ test("multi esiti: una riga per partita con il multi esiti scelto, anche nel con
   for (const r of m.righe) assert.equal(r[p], Math.max(...s.righe.filter((x) => x[2] === r[2]).map((x) => x[p])));
 });
 
-test("pallavolo: totale set per partita in scelte del pool, senza handicap set", () => {
+test("pallavolo: i risultati in set per partita, senza scelte su handicap e totale set", () => {
   const tv = sec("volley_tutte", ["date", "league", "home", "away", "p_home", "p_away"], [["2026-12-12 18:00", "SuperLega (IT)", "Perugia", "Modena", "0.8", "0.2"]]);
   const [s] = sezioniVolley([tv]);
-  const pool = buildPool([s]);
-  assert.deepEqual(pool.map((r) => [r.mercato, r.selezione]).sort(), [["Totale set", "Over 3.5 set"]]);
-  assert.ok(pool.every((r) => r.sport === "Pallavolo" && r.equa > 1 && r.quota === null));
+  assert.ok(s.righe[0].length === s.colonne.length && s.colonne.includes("Prob. 3-0 %") && !s.colonne.some((c) => /handicap|totale|over/i.test(c)));
+  assert.deepEqual(buildPool([s]), []);
 });
 
-test("pallavolo: le giocate della VM con l'handicap set non arrivano nell'app", () => {
+test("pallavolo: le giocate della VM su handicap e totale set non arrivano nell'app", () => {
   const g = (...righe) => sec("volley_giocate", ["date", "game", "market", "pick"], righe);
   const s = conMercati([g(["2026-12-12 18:00", "A - B", "Handicap set", "A -1.5 set"], ["2026-12-12 18:00", "C - D", "Vincente", "C"], ["2026-12-12 18:00", "E - F", "Totale set", "Under 3.5 set"])]);
-  assert.deepEqual(s.find((x) => x.id === "volley_giocate").righe.map((r) => r[1]), ["C - D", "E - F"]);
+  assert.deepEqual(s.find((x) => x.id === "volley_giocate").righe.map((r) => r[1]), ["C - D"]);
 });
 
 test("basket: handicap al 65% e punti della favorita al 75%, con le deviazioni dai numeri della VM", () => {

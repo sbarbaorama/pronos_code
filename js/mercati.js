@@ -2,7 +2,7 @@
 // Ogni funzione restituisce una sezione nel formato del feed ({id, titolo, sport, colonne, righe, calcolata}), cosi'
 // le nuove scelte passano dagli stessi adattatori, filtri, multipla e scheda partita delle sezioni della VM.
 //   calcio:    doppia chance, multigol, under, over 2.5 / 3.5, primo tempo, risultato esatto anche multi esiti, squadra segna, combo e handicap  (dagli xG e dal modello 1X2 della VM)
-//   pallavolo: risultato in set, totale set                                    (dalla probabilita' di vittoria)
+//   pallavolo: risultato in set                                                (dalla probabilita' di vittoria)
 //   basket:    handicap e punti di squadra                                     (da scarto e punti previsti)
 // Quote del bookmaker solo per doppia chance e under (le scarica gia' Betwin); per gli altri si mostra la quota equa
 // (100 / probabilita'), calcolata.
@@ -351,11 +351,11 @@ export const conSegni = (sections) => sections.flatMap((s) => {
 // Filtro della voce unica: "" = tutto, "Over" o "Under" = un lato, "Over 2.5" = una linea.
 export const sceltaOu = (sel, f) => !f || sel === f || (!/\d/.test(f) && String(sel).startsWith(`${f} `));
 
-// L'handicap set (favorita -1.5) non si propone: i bookmaker di Stefano non lo offrono su quelle partite. Le giocate della
-// VM pubblicate prima della modifica (volleybet/report.py) possono ancora averlo.
-export const senzaHandicapSet = (s) => {
+// Di pallavolo si propongono solo il vincente e i risultati in set (scheda «Set»): -1.5 set e Over/Under 3.5 set no, Stefano
+// non li trova dai bookmaker. Le giocate della VM pubblicate prima della modifica (volleybet/report.py) possono ancora averli.
+export const senzaMercatiSet = (s) => {
   const i = s.id === "volley_giocate" ? s.colonne.indexOf("market") : -1;
-  return i < 0 ? s : { ...s, righe: s.righe.filter((r) => r[i] !== "Handicap set") };
+  return i < 0 ? s : { ...s, righe: s.righe.filter((r) => r[i] !== "Handicap set" && r[i] !== "Totale set") };
 };
 
 export function sezioniVolley(sections) {
@@ -365,13 +365,10 @@ export function sezioniVolley(sections) {
     const p = pm === null ? null : pSet(pm > 1 ? pm / 100 : pm);
     if (p === null) continue;
     const s = setDaP(p);
-    const over = s["3-1"] + s["1-3"] + s["3-2"] + s["2-3"];                     // almeno 4 set
-    const tot = over >= 0.5 ? ["Over 3.5 set", over] : ["Under 3.5 set", 1 - over];
-    out.push([r.date, r.league, r.home, r.away, pc(p), ...Object.values(s).map(pc), pc(over), tot[0], pc(tot[1])]);
+    out.push([r.date, r.league, r.home, r.away, pc(p), ...Object.values(s).map(pc)]);
   }
   return out.length ? [sezione("volley_set", "Pallavolo: set", "volley",
-    ["date", "league", "home", "away", "Prob. set casa %", "Prob. 3-0 %", "Prob. 3-1 %", "Prob. 3-2 %", "Prob. 2-3 %", "Prob. 1-3 %", "Prob. 0-3 %", "Prob. over 3.5 set %",
-      "Totale set", "Prob. totale %"], out)] : [];
+    ["date", "league", "home", "away", "Prob. set casa %", "Prob. 3-0 %", "Prob. 3-1 %", "Prob. 3-2 %", "Prob. 2-3 %", "Prob. 1-3 %", "Prob. 0-3 %"], out)] : [];
 }
 
 // Linea a mezzo punto: la piu' lontana con probabilita' almeno pMin (f(l) = probabilita' sulla linea l).
@@ -503,5 +500,5 @@ export const sezioniMercati = (sections) => [...sezioniCalcio(sections), ...sezi
 // Le sezioni della VM con i mercati dell'app; i corner della VM diventano quelli abbinati alle partite dell'app.
 export function conMercati(vm) {
   const corner = sezioneCorner(vm);
-  return [...vm.filter((s) => s.id !== "calcio_corner").map(conCartellini).map(senzaHandicapSet), ...sezioniMercati(vm), ...(corner?.righe.length ? [corner] : [])];
+  return [...vm.filter((s) => s.id !== "calcio_corner").map(conCartellini).map(senzaMercatiSet), ...sezioniMercati(vm), ...(corner?.righe.length ? [corner] : [])];
 }

@@ -107,7 +107,7 @@ const DA_SEZIONI = {
     ["basket_handicap", uguali("Handicap", "Prob. handicap %", "Quota handicap", "Scarto previsto", "Punti squadra", "Prob. punti %", "Punti casa", "Punti ospite")],
     ["basket_linee_alt", [["Linea over", (o) => o.alt_over_line ?? ""], ["Prob. linea over %", pct100("alt_over_p")], ["Linea under", (o) => o.alt_under_line ?? ""], ["Prob. linea under %", pct100("alt_under_p")]]]],
   volley: [
-    ["volley_set", uguali("Totale set", "Prob. totale %", "Prob. 3-0 %", "Prob. 3-1 %", "Prob. 3-2 %", "Prob. 2-3 %", "Prob. 1-3 %", "Prob. 0-3 %", "Prob. over 3.5 set %", "Prob. set casa %")],
+    ["volley_set", uguali("Prob. 3-0 %", "Prob. 3-1 %", "Prob. 3-2 %", "Prob. 2-3 %", "Prob. 1-3 %", "Prob. 0-3 %", "Prob. set casa %")],
     ["volley_quote_basse", [["Squadra a quota bassa", (o) => o.team ?? ""], ["Quota bassa", (o) => o.odd ?? ""]]]],
 };
 export const colonneAggiunte = (sport) => (DA_SEZIONI[sport] || []).flatMap(([, cc]) => cc.map(([c]) => c));
