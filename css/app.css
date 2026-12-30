@@ -1051,3 +1051,4 @@ h3.fascia{background:var(--velo);padding:8px 10px;font-size:15px;margin:0}.fasci
 /* corner: le linee in due righe, Over e Under */
 .linee-lato{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:0 0 12px}.linee-lato .chips{align-items:center}.linee-lato b{min-width:48px}
 @media (max-width:760px){.linee-lato .chips{gap:5px;width:100%}.linee-lato .chips .chip{flex:1 1 0;min-width:0;padding:6px 0;text-align:center}.linee-lato b{flex-basis:100%}}
+.soglia-top{display:flex;align-items:center;gap:6px;font-weight:600}.soglia-top input{width:56px;text-align:center}

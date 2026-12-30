@@ -3,7 +3,7 @@ import { $, esc, state, save, load, chipCoppe, chipInCorso, soloInCorso, manigli
 import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, partitaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { SQUADRA, COMBO, CARTELLINI, OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
-import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, sogliaTop, esitiFasce } from "../linee.js";
+import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, sogliaTop, sogliaScritta, esitiFasce } from "../linee.js";
 import { FAVORITE, PROVA, DAL, contaFavorite } from "../favorite.js";
 import { scriviCache, leggiCache } from "../cache.js";
 import { barra, attiva } from "./strategia.js";
@@ -42,6 +42,8 @@ const elenco = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s
 export const lista = () => elenco().filter((s) => !FUORI_MENU[s.id]).map((s) => (s.id === MULTI ? soloMulti(s, state.multi) : s));
 // La voce scelta con i pulsanti in Over / Under, Multigol, Goal / No Goal e Corner ("" = le scelte dell'app), sezione per sezione.
 state.voci = {};
+state.sogliaTop = load("pronos.sogliatop", {});
+const sogliaDi = (id) => (VOCI[id]?.top ? sogliaScritta(state.sogliaTop[id], VOCI[id].top) : null);
 const voceScelta = (id) => state.voci[id] || "";
 const datiCalcio = () => state.sections.find((s) => s.id === "calcio_dati");
 export const sezione = () => {
@@ -201,7 +203,8 @@ function chipOu(sec) {
   const rows = filterRows(scelte, filtri), quante = (v) => (voceDi(sec.id, v) ? filterRows(sezioneVoce(scelte, datiCalcio(), v), filtri).length : rows.filter((x) => !v || sceltaOu(x.riga[i], v)).length);
   // corner: tante linee, una riga per lato con il solo numero (le partite sono le stesse in ogni linea)
   if (def.perLato) return `<div class="linee-lato" role="group" aria-label="Quale pronostico"><button type="button" class="chip ${voceScelta(sec.id) ? "" : "on"}" aria-pressed="${!voceScelta(sec.id)}" data-az="ou" data-v="">${def.scelte} <small>${quante("")}</small></button>${["Over", "Under"].map((lato) =>
-    `<div class="chips"><b>${lato}</b>${def.voci.filter((v) => v.nome.startsWith(lato)).map(({ nome }) => `<button type="button" class="chip ${voceScelta(sec.id) === nome ? "on" : ""}" aria-label="${nome}" aria-pressed="${voceScelta(sec.id) === nome}" data-az="ou" data-v="${nome}">${nome.slice(lato.length + 1)}</button>`).join("")}</div>`).join("")}</div>`;
+    `<div class="chips"><b>${lato}</b>${def.voci.filter((v) => v.nome.startsWith(lato)).map(({ nome }) => `<button type="button" class="chip ${voceScelta(sec.id) === nome ? "on" : ""}" aria-label="${nome}" aria-pressed="${voceScelta(sec.id) === nome}" data-az="ou" data-v="${nome}">${nome.slice(lato.length + 1)}</button>`).join("")}</div>`).join("")}
+    <label class="soglia-top">TOP dal <input type="text" inputmode="decimal" data-cambia="soglia-top" value="${String(sogliaDi(sec.id)).replace(".", ",")}" aria-label="Probabilità minima per l'etichetta TOP, in percento">%</label></div>`;
   return `<div class="chips chips-ou" role="group" aria-label="Quale pronostico">${["", ...def.filtri, ...def.voci.map((v) => v.nome)].map((v) => `<button type="button" class="chip ${voceScelta(sec.id) === v ? "on" : ""}" aria-pressed="${voceScelta(sec.id) === v}" data-az="ou" data-v="${v}">${v || def.scelte} <small>${quante(v)}</small></button>`).join("")}</div>`;
 }
 
@@ -223,7 +226,7 @@ function tutteLeProb(id) {
 }
 
 function notaVoce(sec) {
-  const top = SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta fra tutte quelle del report, solo se almeno al 50%: non cambia scegliendo il giorno.";
+  const top = sogliaDi(sec.id) ? `TOP segna le partite con almeno il ${fmtN(sogliaDi(sec.id), sogliaDi(sec.id) % 1 ? 1 : 0)}% di probabilità, la stessa soglia in ogni linea: la cambi nel campo «TOP dal».` : SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta fra tutte quelle del report, solo se almeno al 50%: non cambia scegliendo il giorno.";
   if (sec.id === "calcio_corner") return `Tutte le partite con i dati dei corner, dalla più probabile. ${top} Quante volte sono uscite si ricava dai corner finali e dalle probabilità che la VM ha salvato per ogni partita. La probabilità viene dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle squadre (25%); la quota è Bet365 dove Betwin l'ha scaricata.`;
   if (sec.id === CARTELLINI) return `Tutte le partite di Inghilterra e Scozia, dalla più probabile. ${top} Il giallo vale 1 e il rosso 2, come nella regola di Bet365. La quota è Bet365 dove Betwin l'ha scaricata, di solito una linea sola per partita. Dove manca c'è quella calcolata (100 / probabilità), con ≈ e «calc.»: è il minimo che Bet365 dovrebbe pagare perché convenga, non un prezzo che paga.`;
   const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker. Per 1-4 e 2-5 quante volte sono uscite si ricava dalle altre fasce salvate."
@@ -243,7 +246,7 @@ export function renderSezione() {
   const base = visibili(sec).map(({ riga, i }) => ({ riga, i, r: sec.gambe ? null : sceltaDaRiga(sec, riga, state.indice) }));
   if (sec.linea) {
     // la probabilita' e' quella della linea per tutte le partite, anche dove il pool ha quella delle 10:30; TOP non dipende dalla ricerca
-    const c = (n) => sec.colonne.indexOf(n), posDi = (r, n) => Number(r[c(n)]) || null, min = sogliaTop(sec.linea, tutteLeProb(sec.id));
+    const c = (n) => sec.colonne.indexOf(n), posDi = (r, n) => Number(r[c(n)]) || null, min = sogliaTop(sec.linea, tutteLeProb(sec.id), sogliaDi(sec.id));
     for (const x of base) {
       const prob = x.riga[c("Prob %")], quota = x.riga[c("Quota")] || null;
       x.r = { ...x.r, prob, quota, equa: x.riga[c("Quota equa")], valore: quota ? Math.round((prob * quota - 100) * 10) / 10 : null, top: min !== null && prob >= min,
@@ -295,6 +298,11 @@ cambi["ordina-tel"] = (d, el) => {
   renderSezione();
 };
 azioni.dettaglio = (d) => { if (state.aperte.has(d.k)) state.aperte.delete(d.k); else state.aperte.add(d.k); renderSezione(); };
+// vuoto o senza numero = si torna alla soglia di partenza
+cambi["soglia-top"] = (d, el) => {
+  state.sogliaTop = { ...state.sogliaTop, [state.sec]: sogliaScritta(el.value, VOCI[state.sec].top) };
+  save("pronos.sogliatop", state.sogliaTop); renderSezione();
+};
 cambi["sec-strategia"] = (d, el) => { state.secStrategia = el.checked; save("pronos.secstrategia", el.checked); renderSezione(); };
 azioni.larghezze = () => { azzeraLarghezze(state.sec); renderSezione(); };
 cambi["col-extra"] = (d) => { cambiaExtra(sezione(), d.c); renderSezione(); };
