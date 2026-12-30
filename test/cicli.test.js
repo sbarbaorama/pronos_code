@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo, perQuota, quoteCiclo, gradini } from "../js/cicli.js";
-import { BASE, BASE_CICLO, nuovoPiano, conto, controlla, nuovaGiocata, conGiocata, conEsito, riapri, prossima, nomeLibero, nomeBase, regole } from "../js/masaniello.js";
+import { BASE, BASE_CICLO, nuovoPiano, conto, controlla, nuovaGiocata, conGiocata, conEsito, riapri, prossima, nomeLibero, nomeBase, regole, avvisi } from "../js/masaniello.js";
 
 const ciclo = (x) => ({ ...BASE, ...BASE_CICLO, tipo: "ciclo", ...x });
 // Puntate e stato dopo una serie di V e P a quota 2.
@@ -74,4 +74,9 @@ test("la Scalata step per step, come lo schema di Stefano: 5 euro a quota 1,40 p
   assert.deepEqual(l.map((x) => x.punti.toFixed(2)), ["5.00", "7.00", "9.80", "13.72", "19.21", "26.89", "37.65", "52.71", "73.79", "103.31"]);
   assert.ok(Math.abs(l[9].incassi - 144.627) < 1e-3 && Math.abs(l[9].riesce - f.preso) < 1e-9 && Math.abs(l[9].incassi - 5 - f.utile) < 1e-9);
   for (const x of [{ passi: null }, { passi: 21 }, { quota: 1 }, { base: null }]) assert.deepEqual(gradini({ ...p, ...x }), []);
+});
+test("Scalata: nessun avviso sulla puntata, che e' sempre tutto l'incasso; negli altri cicli resta", () => {
+  const p = nuovoPiano(ciclo({ ciclo: "ladder", cassa: 5, base: 5 }), "S"), f = nuovoPiano(ciclo({ ciclo: "fibonacci", cassa: 5, base: 5 }), "F");
+  assert.deepEqual(avvisi(p, conto(p), 5), []); assert.equal(avvisi(f, conto(f), 5).length, 1);
+  const persa = gioca(p, "lost"); assert.equal(avvisi(persa, conto(persa)).length, 1); // quello sulla perdita resta
 });
