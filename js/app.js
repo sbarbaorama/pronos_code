@@ -57,6 +57,7 @@ function ricalcola() {
   // calcio: il campionato con bandiera e sigla del paese, come nelle scelte
   const intere = conOverUnder(decoraLeghe(costruite, indicePaesi(parseClassifiche(costruite.find((s) => s.id === "classifiche")))));
   state.leghe = leghePartite(intere);
+  state.intere = intere; // tutto il report, partite finite comprese: la soglia dell'etichetta TOP non cambia con i filtri
   state.grezze = intere.map((s) => nascondiFinite(s, adesso));
   state.class = parseClassifiche(state.grezze.find((s) => s.id === "classifiche"));
   state.class2 = { basket: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_basket")), volley: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_volley")) };

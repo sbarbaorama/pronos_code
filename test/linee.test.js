@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sezioneVoce, sogliaTop, cornerDa, multigolDa, esitiFasce, fasciaDi } from "../js/linee.js";
+import { VOCI, sezioneVoce, sogliaTop, cornerDa, multigolDa, esitiFasce, fasciaDi } from "../js/linee.js";
 
 const DATI = { id: "calcio_dati", giorniInCorso: ["2026-12-29"], colonne: ["Date", "League", "Home", "Away", "gph", "gpa", "O1.5", "O2.5", "O3.5", "xG H", "xG A", "Q.O2.5", "Q.U2.5"],
   righe: [["2026-12-29 20:45", "B", "Bari", "Pisa", "2.1", "2.3", "70", "45.2", "22", "1", "1.2", "2.1", "1.7"], ["2026-12-30 20:45", "A", "Inter", "Lecce", "3", "2.9", "85", "64.04", "40", "2.2", "0.9", "1.5", ""],
@@ -63,4 +63,14 @@ test("corner e multigol non registrati: ricavati dalle scelte della stessa parti
   assert.deepEqual([e["Multigol 1-4"], e["Multigol 2-5"]], [[[1, 0], [0, 0], [0, 0]], [[1, 1], [0, 0], [0, 0]]]);
   const somma = (k) => e[k].reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
   assert.deepEqual(["Over 9.5 corner", "Under 9.5 corner", "Over 10.5 corner", "Under 10.5 corner"].map(somma), [[1, 1], [1, 0], [1, 0], [1, 1]]);
+});
+
+test("corner: Over da 4.5 a 11.5 e Under da 7.5 a 13.5, anche dalle linee che la VM non pubblica", () => {
+  const nomi = VOCI.calcio_corner.voci.map((v) => v.nome);
+  assert.deepEqual([nomi.length, nomi[0], nomi[7], nomi[8], nomi[14]], [15, "Over 4.5", "Over 11.5", "Under 7.5", "Under 13.5"]);
+  // numeri veri della VM del 30/12/2026 (Point Fortin FC - Eagles FC)
+  const co = { id: "calcio_corner", sport: "calcio", colonne: ["Date", "League", "Home", "Away", "Prob. O8.5 %", "Prob. O10.5 %"], righe: [["2026-12-30 18:00", "A", "Inter", "Lecce", 55.8, 33.4]] };
+  const p = (n) => { const s = sezioneVoce(co, { id: "calcio_dati", colonne: [], righe: [] }, n); return s.righe[0][s.colonne.indexOf("Prob %")]; };
+  assert.ok(Math.abs(p("Over 5.5") - 86.9) < 0.2 && Math.abs(p("Under 12.5") - 83.1) < 0.2);
+  assert.ok(p("Over 4.5") > p("Over 5.5") && p("Over 10.5") > p("Over 11.5") && p("Under 13.5") > p("Under 12.5"));
 });

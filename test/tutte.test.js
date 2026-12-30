@@ -160,8 +160,8 @@ test("basket e pallavolo: handicap, punti, set e quote basse come colonne in piu
     sec("basket_handicap", ["date", "league", "home_team", "away_team", "Handicap", "Prob. handicap %", "Punti squadra"], [["2026-12-29 02:00", "NBA", "Celtics", "Cavs", "Celtics -10.5", 66, "Celtics over 110.5 punti"]]),
     sec("basket_linee_alt", ["date", "home_team", "away_team", "alt_over_line", "alt_over_p"], [["2026-12-29 02:00", "Celtics", "Cavs", "209.5", "0.7978"]])], [p("Basket", "Celtics - Cavs", "2026-12-29 02:00")]);
   assert.deepEqual([b.extra.Handicap, b.extra["Punti squadra"], b.extra["Linea over"], b.extra["Prob. linea over %"], b.extra["Linea under"]], ["Celtics -10.5", "Celtics over 110.5 punti", "209.5", 79.8, ""]);
-  const v = tuttePartite("volley", [sec("volley_set", ["date", "home", "away", "Totale set"], [["2026-12-29 16:00", "Fenerbahce W", "Aris", "Over 3.5 set"]]),
+  const v = tuttePartite("volley", [sec("volley_set", ["date", "home", "away", "Prob. 3-0 %"], [["2026-12-29 16:00", "Fenerbahce W", "Aris", 48.2]]),
     sec("volley_quote_basse", ["date", "home", "away", "team", "odd"], [["2026-12-29 19:00", "Milon", "Paok", "Milon", "1.12"]])],
     [p("Pallavolo", "Fenerbahce Women - Aris", "2026-12-29 16:00"), p("Pallavolo", "Milon - Paok", "2026-12-29 19:00")]);
-  assert.deepEqual([v[0].extra["Totale set"], v[0].extra["Quota bassa"], v[1].extra["Totale set"], v[1].extra["Quota bassa"]], ["Over 3.5 set", "", "", "1.12"]);
+  assert.deepEqual([v[0].extra["Prob. 3-0 %"], v[0].extra["Quota bassa"], v[1].extra["Prob. 3-0 %"], v[1].extra["Quota bassa"]], [48.2, "", "", "1.12"]);
 });
