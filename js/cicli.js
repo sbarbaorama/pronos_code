@@ -74,6 +74,13 @@ export function finaliCiclo(p, s = inizio(p), q = p.quota) {
   return { preso: preso / PROVE, perso: persi / PROVE, perdita: persi ? perdita / persi : 0, utile: preso ? utile / preso : 0 };
 }
 
+// La Scalata passo per passo a quota q: quanto si punta, quanto torna e la probabilita' di vincere tutti i passi fino a li' (1/q a passo).
+// Vuoto se manca un numero. Senza arrotondare: le puntate vere scendono ai 5 centesimi (tondo).
+export function gradini({ base, passi, quota: q }) {
+  if (!(base > 0 && q > 1 && Number.isInteger(passi) && passi >= 1 && passi <= 20)) return [];
+  return Array.from({ length: passi }, (_, i) => ({ n: i + 1, punti: base * q ** i, incassi: base * q ** (i + 1), riesce: q ** -(i + 1) }));
+}
+
 // Lo stesso ciclo a quote diverse, per scegliere. Il conto e' lungo: si ricorda l'ultimo.
 export const QUOTE = [1.5, 1.7, 1.85, 2, 2.2];
 let nota = { chiave: "", righe: [] };
