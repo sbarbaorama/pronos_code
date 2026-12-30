@@ -16,15 +16,15 @@ let note = { pron: null, partite: null, l: elenco() };
 function conosciute() {
   if (note.pron !== state.pron || note.partite !== state.partiteTutte) {
     note = { pron: state.pron, partite: state.partiteTutte, l: elenco() };
-    for (const p of state.partiteTutte) note.l.metti(p.partita, p.quando, p.sport);
-    for (const pr of Object.values(state.pron?.progetti || {})) for (const it of pr?.pronostici || []) { note.l.metti(it.evento, it.quando, it.sport); for (const s of it.selezioni || []) note.l.metti(s.evento, s.quando, it.sport); }
+    for (const p of state.partiteTutte) note.l.metti(p.partita, p.quando, p.sport, p.lega);
+    for (const pr of Object.values(state.pron?.progetti || {})) for (const it of pr?.pronostici || []) { note.l.metti(it.evento, it.quando, it.sport, it.comp); for (const s of it.selezioni || []) note.l.metti(s.evento, s.quando, it.sport); }
   }
   return note.l;
 }
 
 const attiva = () => state.vista === "live";
 LV.init({
-  esc, money: fmtEuro, fmtOdds: (v) => fmtN(v), getBets: scommesse, orario: (...a) => conosciute().orario(...a), sport: (...a) => conosciute().sport(...a), contoSeg: () => "", statuses: { half_won: "Mezza vinta", half_lost: "Mezza persa", cashout: "Cashout" },
+  esc, money: fmtEuro, fmtOdds: (v) => fmtN(v), getBets: scommesse, orario: (...a) => conosciute().orario(...a), sport: (...a) => conosciute().sport(...a), comp: (...a) => conosciute().comp(...a), contoSeg: () => "", statuses: { half_won: "Mezza vinta", half_lost: "Mezza persa", cashout: "Cashout" },
   chiusura: "Qui niente viene salvato: le scommesse e i loro esiti stanno in BankBet, le giocate di prova in Masaniello.",
   leggiFile: async (nome) => (repo().ready ? (await repo().getJson(nome))?.data ?? null : undefined),
   isActive: attiva, rerender: () => renderLive(),
@@ -44,5 +44,6 @@ export function seguiLive() {
 $("v-live").addEventListener("click", (e) => {
   const el = e.target.closest("[data-action]");
   if (el?.dataset.action === "live-aggiorna") LV.aggiorna();
+  if (el?.dataset.action === "live-scegli") { LV.scegli(el); renderLive(); }
   if (el?.dataset.action === "live-vista") { LV.ui.vista = el.dataset.vista; renderLive(); }
 });
