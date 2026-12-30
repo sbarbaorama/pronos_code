@@ -433,6 +433,16 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
   .pannello-aperto .pannello{transform:none;visibility:visible}
   .pannello-aperto .velo,.lato-aperto .velo{display:block}
 }
+/* multipla con eventi ma pannello chiuso: barra in basso, sotto il velo del pannello */
+.barra-multipla{display:none}
+@media (min-width:701px) and (max-width:1199px){
+  .barra-multipla:not([hidden]){display:flex;align-items:center;gap:16px;position:fixed;left:0;right:0;bottom:0;z-index:40;padding:9px 20px;background:var(--card);border-top:2px solid var(--filo)}
+  .bm-t{flex:1;min-width:0;display:flex;flex-direction:column}.bm-t .tronca{max-width:none;font-size:13px;color:var(--muted)}
+  .barra-multipla button{flex:none}
+  .con-barra .centro{padding-bottom:84px}
+  .con-barra .lato{height:calc(100dvh - 98px - 58px)}
+  .con-barra .toast{bottom:76px}
+}
 .solo-tab{display:none!important}
 /* Crea bolletta: finche' il pannello non ha una colonna sua, i filtri stanno sopra la tabella, che cosi' ha tutta la larghezza */
 @media (max-width:1199px){

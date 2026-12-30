@@ -1,5 +1,5 @@
 // Pannello: multipla in costruzione, bollette salvate e richieste di analisi.
-import { $, esc, ico, state, save, load, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur } from "./base.js";
+import { $, esc, ico, state, save, load, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, telefono } from "./base.js";
 import { riepilogo, toggleLeg, num } from "../slip.js";
 import { gambaDa } from "../builder.js";
 import { contrasta } from "../consenso.js";
@@ -117,9 +117,20 @@ function colonna() {
   document.body.classList.toggle("senza-pannello", !(voluto || (pieno() && !chiuso)));
 }
 
+// Finestra ridotta: il pannello non ha una colonna sua e resta chiuso, quindi una barra in basso dice cosa c'e' nella
+// multipla e la apre. Sul telefono c'e' gia' la voce Multipla nella barra di navigazione (css).
+function barraMultipla() {
+  const { legs } = state, b = $("barra-multipla");
+  b.hidden = !legs.length;
+  document.body.classList.toggle("con-barra", legs.length > 0);
+  b.innerHTML = legs.length ? `<div class="bm-t"><b>Multipla: ${plur(legs.length, "evento", "eventi")} · quota ${totaleTesto()}</b><span class="tronca">${esc(legs.map((l) => (l.s ? `${l.e} (${l.s})` : l.e)).reverse().join(", "))}</span></div>
+    <button type="button" class="primario" data-az="apri-pannello" data-v="multipla">Apri multipla</button>` : "";
+}
+
 export function renderPannello() {
   sistemaPannello();
   colonna();
+  barraMultipla();
   save("pronos.multipla", state.legs);
   const n = state.legs.length, nuove = richiesteNuove();
   $("n-top").textContent = n;
@@ -226,8 +237,10 @@ cambi.gamba = (d) => {
   const prima = state.legs.length;
   state.legs = toggleLeg(state.legs, gambaDa(r));
   // aggiunta con il pannello su Salvate o Analisi: si torna alla multipla, cosi' la scelta si vede subito
-  if (state.legs.length > prima) state.scheda = "multipla";
+  const aggiunta = state.legs.length > prima;
+  if (aggiunta) state.scheda = "multipla";
   disegna.tutto();
+  if (aggiunta && telefono()) toast(`Aggiunta alla multipla: ${r.partita}`, "Apri", () => pannello(true, "multipla"));
 };
 cambi.quota = (d, el) => {
   const o = num(el.value);
@@ -237,6 +250,7 @@ cambi.quota = (d, el) => {
   el.value = o > 1 ? fmtN(o) : "";
   $("numeri").innerHTML = numeri(state.legs);
   $("q-top").textContent = totaleTesto();
+  barraMultipla();
   $("piani-multipla").innerHTML = htmlPiani(state.legs);
 };
 // Le partite di un'altra scheda (Favorite, Set) nella multipla, per metterle in un Masaniello o in un ciclo.
