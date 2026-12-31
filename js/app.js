@@ -22,6 +22,7 @@ import { indiceEsiti, fasce, serveCompleto } from "./storico.js";
 import "./ui/strategia.js";
 import { inPreferiti } from "./preferiti.js";
 import { Repo, messaggioErrore } from "./repo.js";
+import { FILE_LOGHI, impostaLoghi } from "./loghi.js";
 import { scriviCache, leggiCache, svuotaCache } from "./cache.js";
 import { renderPannello, pannello, pannelloAperto, controllaRichieste, richiesteAperte, richiesteNuove, totaleTesto } from "./ui/multipla.js";
 import { renderSezione, lista, sezione } from "./ui/sezione.js";
@@ -100,6 +101,20 @@ function tuttiGliEsiti() {
   return new Map([...delCompleto.indice, ...indiceEsiti(conLive(state.pron, state.live))]);
 }
 
+// I loghi cambiano di rado: si rileggono dal repository una volta al giorno, dopo aver mostrato il resto.
+let loghiLetti = "", loghiDel = "";
+async function caricaLoghi() {
+  const oggi = new Date().toDateString(), r = repo();
+  if (loghiLetti === oggi || !r.ready) return;
+  const usa = (doc) => { loghiDel = doc.aggiornate || ""; impostaLoghi(doc); render(); };
+  if (!loghiLetti) { const nota = await leggiCache("loghi"); if (nota?.foglio) usa(nota); }
+  loghiLetti = oggi;
+  const doc = await r.getJson(FILE_LOGHI).then((x) => x?.data).catch(() => { loghiLetti = "errore"; return null; });
+  if (r !== repo() || !doc?.foglio || doc.aggiornate === loghiDel) return;
+  usa(doc);
+  scriviCache("loghi", doc);
+}
+
 let ultimi = {}, inCorso = false, ultimaLettura = 0;
 async function refresh(aMano = false) {
   if (inCorso) return;
@@ -146,6 +161,7 @@ async function refresh(aMano = false) {
   if ((liveNuovo || fermi) && ["oggi", "sezione", "archivio", "masaniello"].includes(state.vista)) cambiato = true;
   if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
   annotaMasaniello();
+  caricaLoghi();
 }
 
 // Il file completo (diversi MB: tutte le scelte dei mercati calcolati) si legge solo quando serve: nello Storico, e in
@@ -352,6 +368,8 @@ form.addEventListener("submit", async (e) => {
     await svuotaCache();
     Object.assign(state, { feed: null, pron: null, storico: null, storicoErrore: "", salvate: [], masaniello: [], cassa: null, alias: new Map(), luoghi: new Map() });
     provato = 0;
+    loghiLetti = loghiDel = "";
+    impostaLoghi(null);
   }
   state.cfg = nuovo;
   save("pronos.cfg", nuovo);

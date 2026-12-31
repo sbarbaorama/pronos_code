@@ -5,7 +5,7 @@ import { colonneAggiunte } from "../tutte.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra } from "./colonne.js";
 import { applicaLarghezze, ico } from "./base.js";
 import { corto, esteso } from "../meteo.js";
-import { nomiPartita, maglie, fasciaSport, squadreDi as nomiSquadre } from "./squadre.js";
+import { nomiPartita, loghi, fasciaSport, squadreDi as nomiSquadre } from "./squadre.js";
 import { bottoneMenu } from "./sezione.js";
 
 // Colonne per sport: [campo, intestazione, tipo, campo della quota].
@@ -124,7 +124,7 @@ export function renderTutte(sec) {
   const numerici = cols.filter(([, , t]) => ["pct", "xg", "num"].includes(t));
   // telefono: riga corta (ora, campionato, partita, il pronostico principale); il resto nella scheda della partita
   const princ = cols.find(([, , t]) => t === "pron");
-  const scheda = ({ r }) => `<article class="sc tutte-sc riga-p">${maglie({ ...r, sport })}<div class="sc-c"><div class="sc-m"><span>${quandoLive({ ...r, sport })}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
+  const scheda = ({ r }) => `<article class="sc tutte-sc riga-p">${loghi({ ...r, sport })}<div class="sc-c"><div class="sc-m"><span>${quandoLive({ ...r, sport })}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${linkPartita(chiaveTutte(r), r.partita, r.partita)}</div>${meteoRiga(r.meteo)}
     ${princ && r[princ[0]] ? `<div class="tutte-pron">${contenuto(sport, r, princ)}</div>` : ""}</div></article>`;
   const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita in questo giorno.")

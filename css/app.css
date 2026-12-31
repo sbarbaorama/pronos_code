@@ -270,7 +270,7 @@ td.badge,td.badge.alta,td.badge.media,td.badge.bassa{display:table-cell;backgrou
 .blocco{display:flex;flex-direction:column;gap:8px;min-width:0}
 .elenco li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--line2)}
 .elenco li:first-child{border-top:0}
-.elenco li>span:first-child{min-width:0}.elenco li>.maglie+span{flex:1;min-width:0}.elenco li>span:last-child{text-align:right}
+.elenco li>span:first-child{min-width:0}.elenco li>.loghi+span{flex:1;min-width:0}.elenco li>span:last-child{text-align:right}
 .elenco small{display:block}.elenco .pick small{display:inline}
 
 .affiancate{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
@@ -1075,16 +1075,18 @@ h3.fascia{background:var(--velo);padding:8px 10px;font-size:15px;margin:0}.fasci
 .soglia-top{display:flex;align-items:center;gap:6px;font-weight:600}.soglia-top input{width:56px;text-align:center}
 .ma-tq thead th{position:static}.ma-gr tbody tr:last-child>*{font-weight:700}
 
-/* maglie accanto ai nomi: disegni in js/dati-maglie.js, tagliati da img/maglie-<sport>.webp */
-.maglie{display:inline-flex;flex:none;--m:28px}
-.maglia{display:block;flex:none;width:var(--m,28px);height:var(--m,28px)}
-.maglie .maglia+.maglia{margin-left:calc(var(--m)*-.22)}
-svg.maglia path{stroke:color-mix(in srgb,var(--ink) 45%,transparent);stroke-width:.7;stroke-linejoin:round}
-svg.maglia .bordo{fill:none;stroke-width:1.6}
-svg.maglia.ignota path{fill:var(--velo)}
+/* loghi accanto ai nomi: ritagliati dal foglio del repository privato (js/loghi.js) */
+.loghi{display:inline-flex;flex:none;--m:28px}
+.logo{display:block;flex:none;width:var(--m,28px);height:var(--m,28px)}
+.loghi .logo+.logo{margin-left:calc(var(--m)*.18)}
+/* di notte un fondo chiaro, altrimenti i loghi neri (Juventus, Tottenham) sparirebbero */
+:root[data-tema="scuro"] .logo.vero{background-color:#f7e3da;border-radius:22%;box-shadow:0 0 0 2px #f7e3da}
+@media (prefers-color-scheme:dark){:root:not([data-tema="chiaro"]) .logo.vero{background-color:#f7e3da;border-radius:22%;box-shadow:0 0 0 2px #f7e3da}}
+.logo.vero{background:var(--foglio) calc(var(--x)*var(--m,28px)*-1) calc(var(--y)*var(--m,28px)*-1)/calc(var(--colonne)*var(--m,28px)) auto no-repeat}
+svg.logo path{fill:var(--velo);stroke:color-mix(in srgb,var(--ink) 45%,transparent);stroke-width:.7;stroke-linejoin:round}
 .pt{display:flex;align-items:center;gap:9px;min-width:0}.pt-t{min-width:0}
-.sc>.maglie{align-self:center;margin-right:9px;--m:26px}.tutte-sc>.maglie{margin-left:0}
-#v-costruttore td .maglie{--m:21px}
+.sc>.loghi{align-self:center;margin-right:9px;--m:26px}.tutte-sc>.loghi{margin-left:0}
+#v-costruttore td .loghi{--m:21px}
 /* freccia in fondo alla riga e classifica delle due squadre */
 .freccia{width:34px;height:34px;padding:0;display:grid;place-items:center}.freccia .ico{transition:transform .15s}.freccia[aria-expanded=true] .ico{transform:rotate(180deg)}
 .cl-partita{margin-bottom:12px}.cl-testa{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;margin-bottom:6px}.cl-testa .lk{text-decoration:underline;font-weight:600}
@@ -1099,7 +1101,7 @@ svg.maglia.ignota path{fill:var(--velo)}
 .copertina{position:relative;overflow:hidden;min-height:232px;padding:20px 26px;background:var(--scena);border-radius:6px}
 .copertina>img{position:absolute;right:20px;top:50%;width:46%;height:92%;object-fit:contain;object-position:right center;transform:translateY(-50%)}
 .copertina>div{position:relative;max-width:50%}
-.copertina .maglie{--m:50px}
+.copertina .loghi{--m:50px}
 .copertina h3{margin:8px 0 6px;font:800 34px/1 var(--testo);font-stretch:112%;letter-spacing:-.03em;text-wrap:balance}.copertina h3 i{font-style:normal}
 .copertina dl{display:flex;flex-wrap:wrap;gap:8px 26px;margin:12px 0 14px}.copertina dl>div{display:flex;flex-direction:column-reverse}.copertina dd{margin:0;font:800 23px/1.15 var(--testo)}.copertina dt{font-size:13px}
 .copertina .azioni{display:flex;flex-wrap:wrap;gap:8px}.copertina .azioni button{min-height:42px;padding-inline:18px}
@@ -1108,12 +1110,12 @@ svg.maglia.ignota path{fill:var(--velo)}
 .altri-sport button{display:grid;grid-template-columns:minmax(120px,40%) minmax(0,1fr);align-items:center;padding:0;overflow:hidden;text-align:left;background:var(--card);border-radius:6px;font-weight:500}
 .altri-sport img{display:block;width:100%;height:112px;padding:10px;object-fit:contain;background:var(--scena)}
 .altri-sport span{display:block;padding:10px 14px 12px}.altri-sport b{display:block;font-size:18px}.altri-sport small{display:block;margin-top:2px;overflow-wrap:anywhere}
-.squadra-box h4{display:flex;align-items:center;gap:8px}.squadra-box h4>span{min-width:0}.squadra-box .maglia{--m:38px}
+.squadra-box h4{display:flex;align-items:center;gap:8px}.squadra-box h4>span{min-width:0}.squadra-box .logo{--m:38px}
 .sz-voce .sigla{margin-right:2px}.sez-barra .sigla{width:38px;height:30px}
 @media (max-width:700px){
   .copertina{display:flex;flex-direction:column;min-height:0;padding:14px 16px 16px}
   .copertina>img{position:static;transform:none;width:100%;height:118px;object-position:center;margin-bottom:6px}
-  .copertina>div{max-width:none}.copertina h3{font-size:25px}.copertina .maglie{--m:40px}.copertina dl{gap:6px 20px;margin:10px 0 12px}.copertina dd{font-size:20px}
+  .copertina>div{max-width:none}.copertina h3{font-size:25px}.copertina .loghi{--m:40px}.copertina dl{gap:6px 20px;margin:10px 0 12px}.copertina dd{font-size:20px}
   .intestazione h2{font-size:23px}
   .palloni{display:none}.lato .gruppo:not(.strumenti),.lato .vuote{display:none}
   .altri-sport{grid-template-columns:1fr}

@@ -227,7 +227,7 @@ function notaVoce(sec) {
 
 // «62 partite in programma» nella fascia dello sport.
 export const inProgramma = (sport) => plur(state.sections.find((s) => s.id === `tutte_${sport}`)?.tutte.length || 0, "partita in programma", "partite in programma");
-export const bottoneMenu = () => `<button type="button" class="solo-largo" data-az="menu-stretto" aria-pressed="${state.menuStretto}">${state.menuStretto ? "Mostra il menù" : "Riduci il menù"}</button>`;
+export const bottoneMenu = () => (state.menuStretto ? '<button type="button" class="solo-largo" data-az="menu-stretto">Mostra il menù</button>' : "");
 
 export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");

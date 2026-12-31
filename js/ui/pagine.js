@@ -11,7 +11,7 @@ import { daSeguireOggi } from "./live.js";
 import { barra, attiva } from "./strategia.js";
 import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
-import { maglie, magliaSquadra, rigaClassifica, formaHtml, pallone } from "./squadre.js";
+import { loghi, logoSquadra, rigaClassifica, formaHtml, pallone } from "./squadre.js";
 import { SPORT_MENU } from "../menu.js";
 import { SPORT as CODICI } from "../alias.js";
 import { dellaVm } from "../tutte.js";
@@ -46,13 +46,13 @@ function risultatiLive() {
 }
 const notaLive = () => `Calcio, aggiornati alle ${esc(state.live.ora)}.${state.live.vecchio ? " Alcuni sono fermi: accanto c'è l'ora dell'ultimo dato." : ""}`;
 const refDi = (p) => state.partiteTutte.find((x) => x.sport === "Calcio" && x.partita === p.partita && x.giorno === p.quando.slice(0, 10))?.ref;
-const rigaLive = (p) => { const ref = refDi(p); return `<li>${maglie({ ...p, sport: "calcio" })}<span>${ref ? linkPartita(ref, p.partita) : `<b class="live-nome">${esc(p.partita)}</b>`}<small>${esc(p.quando.slice(11, 16))}${p.lega ? ` · ${esc(nomeLega(p.lega))}` : ""}</small></span>${liveHtml(p)}</li>`; };
+const rigaLive = (p) => { const ref = refDi(p); return `<li>${loghi({ ...p, sport: "calcio" })}<span>${ref ? linkPartita(ref, p.partita) : `<b class="live-nome">${esc(p.partita)}</b>`}<small>${esc(p.quando.slice(11, 16))}${p.lega ? ` · ${esc(nomeLega(p.lega))}` : ""}</small></span>${liveHtml(p)}</li>`; };
 
 // In grande la prima scelta della classifica dei consigli.
 function copertina(r) {
   if (!r) return "";
   const sport = CODICI[String(r.sport).toLowerCase()] || "calcio", dentro = inMultipla(r), [c, o] = r.partita.split(" - ");
-  return `<section class="copertina" aria-label="Il primo consiglio"><img src="img/scena-${sport}.webp" alt=""><div>${maglie(r)}
+  return `<section class="copertina" aria-label="Il primo consiglio"><img src="img/scena-${sport}.webp" alt=""><div>${loghi(r)}
     <h3>${o ? `${esc(c)} <i>contro</i> ${esc(o)}` : esc(r.partita)}</h3><p>${esc(nomeLega(r.lega))} · ${quandoLive(r)}</p>
     <dl><div><dt>${esc(r.mercato)}</dt><dd>${esc(r.selezione)}</dd></div><div><dt>Probabilità</dt><dd>${fmtPct(r.prob)}</dd></div><div><dt>Quota</dt><dd>${quotaOEqua(r)}</dd></div></dl>
     <div class="azioni"><button type="button" class="primario" data-az="copertina" data-k="${reg(r)}" aria-pressed="${dentro}">${dentro ? "Togli dalla multipla" : "Aggiungi alla multipla"}</button>${r.ref ? `<button type="button" data-az="partita" data-ref="${esc(r.ref)}">Apri la partita</button>` : ""}</div></div></section>`;
@@ -82,7 +82,7 @@ export function renderOggi() {
   const nb = (k) => conBollino(tutti, k).length;
   const filtri = `<div class="chips filtri-bollini" role="group" aria-label="Mostra solo">${[["", "Tutti", tutti.length], ...Object.entries(BOLLINI).map(([k, t]) => [k, t, nb(k)])]
     .map(([k, t, n]) => `<button type="button" class="chip ${state.bollino === k ? "on" : ""}${n || state.bollino === k ? "" : " zero"}" aria-pressed="${state.bollino === k}" data-az="bollino" data-k="${k}">${esc(t)} <small>${n}</small></button>`).join("")}</div>`;
-  const riga = (p) => `<li>${maglie(p)}<span><b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(nomeLega(p.lega))}</small></span>${(() => { const r = dellaVm(p.scelte) || p.scelte[0]; return `<span class="pick">${esc(r.selezione)} <small>${fmtPct(r.prob)}</small></span>`; })()}</li>`;
+  const riga = (p) => `<li>${loghi(p)}<span><b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(nomeLega(p.lega))}</small></span>${(() => { const r = dellaVm(p.scelte) || p.scelte[0]; return `<span class="pick">${esc(r.selezione)} <small>${fmtPct(r.prob)}</small></span>`; })()}</li>`;
   const elenco = (l) => `<ul class="elenco">${l.map(riga).join("")}</ul>`;
   const conta = lista().filter((x) => x.righe.length);
   const oggiNome = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
@@ -176,7 +176,7 @@ export function renderPartita() {
   const sq = (t) => {
     const c = rigaClassifica(p, t), f = formatCell("Form", c?.forma || "").text;
     // una riga per ogni dato: nome, posizione, casa/fuori, ultime 5 (niente si accavalla anche con nomi lunghi o testo grande)
-    return `<div class="squadra-box"><h4>${magliaSquadra(p.sport, t, p.lega)}<span>${esc(t)}</span> ${stella("squadre", t)}</h4>${c ? `<div class="sq-pos"><b class="pos-n ${c.pos <= 4 ? "alta" : ""}">${c.pos}ª</b> <span>${esc(c.testo)}</span></div><div class="s">Casa ${esc(c.casa)} · Fuori ${esc(c.fuori)}</div>${f ? `<div class="sq-forma"><span class="s">Ultime ${f.length}</span><span class="forma-box">${[...f].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span></div>` : ""}` : '<div class="s">Classifica non disponibile</div>'}</div>`;
+    return `<div class="squadra-box"><h4>${logoSquadra(p.sport, t, p.lega)}<span>${esc(t)}</span> ${stella("squadre", t)}</h4>${c ? `<div class="sq-pos"><b class="pos-n ${c.pos <= 4 ? "alta" : ""}">${c.pos}ª</b> <span>${esc(c.testo)}</span></div><div class="s">Casa ${esc(c.casa)} · Fuori ${esc(c.fuori)}</div>${f ? `<div class="sq-forma"><span class="s">Ultime ${f.length}</span><span class="forma-box">${[...f].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span></div>` : ""}` : '<div class="s">Classifica non disponibile</div>'}</div>`;
   };
   // le classifiche delle due squadre (una sola se giocano nello stesso campionato)
   legheAperte = [];
