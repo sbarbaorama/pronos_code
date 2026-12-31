@@ -1,10 +1,12 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
-import { $, esc, state, save, load, chipCoppe, chipInCorso, soloInCorso, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, BOLLO_TOP, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE, quotaOEqua } from "./base.js";
+import { $, esc, ico, state, save, load, chipCoppe, chipInCorso, soloInCorso, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, BOLLO_TOP, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE, quotaOEqua } from "./base.js";
 import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, partitaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { SQUADRA, COMBO, CARTELLINI, OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
 import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, sogliaTop, sogliaScritta, esitiFasce } from "../linee.js";
 import { FAVORITE, PROVA, DAL, contaFavorite } from "../favorite.js";
+import { posSezione, voceMenu } from "../menu.js";
+import { nomiPartita, classificaPartita, fasciaSport } from "./squadre.js";
 import { scriviCache, leggiCache } from "../cache.js";
 import { barra, attiva } from "./strategia.js";
 import { sceltaDaRiga, gambaDa, csvExcel } from "../builder.js";
@@ -23,17 +25,6 @@ const NASCOSTE = ["scelte", "calcio_dati", "volley_tutte", ...UNITE];
 // chi aveva aperta una delle sezioni unite ritrova la voce unica
 if (UNITE.includes(state.sec)) state.sec = OVER_UNDER;
 if (UNITE.includes(state.secSport?.calcio)) state.secSport = { ...state.secSport, calcio: OVER_UNDER };
-// Ordine e gruppo delle sezioni nel menu, sport per sport. Una sezione nuova della VM va in fondo al suo sport, in "Altre".
-export const GRUPPI_SEZIONI = {
-  tutte_calcio: "Partite", [METEO]: "Partite", calcio_favorita: "Esito", calcio_segno1: "Esito", calcio_segno2: "Esito", calcio_prime_ultime: "Esito", calcio_quote_basse: "Esito", calcio_doppia: "Esito",
-  [OVER_UNDER]: "Gol", calcio_multigol: "Gol", calcio_goal: "Gol", calcio_primo_tempo: "Gol", calcio_esatto: "Gol", [MULTI]: "Gol", [SQUADRA]: "Gol", [COMBO]: "Combo",
-  calcio_corner: "Corner", [CARTELLINI]: "Cartellini", calcio_candidate: "Bollette",
-  tutte_basket: "Partite", basket_favorite: "Esito", basket_candidate: "Bollette",
-  tutte_volley: "Partite", [FAVORITE]: "Esito", volley_giocate: "Esito", volley_candidate: "Bollette",
-};
-const ORDINE_SEZIONI = Object.keys(GRUPPI_SEZIONI);
-const posSezione = (id) => { const i = ORDINE_SEZIONI.indexOf(id); return i < 0 ? 999 : i; };
-export const gruppoSezione = (s) => GRUPPI_SEZIONI[s.id] || "Altre";
 // Multi esiti: in elenco una riga per partita, la migliore dei cinque (0, all'apertura) o il multi
 // esiti scelto con i pulsanti (1-5).
 state.multi = 0;
@@ -125,14 +116,14 @@ function tabella(sec, rows, sort) {
   const corpo = (lista) => lista.map(({ riga, i, r }) => {
     const k = `${sec.id}:${i}`, aperta = state.aperte.has(k);
     return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${quandoHtml(r.quando)}</td>
-      <td class="due">${linkPartita(r.ref, r.partita, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small></td>
+      <td class="due">${nomiPartita(r, `<small>${esc(nomeLega(r.lega))}</small>`)}</td>
       <td class="due"><b class="pick${sec.linea ? " una-riga" : ""}">${esc(r.selezione || "–")}</b>${segni({ ...r, consenso: 1 })}<small>${sec.linea ? (r.top ? BOLLO_TOP : "") : esc(r.mercato)}</small></td>
       <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td>
       <td class="num quota">${sec.id === CARTELLINI ? quotaOEqua(r) : fmtN(r.quota)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
       <td class="num">${r.consenso > 1 ? `<span class="cons" title="${esc(r.fonti.join(", "))}">${r.consenso}</span>` : "–"}</td>
       ${pos ? `<td class="num">${r.posC === null && r.posO === null ? "–" : `${posN(r.posC)} ${posN(r.posO)}`}</td>` : ""}${extra.map((c) => tdExtra(sec, riga, c)).join("")}
-      <td class="act"><button type="button" class="piccolo" data-az="dettaglio" data-k="${esc(k)}" aria-expanded="${aperta}" title="Tutti i dati della riga">${aperta ? "Chiudi" : "Dettagli"}</button></td></tr>
-      ${aperta ? `<tr class="riga-dett"><td></td><td colspan="${ncol - 1}">${dettaglioRiga(sec, riga)}<div class="azioni"><button type="button" class="piccolo" data-az="analisi" data-sport="${esc(sec.sport)}" data-t="${esc(r.partita)}">Chiedi una nuova analisi alla VM</button></div></td></tr>` : ""}`;
+      <td class="act"><button type="button" class="icona freccia" data-az="dettaglio" data-k="${esc(k)}" aria-expanded="${aperta}" aria-label="${esc(`${aperta ? "Chiudi i dettagli" : "Dettagli"}: ${r.partita}`)}" title="Classifica delle due squadre e tutti i dati della riga">${ico("giu")}</button></td></tr>
+      ${aperta ? `<tr class="riga-dett"><td></td><td colspan="${ncol - 1}">${classificaPartita(r)}${dettaglioRiga(sec, riga)}<div class="azioni"><button type="button" class="piccolo" data-az="analisi" data-sport="${esc(sec.sport)}" data-t="${esc(r.partita)}">Chiedi una nuova analisi alla VM</button></div></td></tr>` : ""}`;
   }).join("");
   return `<div class="tabella-box"><table class="griglia" data-tab="${esc(sec.id)}"><thead>${head}</thead>${aFasce(sec, sort) ? inFasce(rows).map(([f, l]) => `<tbody><tr class="fascia"><th colspan="${ncol}" scope="rowgroup">${titoloFascia(sec, f, l)}</th></tr>${corpo(l)}</tbody>`).join("") : `<tbody>${corpo(rows)}</tbody>`}</table></div>`;
 }
@@ -234,6 +225,10 @@ function notaVoce(sec) {
   return `Tutte le partite con dati, dalla più probabile. ${top} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli.${quota} Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;
 }
 
+// «62 partite in programma» nella fascia dello sport.
+export const inProgramma = (sport) => plur(state.sections.find((s) => s.id === `tutte_${sport}`)?.tutte.length || 0, "partita in programma", "partite in programma");
+export const bottoneMenu = () => (state.menuStretto ? '<button type="button" class="solo-largo" data-az="menu-stretto">Mostra il menù</button>' : "");
+
 export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
   if (!sec) { box.innerHTML = state.caricamento ? scheletro() : vuoto("Nessun pronostico: la VM pubblica i report ogni mattina."); return; }
@@ -267,15 +262,15 @@ export function renderSezione() {
   box.dataset.sec = sec.id;
   box.className = `vista ${sec.sport}${filtra ? "" : " strat-corta"}`;
   const interruttore = `<label class="spunta"><input type="checkbox" data-cambia="sec-strategia" ${state.secStrategia ? "checked" : ""}> Filtra questa sezione</label>`;
-  box.innerHTML = `${sec.gambe ? "" : barra(interruttore)}<div class="intestazione"><h2>${esc(sec.titolo)}</h2><span class="conteggio">${filtra ? `${rows.length} di ` : ""}${plur(filtra ? base.length : rows.length, ...(sec.linea ? ["partita", "partite"] : ["pronostico", "pronostici"]))}</span>
+  box.innerHTML = `${sec.gambe ? "" : fasciaSport(sec.sport, inProgramma(sec.sport))}${sec.gambe ? "" : barra(interruttore)}<div class="intestazione"><h2 title="${esc(sec.titolo)}">${esc(voceMenu(sec).nome)}</h2><span class="conteggio">${filtra ? `${rows.length} di ` : ""}${plur(filtra ? base.length : rows.length, ...(sec.linea ? ["partita", "partite"] : ["pronostico", "pronostici"]))}</span>
     <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipInCorso(quanteInCorso(sec, state.day))}
     <span class="grow"></span>
     ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per" title="Ordina per"><option value="">Ordina…</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
-    ${sec.gambe ? "" : popColonne(sec)}
+    ${sec.gambe ? "" : `${bottoneMenu()}${popColonne(sec)}`}
     ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>${chipOu(sec)}${chipMulti(sec)}${contoFavorite(sec)}
     ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : sec.id === FAVORITE ? "Per ora nessuna favorita rispetta la regola: le quote sono troppo basse o mancano. Meglio saltare che forzare.": voceScelta(sec.id) ? `Nessun «${esc(voceScelta(sec.id))}» in questa sezione.` : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita ancora da giocare in questa sezione.")
     : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows, sort) : tabella(sec, rows, sort)}
-    <p class="nota">${sec.linea ? notaVoce(sec) : notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " Per tutti i dati del modello apri «Dettagli» sulla riga."}</p>`;
+    <p class="nota">${sec.linea ? notaVoce(sec) : notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " La freccia in fondo alla riga apre la classifica delle due squadre e tutti i dati del modello."}</p>`;
   if (popAperto && $("colonne")) $("colonne").open = true;
   applicaLarghezze(box.querySelector("table[data-tab]"));
   const nuovo = box.querySelector(".tabella-box");

@@ -8,6 +8,7 @@ import { fasciaDi } from "../storico.js";
 import { formatCell, inCorso, nomeLega, quanteCoppe } from "../model.js";
 import { livePartita, punteggio, momento } from "../live.js";
 import { imposta, regole, limita } from "../larghezze.js";
+import { loghi, nomiPartita } from "./squadre.js";
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -27,6 +28,7 @@ export const state = {
   auto: { obiettivo: "5", gambe: "0", probMin: "65", valoreMin: "", soloFiltrate: false, evitaContrasti: true, ...load("pronos.auto", {}) }, proposte: null,
   pref: { squadre: [], leghe: [], ...load("pronos.preferiti", {}) }, tipi: load("pronos.tipi", {}), oggiN: load("pronos.oggi", {}), scartati: load("pronos.autoNo", []), aliasEff: new Map(),
   legs: load("pronos.multipla", []), puntata: load("pronos.puntata", ""), salvate: [], masaniello: [], cassa: null, scheda: "multipla", creaModo: load("pronos.creaModo", "multipla"),
+  menuStretto: load("pronos.menuStretto", false),
   sort: {}, hidden: load("pronos.colonne", {}), requests: load("pronos.richieste", []), periodo: load("pronos.periodo", "30"),
 };
 
@@ -103,8 +105,8 @@ export const metriche = (r) => `<span class="metr"><span class="m"><small>Prob.<
 export const bolliniHtml = (r) => { const b = bollini(r); return b.length ? `<div class="bollini">${b.map(([k, t]) => `<span class="bol ${k}">${esc(t)}</span>`).join("")}</div>` : ""; };
 export const BOLLO_TOP = ' <span class="bol bol-top">TOP</span>'; // Over / Under: fra le piu' probabili della linea (linee.js)
 export function cardScelta(r, extra = "", spiega = false, pos = 0) {
-  return `<article class="sc riga-p ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label>${pos ? `<span class="sc-pos" title="Posizione ${pos}">${pos}</span>` : ""}<div class="sc-c">
-    <div class="sc-m"><span>${ICONE[r.sport] || ""} ${quandoLive(r)}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
+  return `<article class="sc riga-p ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label>${pos ? `<span class="sc-pos" title="Posizione ${pos}">${pos}</span>` : ""}${loghi(r)}<div class="sc-c">
+    <div class="sc-m"><span>${quandoLive(r)}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}</div>
     <div class="sc-s"><span class="sc-pk"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b>${r.top ? BOLLO_TOP : ""} <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><b>${fmtPct(r.prob)}</b><span class="q">${quotaOEqua(r)}</span></span></div>${extra}</div></article>`;
 }
@@ -113,7 +115,7 @@ export function cardScelta(r, extra = "", spiega = false, pos = 0) {
 export function rigaConsiglio(r, pos) {
   const b = bollini(r);
   return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="pos-c"><span class="sc-pos">${pos}</span></td><td class="date">${quandoLive(r)}</td>
-    <td class="due">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}${b.map(([k, t]) => ` <span class="bol ${k}">${esc(t)}</span>`).join("")}${fiducia(r)}</small></td>
+    <td class="due">${nomiPartita(r, `<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}${b.map(([k, t]) => ` <span class="bol ${k}">${esc(t)}</span>`).join("")}${fiducia(r)}</small>`)}</td>
     <td class="due"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b>${segni(r)}<small>${esc(r.mercato)}</small></td>
     <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td><td class="num quota">${quotaOEqua(r)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td></tr>`;
 }

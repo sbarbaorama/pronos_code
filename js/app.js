@@ -22,9 +22,12 @@ import { indiceEsiti, fasce, serveCompleto } from "./storico.js";
 import "./ui/strategia.js";
 import { inPreferiti } from "./preferiti.js";
 import { Repo, messaggioErrore } from "./repo.js";
+import { FILE_LOGHI, impostaLoghi } from "./loghi.js";
 import { scriviCache, leggiCache, svuotaCache } from "./cache.js";
 import { renderPannello, pannello, pannelloAperto, controllaRichieste, richiesteAperte, richiesteNuove, totaleTesto } from "./ui/multipla.js";
-import { renderSezione, lista, sezione, gruppoSezione } from "./ui/sezione.js";
+import { renderSezione, lista, sezione } from "./ui/sezione.js";
+import { SPORT_MENU, sportMenu, menuSport, voceMenu } from "./menu.js";
+import { pallone } from "./ui/squadre.js";
 import { renderCostruttore, renderRisultati } from "./ui/costruttore.js";
 import { renderClassifiche } from "./ui/classifiche.js";
 import { renderOggi, renderStorico, renderPartita } from "./ui/pagine.js";
@@ -37,10 +40,6 @@ import { daBankbet } from "./registro.js";
 
 const VISTE = { oggi: renderOggi, live: renderLive, sezione: renderSezione, costruttore: renderCostruttore, masaniello: renderMasaniello, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
 const STRUMENTI = [["oggi", "oggi", "Oggi"], ["live", "live", "Live"], ["costruttore", "crea", "Crea bolletta"], ["masaniello", "masaniello", "Masaniello"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
-// Titolo di una sezione senza lo sport davanti ("Pallavolo: favorite del giorno" -> "Favorite del giorno").
-const titoloBreve = (s) => s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/\bpiu'/g, "più").replace(/^./, (c) => c.toUpperCase());
-const SPORT = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
-const ICO_SPORT = { calcio: "calcio", basket: "basket", volley: "volley", misto: "misto" };
 // scorciatoie dell'app installata: ?vista=costruttore
 const chiesta = new URLSearchParams(location.search).get("vista");
 if (VISTE[chiesta]) { state.vista = chiesta; history.replaceState(null, "", location.pathname); }
@@ -102,6 +101,20 @@ function tuttiGliEsiti() {
   return new Map([...delCompleto.indice, ...indiceEsiti(conLive(state.pron, state.live))]);
 }
 
+// I loghi cambiano di rado: si rileggono dal repository una volta al giorno, dopo aver mostrato il resto.
+let loghiLetti = "", loghiDel = "";
+async function caricaLoghi() {
+  const oggi = new Date().toDateString(), r = repo();
+  if (loghiLetti === oggi || !r.ready) return;
+  const usa = (doc) => { loghiDel = doc.aggiornate || ""; impostaLoghi(doc); render(); };
+  if (!loghiLetti) { const nota = await leggiCache("loghi"); if (nota?.foglio) usa(nota); }
+  loghiLetti = oggi;
+  const doc = await r.getJson(FILE_LOGHI).then((x) => x?.data).catch(() => { loghiLetti = "errore"; return null; });
+  if (r !== repo() || !doc?.foglio || doc.aggiornate === loghiDel) return;
+  usa(doc);
+  scriviCache("loghi", doc);
+}
+
 let ultimi = {}, inCorso = false, ultimaLettura = 0;
 async function refresh(aMano = false) {
   if (inCorso) return;
@@ -148,6 +161,7 @@ async function refresh(aMano = false) {
   if ((liveNuovo || fermi) && ["oggi", "sezione", "archivio", "masaniello"].includes(state.vista)) cambiato = true;
   if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
   annotaMasaniello();
+  caricaLoghi();
 }
 
 // Il file completo (diversi MB: tutte le scelte dei mercati calcolati) si legge solo quando serve: nello Storico, e in
@@ -198,20 +212,30 @@ function renderNav() {
   // sul tablet in verticale la colonna delle sezioni sparisce: si entra dai Pronostici e si sceglie dal menu a tendina
   const pron = `<button type="button" class="solo-tab ${state.vista === "sezione" ? "on" : ""}" data-az="vista" data-v="sezione" ${state.vista === "sezione" ? 'aria-current="page"' : ""}>${ico("pronostici")}Pronostici</button>`;
   $("rubriche").innerHTML = strumenti.replace(/(<\/button>)/, `$1${pron}`);
+  // colonna di sinistra: uno sport alla volta, scelto dai quattro palloni; stretta, restano solo i palloni
+  const corrente = sezione(), sezioni = lista(), sportOn = corrente ? sportMenu(corrente) : "calcio";
+  const sport = SPORT_MENU.filter(([k]) => sezioni.some((s) => sportMenu(s) === k));
+  const palloni = (px, ruolo) => sport.map(([k, t]) => `<button type="button"${ruolo ? ` role="tab" aria-selected="${k === sportOn}"` : ` aria-pressed="${k === sportOn}"`} class="${k === sportOn ? "on" : ""}" data-az="sport-tel" data-v="${k}">${pallone(k, px)}<span>${t}</span></button>`).join("");
+  const sigla = (v) => `<span class="sigla">${v.sigla.startsWith("i:") ? ico(v.sigla.slice(2)) : esc(v.sigla)}</span>`;
+  const voce = (cls, on) => (v) => `<button type="button" class="${cls} ${on === v.id ? "on" : ""}" data-az="sezione" data-v="${esc(v.id)}" ${on === v.id ? 'aria-current="page"' : ""}>${sigla(v)}<span class="nome">${esc(v.nome)}</span><span class="n">${v.n}</span></button>`;
+  const { gruppi, vuote } = menuSport(sezioni, sportOn, corrente?.id);
+  const senza = vuote.length ? `<p class="vuote">Senza pronostici: ${vuote.map((v) => `<button type="button" class="lk" data-az="sezione" data-v="${esc(v.id)}">${esc(v.nome)}</button>`).join(", ")}</p>` : "";
+  document.body.classList.toggle("menu-stretto", state.menuStretto);
+  const giu = $("lato").scrollTop;
   $("lato").innerHTML = `<div class="gruppo strumenti">${STRUMENTI.map(([k, i, t]) => `<button type="button" class="voce ${state.vista === k ? "on" : ""}" data-az="vista" data-v="${k}" ${state.vista === k ? 'aria-current="page"' : ""}><span>${ico(i)} ${t}</span></button>`).join("")}</div>
-    ${SPORT.map(([k, t]) => { const ss = lista().filter((s) => s.sport === k); return ss.length ? `<div class="gruppo ${k}"><h4>${ico({ volley: "volley", calcio: "calcio", basket: "basket", misto: "misto" }[k])} ${t}</h4>${ss.map((s, i) => `${k !== "misto" && (i === 0 || gruppoSezione(ss[i - 1]) !== gruppoSezione(s)) ? `<h5 class="sotto">${esc(gruppoSezione(s))}</h5>` : ""}<button type="button" class="voce ${attiva === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${attiva === s.id ? 'aria-current="page"' : ""}><span>${esc(titoloBreve(s))}</span><span class="n">${s.righe.length}</span></button>`).join("")}</div>` : ""; }).join("")}`;
+    <div class="palloni" role="group" aria-label="Sport">${palloni(40)}</div>
+    ${gruppi.map((g) => `<div class="gruppo"><h4>${esc(g.nome)}</h4>${g.voci.map(voce("voce", attiva)).join("")}</div>`).join("")}${senza}
+    ${sport.length ? `<button type="button" class="stringi" data-az="menu-stretto" aria-pressed="${state.menuStretto}" title="${state.menuStretto ? "Mostra il menù" : "Riduci il menù"}">${ico("giu")}<span>${state.menuStretto ? "Mostra" : "Riduci il menù"}</span></button>` : ""}`;
+  $("lato").scrollTop = giu;
   // sul telefono e sul tablet in verticale: prima lo sport (quattro schede), poi la sezione di quello sport, a gruppi
-  const corrente = sezione(), sportOn = corrente?.sport;
-  $("sport-tel").innerHTML = SPORT.filter(([k]) => lista().some((s) => s.sport === k)).map(([k, t]) => `<button type="button" role="tab" class="${k === sportOn ? "on" : ""}" aria-selected="${k === sportOn}" data-az="sport-tel" data-v="${k}">${ico(ICO_SPORT[k])}<span>${t}</span></button>`).join("");
+  $("sport-tel").innerHTML = palloni(28, true);
   // la sezione attiva in una barra; toccandola sale il foglio con le sezioni dello sport, a gruppi
-  const ss = lista().filter((s) => s.sport === sportOn), nomeSport = SPORT.find(([k]) => k === sportOn)?.[1] || "";
-  const gr = [...new Set(ss.map((s) => (sportOn === "misto" ? "" : gruppoSezione(s))))];
-  const gc = corrente && sportOn !== "misto" ? gruppoSezione(corrente) : "";
-  $("sez-tel-barra").innerHTML = corrente ? `<span class="sb-testo">${gc ? `<small>${esc(gc)}</small>` : ""}<b>${esc(titoloBreve(corrente))}</b></span><span class="sb-n">${corrente.righe.length}</span>${ico("giu")}` : "";
-  $("sez-tel-barra").setAttribute("aria-label", corrente ? `Sezione: ${titoloBreve(corrente)}, ${corrente.righe.length} pronostici. Cambia sezione` : "Scegli la sezione");
-  $("sez-tel-barra").hidden = ss.length < 2;
-  $("sz-titolo").innerHTML = `${ico(ICO_SPORT[sportOn] || "pronostici")} ${esc(nomeSport)}<small>scegli la sezione</small>`;
-  $("sz-corpo").innerHTML = gr.map((x) => `<section class="sz-gruppo">${x ? `<h3>${esc(x)}</h3>` : ""}<ul>${ss.filter((s) => (sportOn === "misto" ? "" : gruppoSezione(s)) === x).map((s) => `<li><button type="button" class="sz-voce ${corrente?.id === s.id ? "on" : ""} ${s.righe.length ? "" : "spenta"}" data-az="sezione" data-v="${esc(s.id)}" ${corrente?.id === s.id ? 'aria-current="page"' : ""}><span>${esc(titoloBreve(s))}</span><span class="n">${s.righe.length}</span></button></li>`).join("")}</ul></section>`).join("");
+  const vc = corrente && voceMenu(corrente), nomeSport = SPORT_MENU.find(([k]) => k === sportOn)?.[1] || "";
+  $("sez-tel-barra").innerHTML = vc ? `${sigla(vc)}<span class="sb-testo"><small>${esc(vc.gruppo)}</small><b>${esc(vc.nome)}</b></span><span class="sb-n">${vc.n}</span>${ico("giu")}` : "";
+  $("sez-tel-barra").setAttribute("aria-label", vc ? `Sezione: ${vc.nome}, ${vc.n} pronostici. Cambia sezione` : "Scegli la sezione");
+  $("sez-tel-barra").hidden = sezioni.filter((s) => sportMenu(s) === sportOn).length < 2;
+  $("sz-titolo").innerHTML = `${pallone(sportOn, 26)} ${esc(nomeSport)}<small>scegli la sezione</small>`;
+  $("sz-corpo").innerHTML = gruppi.map((g) => `<section class="sz-gruppo"><h3>${esc(g.nome)}</h3><ul>${g.voci.map((v) => `<li>${voce("sz-voce", corrente?.id)(v)}</li>`).join("")}</ul></section>`).join("") + senza;
   $("sez-tel-box").hidden = state.vista !== "sezione" || !lista().length;
   renderStriscia();
   const n = state.legs.length, aperto = document.body.classList.contains("pannello-aperto");
@@ -256,16 +280,17 @@ azioni.sezione = (d) => {
   if ($("dlg-sez").open) $("dlg-sez").close();
   state.sec = d.v; save("pronos.sezione", d.v);
   const s = lista().find((x) => x.id === d.v);
-  if (s) { state.secSport = { ...state.secSport, [s.sport]: s.id }; save("pronos.secSport", state.secSport); }
+  if (s) { state.secSport = { ...state.secSport, [sportMenu(s)]: s.id }; save("pronos.secSport", state.secSport); }
   vai("sezione");
 };
 azioni["vai-meteo"] = () => { $("dlg-partita").close(); azioni.sezione({ v: METEO }); };
 // scheda di uno sport sul telefono: l'ultima sezione aperta di quello sport, altrimenti la prima con pronostici
 azioni["sport-tel"] = (d) => {
-  const ss = lista().filter((s) => s.sport === d.v), u = ss.find((s) => s.id === state.secSport?.[d.v]);
+  const ss = lista().filter((s) => sportMenu(s) === d.v), u = ss.find((s) => s.id === state.secSport?.[d.v]);
   const s = u || ss.find((x) => x.righe.length) || ss[0];
   if (s) azioni.sezione({ v: s.id });
 };
+azioni["menu-stretto"] = () => { state.menuStretto = !state.menuStretto; save("pronos.menuStretto", state.menuStretto); render(); };
 azioni.menu = () => { document.body.classList.remove("pannello-aperto"); document.body.classList.toggle("lato-aperto"); renderNav(); };
 azioni["chiudi-veli"] = () => { document.body.classList.remove("lato-aperto", "pannello-aperto"); renderNav(); };
 azioni["sez-apri"] = () => { $("dlg-sez").showModal(); $("dlg-sez").querySelector(".sz-voce.on")?.scrollIntoView({ block: "center" }); };
@@ -343,6 +368,8 @@ form.addEventListener("submit", async (e) => {
     await svuotaCache();
     Object.assign(state, { feed: null, pron: null, storico: null, storicoErrore: "", salvate: [], masaniello: [], cassa: null, alias: new Map(), luoghi: new Map() });
     provato = 0;
+    loghiLetti = loghiDel = "";
+    impostaLoghi(null);
   }
   state.cfg = nuovo;
   save("pronos.cfg", nuovo);
