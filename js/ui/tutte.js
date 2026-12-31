@@ -5,6 +5,8 @@ import { colonneAggiunte } from "../tutte.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra } from "./colonne.js";
 import { applicaLarghezze, ico } from "./base.js";
 import { corto, esteso } from "../meteo.js";
+import { nomiPartita, maglie, fasciaSport, squadreDi as nomiSquadre } from "./squadre.js";
+import { bottoneMenu } from "./sezione.js";
 
 // Colonne per sport: [campo, intestazione, tipo, campo della quota].
 const COLONNE = {
@@ -76,7 +78,7 @@ function lineaCl(sport, x, lato, nome = "") {
   if (sport === "basket") return `<div class="cl-l"${forma}>${n}${posN(x.pos)} <b>${x.v ?? "–"}-${x.p ?? "–"}</b> <small>${lato === "c" ? `casa ${esc(x.casa || "–")}` : `fuori ${esc(x.fuori || "–")}`}</small></div>`;
   return `<div class="cl-l"${forma}>${n}${posN(x.pos)} <b>${x.pt ?? "–"}</b><small> pt · ${x.g ?? "–"} g</small></div>`;
 }
-const squadreDi = (r) => r.partita.split(" - ").map((x) => x.trim());
+const squadreDi = (r) => nomiSquadre(r.partita);
 // Etichetta di una cifra sulla scheda del telefono: "1" e "2" con il nome della squadra, cosi' non si confondono.
 function etichetta(r, [k, l]) {
   const [c, o] = squadreDi(r), nome = { p1: c, p2: o }[k];
@@ -97,7 +99,7 @@ function contenuto(sport, r, [k, , t, q], conNomi = false) {
   if (t === "pron") return pronHtml(r[k]);
   return "";
 }
-const partita = (sport, r) => `${linkPartita(chiaveTutte(r), r.partita, r.partita)}<small>${quandoLive({ ...r, sport })} · ${esc(nomeLega(r.lega))}</small>${meteoRiga(r.meteo)}`;
+const partita = (sport, r) => nomiPartita({ ...r, sport }, `<small>${quandoLive({ ...r, sport })} · ${esc(nomeLega(r.lega))}</small>${meteoRiga(r.meteo)}`, chiaveTutte(r));
 const classeTd = (t) => (t === "pct" ? "num pq" : t === "xg" ? "num xg" : t === "num" ? "num" : t === "cl" ? "cl" : t === "pron" ? "pron" : "due");
 
 const valore = (r, k) => ({ partita: r.quando, cl: r.cl.c?.pos ?? r.v.posC, xg: vuota(r.v.xgC) ? null : r.v.xgC + r.v.xgO, pron: r.pron?.prob, vinc: r.vinc?.prob, ou: r.ou?.prob }[k] ?? r.v[k]);
@@ -122,7 +124,7 @@ export function renderTutte(sec) {
   const numerici = cols.filter(([, , t]) => ["pct", "xg", "num"].includes(t));
   // telefono: riga corta (ora, campionato, partita, il pronostico principale); il resto nella scheda della partita
   const princ = cols.find(([, , t]) => t === "pron");
-  const scheda = ({ r }) => `<article class="sc tutte-sc riga-p"><div class="sc-c"><div class="sc-m"><span>${quandoLive({ ...r, sport })}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
+  const scheda = ({ r }) => `<article class="sc tutte-sc riga-p">${maglie({ ...r, sport })}<div class="sc-c"><div class="sc-m"><span>${quandoLive({ ...r, sport })}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${linkPartita(chiaveTutte(r), r.partita, r.partita)}</div>${meteoRiga(r.meteo)}
     ${princ && r[princ[0]] ? `<div class="tutte-pron">${contenuto(sport, r, princ)}</div>` : ""}</div></article>`;
   const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita in questo giorno.")
@@ -135,9 +137,9 @@ export function renderTutte(sec) {
     basket: "In classifica: posizione, vinte-perse e il record in casa (per chi gioca in casa) o fuori (per l'ospite).",
     volley: "Sotto ogni probabilità del modello (1 = casa, 2 = ospite) c'è la quota. In classifica: posizione, punti e partite giocate.",
   }[sport] + (sec.aggiunte.length && !telefono() ? ` Con «Colonne» si aggiungono ${sport === "basket" ? "handicap, punti squadra e linee alternative, stimati dai modelli" : "handicap, risultati e totale dei set, stimati dall'app, e le quote basse"}.` : "");
-  box.innerHTML = `<div class="intestazione"><h2>Tutte le partite</h2><span class="conteggio">${plur(rows.length, "partita", "partite")}</span>
+  box.innerHTML = `${fasciaSport(sport, plur(sec.tutte.length, "partita in programma", "partite in programma"))}<div class="intestazione"><h2>Tutte le partite</h2><span class="conteggio">${plur(rows.length, "partita", "partite")}</span>
     <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipInCorso(quanteInCorso(sec, state.day))}
-    <span class="grow"></span>${popColonne(sec)}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
+    <span class="grow"></span>${bottoneMenu()}${popColonne(sec)}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
     ${corpo}
     <p class="nota">${note} <span class="stima">In corsivo, color matita</span>, i valori calcolati dall'app:${sport === "calcio" ? " 1, X, 2 dagli xG quando il modello della VM non li dà, e" : ""} le quote eque (100 / probabilità, come <span class="stima q-calc">≈1,33<abbr class="calc">calc.</abbr></span>) dove manca quella del bookmaker${sport === "volley" ? ", e la probabilità ricavata dalla quota dove il modello non la dà" : ""}. ${sport === "calcio" ? "Il pronostico è la scelta più probabile dell'app; se la VM non ne ha date, è in corsivo e indica il segno o l'over più probabile secondo i numeri." : "Una riga per partita, anche quando la stessa partita arriva da più fonti."} La casella accanto al pronostico lo aggiunge alla multipla${sport !== "basket" ? " (senza quota del bookmaker la quota resta da inserire)" : ""}.</p>`;
   if (popAperto && $("colonne")) $("colonne").open = true;

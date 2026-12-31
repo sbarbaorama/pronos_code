@@ -31,7 +31,9 @@ nel `localStorage` del browser.
   contrasti e tipi di scommessa per sport. Si salvano con un nome e valgono ovunque: consigli di Oggi, elenco e Bolletta
   automatica di Crea bolletta, sezioni con «Filtra questa sezione», simulazione nello Storico.
 
-- **Oggi**: i consigli della strategia, uno per partita, con bollini (molto probabile, valore, sezioni d'accordo) e
+- **Menù laterale** (`js/menu.js`): quattro palloni (calcio, basket, pallavolo, bollette) e, sotto, le sezioni di quello sport a gruppi; quelle senza pronostici sono raccolte in una riga in fondo. «Riduci il menù» lascia solo i palloni e si ricorda sul dispositivo. Una sezione nuova della VM va in «Altre» finché non è in `SCHEDA`.
+- **Maglie** (`js/maglie.js`, dati in `js/dati-maglie.js`): accanto ai nomi delle squadre; chi non è nei dati ha una maglia neutra.
+- **Oggi**: in alto il primo consiglio in grande, poi i consigli della strategia, uno per partita, con bollini (molto probabile, valore, sezioni d'accordo) e
   l'andamento storico della stessa fascia di probabilità; a lato prossime partite, preferiti e contrasti. «Esporta CSV» scarica tutto.
   «Risultati di oggi» ha il punteggio e il minuto delle partite di calcio iniziate, anche con «Senza in corso» acceso: prima quelle in gioco, poi le finite. Lo stesso risultato è in «Tutte le partite» e nella scheda della partita.
   Se un risultato è fermo da più di 15 minuti, al posto del minuto c'è l'ora dell'ultimo dato. Non cambia i pronostici né gli esiti.

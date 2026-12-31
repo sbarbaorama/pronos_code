@@ -1,4 +1,5 @@
 // Crea bolletta: filtri su tutte le scelte, bolletta automatica e aggiunta alla multipla.
+import { nomiPartita } from "./squadre.js";
 import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, nomeLega, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, fmtQuando, quandoHtml, clsV, plur, chipInCorso, ICONE } from "./base.js";
 import { applyFilters, defaultFilters, facets, descrizioneFiltri, migliorePerPartita, esportaScelte, csvExcel, gambaDa } from "../builder.js";
 import { METRICHE } from "../dati.js";
@@ -92,7 +93,7 @@ function righeTabella(rows) {
   const head = COLS.map(([k, l]) => { const on = f.sort.col === k; return `<th data-col="${k}" class="${NUM.includes(k) ? "num" : ""}" ${on ? `aria-sort="${f.sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="f-ordina" data-c="${k}"><span>${l}</span><span class="fr">${on ? (f.sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button>${maniglia("costruttore", k, l)}</th>`; }).join("");
   const p = (v) => { const x = formatCell("Pos. casa", v === null ? "" : String(v)); return `<span class="pos-n ${x.cls.includes("rk-alta") ? "alta" : x.cls.includes("rk-bassa") ? "bassa" : ""}">${x.text || "–"}</span>`; };
   const body = rows.map((r) => `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${quandoHtml(r.quando)}</td>
-    <td class="due">${linkPartita(r.ref, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small></td>
+    <td class="due">${nomiPartita(r, `<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small>`)}</td>
     <td class="due"><b class="pick">${esc(r.selezione)}</b>${segni(r)}<small>${esc(r.mercato)}</small></td><td class="num quota">${fmtN(r.quota)}</td>
     <td class="num${r.prob !== null ? " barra" : ""}"${r.prob !== null ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
     ${pos ? `<td class="num">${r.posC === null && r.posO === null ? "–" : `${p(r.posC)} ${p(r.posO)}`}</td>` : ""}${extra.map((x) => `<td class="num" title="${esc(x.titolo)}">${fmtN(r[`m_${x.k}`], x.dec)}</td>`).join("")}
