@@ -935,7 +935,7 @@ td.date .live{display:table}td.date .live b{margin-right:5px}.live b small{font-
 /* Archivio: pronostici passati, partita per partita e tipo per tipo (solo su schermi larghi) */
 .ar-corpo,.ar-lista,#ar-lista{display:flex;flex-direction:column;gap:12px;min-width:0}
 .ar-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
-.ar-barra input{flex:1 1 220px;max-width:340px;margin-left:auto}
+.ar-barra input[type=search]{flex:1 1 220px;max-width:340px;margin-left:auto}
 .ar-giorno{display:flex;gap:4px}
 .ar-tab td,.ar-tab th{padding:6px 5px}
 .ar-tab td.ar-p{white-space:normal;min-width:150px;padding-left:9px}
