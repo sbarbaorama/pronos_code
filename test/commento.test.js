@@ -15,14 +15,16 @@ const scelta = (mercato, selezione, prob, quota, x = {}) => ({ sport: "Calcio", 
 const base = { sport: "calcio", partita: "Leeds - Everton", cl: { c: { lega, riga: leeds }, o: { lega, riga: everton } }, v: { xgC: 1.6, xgO: 0.7, p1: 56, p2: 17 }, scelte: [], strategia: S };
 
 test("senza la sezione forma: classifica, casa e fuori, gol attesi", () => {
-  assert.deepEqual(commento(base).frasi, ["Leeds è 5ª e ha vinto 3 delle ultime 5. In casa non ha mai perso (5 vittorie e 3 pareggi) e ha subito solo 4 gol in 8 partite.",
+  const c = commento(base), prime = (t) => c.gruppi.find((g) => g.titolo === t).frasi;
+  assert.deepEqual(c.gruppi.map((g) => g.titolo), ["Leeds in casa", "Everton fuori casa", "La sfida", "I gol"]);
+  assert.deepEqual([prime("Leeds in casa")[0], prime("Everton fuori casa")[0], prime("I gol").at(-1)], ["Leeds è 5ª e ha vinto 3 delle ultime 5. In casa non ha mai perso (5 vittorie e 3 pareggi) e ha subito solo 4 gol in 8 partite.",
     "Everton è 14ª e non ha vinto nessuna delle ultime 5. In trasferta ha vinto solo 1 partita su 9 e ha segnato solo 7 gol in 9 partite.",
     "Il modello si aspetta pochi gol, circa 2,3 in tutto."]);
 });
 
 test("con la sezione forma: serie, precedenti; le serie solo se non manca nessuna partita", () => {
   const ospite = "C0-0;F0-2;C1-2;F1-1;F0-3;C2-2", riga = (g) => ["calcio", "2027-01-01 21:00", "Leeds", "Everton", "18", g, "F5-0;F0-1;C2-0;C1-1;C3-1", ospite, "2026-04-11 C1-0;2025-08-20 F1-1", "", "", ""];
-  const con = (g) => commento({ ...base, forma: trovaForma(SEC(riga(g)), "calcio", "2027-01-01 21:00", "Leeds", "Everton") }).frasi;
+  const con = (g) => { const c = commento({ ...base, forma: trovaForma(SEC(riga(g)), "calcio", "2027-01-01 21:00", "Leeds", "Everton") }); return [c.gruppi[0].frasi[0], c.gruppi[1].frasi[0], c.frasi.find((x) => x.startsWith("Ultimi"))]; };
   assert.match(con("18")[1], /^Everton è 14ª e non vince da almeno 6 partite\./);
   assert.match(con("12")[1], /^Everton è 14ª e non ha vinto nessuna delle ultime 5\./);
   assert.equal(con("18")[2], "Ultimi 2 precedenti: 1 vittoria di Leeds e 1 pareggio; l'ultimo (11/04/2026) è finito 1-0 per Leeds.");
@@ -36,7 +38,7 @@ test("una serie lunga quanto le partite note e' «almeno»", () => {
 test("basket: assenti, in dubbio e seconda partita in due sere", () => {
   const f = trovaForma(SEC(["basket", "2027-01-02 02:00", "Kings", "Lakers", "0", "0", "", "", "", "A Uno (Out); B Due (rientro o nuovo); C Tre (ora in un'altra squadra)", "D Quattro (Day-To-Day)", "Kings"]), "basket", "2027-01-02 02:00", "Kings", "Lakers");
   assert.deepEqual(commento({ sport: "basket", partita: "Kings - Lakers", v: { tot: 226.4 }, scarto: "-7.4", forma: f, scelte: [], strategia: S }).frasi,
-    ["Kings è alla seconda partita in due sere.", "Kings: assente A Uno.", "Lakers: in dubbio D Quattro.", "Il modello si aspetta circa 226 punti in tutto e Lakers avanti di 7."]);
+    ["Il modello si aspetta circa 226 punti in tutto e Lakers avanti di 7.", "Kings è alla seconda partita in due sere.", "Kings: assente A Uno.", "Lakers: in dubbio D Quattro."]);
 });
 
 const COL2 = [...COL, "Marcatori casa", "Marcatori ospite", "Valore rose"];
