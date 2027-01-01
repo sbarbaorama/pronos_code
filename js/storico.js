@@ -58,8 +58,11 @@ const finale = (a) => ({ chiusi: a.chiusi, vinte: a.vinte, nulle: a.nulle, pct: 
   roi: a.conQuota ? uno((a.profitto / a.conQuota) * 100) : null, conQuota: a.conQuota, fonti: [...a.fonti],
   recenti: { chiusi: a.rec.chiusi, pct: a.rec.chiusi ? uno((a.rec.vinte / a.rec.chiusi) * 100) : null } });
 
+// Un segnale TotalCorner spento e riacceso arriva due volte: stessa partita, stessa scelta. Questa chiave lo riconosce.
+export const chiaveSegnale = (it, s) => `${String(it.giorno || it.quando || "").slice(0, 10)}|${norm(it.evento)}|${s.mercato}|${s.selezione}`;
+
 export function perTipo(pron, periodo, oggi = new Date().toISOString().slice(0, 10)) {
-  const da = GIORNI[periodo] ? meno(oggi, GIORNI[periodo]) : "", rec = meno(oggi, 7), per = new Map();
+  const da = GIORNI[periodo] ? meno(oggi, GIORNI[periodo]) : "", rec = meno(oggi, 7), per = new Map(), segnali = new Set();
   let primo = null;
   for (const [id, p] of Object.entries(pron?.progetti || {})) {
     for (const it of p?.pronostici || []) {
@@ -68,6 +71,7 @@ export function perTipo(pron, periodo, oggi = new Date().toISOString().slice(0, 
       for (const s of it.scelte || []) {
         if (!["won", "lost", "void"].includes(s.esito)) continue;
         const bolletta = it.tipo === "bolletta", live = it.tipo === "segnale";
+        if (live) { const c = chiaveSegnale(it, s); if (segnali.has(c)) continue; segnali.add(c); }
         const sport = bolletta && !SPORT_ORDINE.includes(it.sport) ? "Misto" : it.sport || "Misto";
         const tipo = bolletta ? "Bollette" : live ? `Live · ${s.mercato}` : s.mercato || "Altro";
         const k = `${sport}|${tipo}`;
@@ -110,9 +114,11 @@ export function fasce(pron) {
 
 // Ultimi pronostici chiusi, dal piu' recente.
 export function ultimi(pron, quanti = 30) {
+  const segnali = new Set();
   return Object.entries(pron?.progetti || {}).flatMap(([id, p]) => (p?.pronostici || []).map((it) => ({ ...it, progettoNome: NOMI[id] || id })))
     .filter((it) => chiuso(it.scelte?.[0]?.esito) || it.scelte?.[0]?.esito === "void")
-    .sort((a, b) => String(b.quando || b.giorno).localeCompare(String(a.quando || a.giorno))).slice(0, quanti);
+    .sort((a, b) => String(b.quando || b.giorno).localeCompare(String(a.quando || a.giorno)))
+    .filter((it) => { if (it.tipo !== "segnale") return true; const c = chiaveSegnale(it, it.scelte[0]); return !segnali.has(c) && segnali.add(c); }).slice(0, quanti);
 }
 
 // --- bollette salvate -------------------------------------------------------------------------

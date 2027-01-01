@@ -87,3 +87,18 @@ test("basket: la cella dice la squadra e che cosa ha fatto", () => {
   assert.deepEqual(c("Punti squadra", "Miami Heat over 106.5 punti"), ["Heat over 106.5", "123 punti"]);
   assert.deepEqual(c("Handicap", "Miami Heat +13.5", { ...p, gol: null }), ["Heat +13.5", ""]);
 });
+
+test("un segnale live riacceso e' una riga sola e si conta una volta, anche nei mesi passati", async () => {
+  const { perTipo, ultimi } = await import("../js/storico.js");
+  const sc = (esito) => [{ mercato: "Over/Under", selezione: "Over 0.5", esito }, { mercato: "1X2", selezione: "Arsenal", esito }];
+  const s = (quando, evento, esito = "won") => ({ tipo: "segnale", sport: "Calcio", quando, giorno: quando.slice(0, 10), evento, risultato: "1-1", scelte: sc(esito) });
+  const d = { progetti: { totalcorner: { pronostici: [s("2026-12-27T21:27", "Crystal Palace - Arsenal"), s("2026-12-27T21:05", "Crystal Palace - Arsenal"), s("2026-12-26T21:05", "Crystal Palace - Arsenal", "lost")] } } };
+  const { altri } = archivio(d);
+  assert.equal(altri.length, 4);
+  assert.deepEqual([altri[0].quando, altri[0].riaccesi, altri[2].riaccesi], ["2026-12-27T21:05", ["2026-12-27T21:27"], undefined]);
+  assert.equal(perTipo(d, "30", "2026-12-28").righe.find((r) => r.tipo === "Live · Over/Under").chiusi, 2);
+  assert.equal(ultimi(d).length, 2);
+  const riga = (ora) => ["totalcorner", "segnale", "Calcio", `2026-11-02T${ora}`, "2026-11-02", "A - B", "", [["over", "Over/Under", "Over 0.5", null, null, 1, ""]]];
+  const passati = archivio(conMesi({ progetti: {} }, [{ righe: [riga("20:00"), riga("20:20")] }])).altri;
+  assert.deepEqual([passati.length, passati[0].riaccesi], [1, ["2026-11-02T20:20"]]);
+});

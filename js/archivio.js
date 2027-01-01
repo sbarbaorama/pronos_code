@@ -5,6 +5,7 @@
 // solo che uno dei due esce sempre. Qui vale una scelta per tipo, la piu' probabile, come la mostra l'app.
 import { norm } from "./alias.js";
 import { esitoDi, posMercato } from "./tipi.js";
+import { chiaveSegnale } from "./storico.js";
 
 const uno = (n) => Math.round(n * 10) / 10;
 const chiuso = (p) => p.esito === "won" || p.esito === "lost";
@@ -71,7 +72,7 @@ const mostrati = {
 // stanno su una riga di partita, cioe' bollette e segnali live di TotalCorner.
 // Con fino (un giorno) restano fuori le partite dei giorni dopo.
 export function archivio(doc, fino = "9999") {
-  const per = new Map(), altri = [];
+  const per = new Map(), altri = [], segnali = new Map();
   const partita = (it) => {
     const quando = String(it.quando || it.giorno || ""), giorno = quando.slice(0, 10), k = `${it.sport}|${giorno}|${norm(it.evento)}`;
     if (!per.has(k)) per.set(k, { k, sport: it.sport, giorno, quando, partita: it.evento, lega: it.comp || "", risultato: "", gol: null, primoTempo: "", corner: null, cartellini: null, grezze: [], giocate: [] });
@@ -85,8 +86,15 @@ export function archivio(doc, fino = "9999") {
       if (String(it.quando || it.giorno || "").slice(0, 10) > fino) continue;
       if (it.tipo === "bolletta" || it.tipo === "segnale") {
         const giorno = String(it.giorno || it.quando || "").slice(0, 10);
-        for (const s of scelte) altri.push({ sport: it.sport || "Misto", giorno, quando: it.quando || giorno, partita: it.evento, lega: it.comp || "", risultato: it.risultato || "", progetto,
-          tipo: it.tipo === "bolletta" ? "Bollette" : LIVE + s.mercato, mercato: s.mercato, selezione: s.selezione, prob: s.prob ?? null, quota: s.quota ?? null, esito: s.esito || null, giocata: false });
+        for (const s of scelte) {
+          const r = { sport: it.sport || "Misto", giorno, quando: it.quando || giorno, partita: it.evento, lega: it.comp || "", risultato: it.risultato || "", progetto,
+          tipo: it.tipo === "bolletta" ? "Bollette" : LIVE + s.mercato, mercato: s.mercato, selezione: s.selezione, prob: s.prob ?? null, quota: s.quota ?? null, esito: s.esito || null, giocata: false };
+          // un segnale spento e riacceso e' la stessa giocata: una riga con l'ora della prima accensione e quelle dopo
+          const c = it.tipo === "segnale" && chiaveSegnale(it, s), gia = c && segnali.get(c);
+          if (!gia) { if (c) segnali.set(c, r); altri.push(r); continue; }
+          const ore = [gia.quando, ...(gia.riaccesi || []), r.quando].sort();
+          Object.assign(gia, { quando: ore[0], riaccesi: ore.slice(1), esito: r.esito ?? gia.esito, risultato: r.risultato || gia.risultato });
+        }
         continue;
       }
       const p = partita(it);
