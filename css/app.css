@@ -924,7 +924,13 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 .live i{display:inline-block;padding:0 6px;border-radius:2px;font:600 12px/1.5 var(--stretto);font-variant-numeric:tabular-nums;color:var(--muted)}
 .live.gioca i{background:var(--ok-bg);color:var(--ok)}.live.vecchia i{background:var(--med-bg);color:var(--med)}
 .el-live .live b{font-size:18px}.el-live .live i{min-width:3.4em;text-align:center}.live-nome{font-weight:600}
-td.date .live{display:table}
+td.date .live{display:table}td.date .live b{margin-right:5px}.live b small{font-weight:600;font-size:12px;color:var(--muted);margin-right:4px}
+/* come va un pronostico: deciso (fondo pieno) o per ora */
+.va{display:block;margin-top:2px;font-size:12.5px;line-height:1.45;font-weight:400;color:var(--muted)}
+.va b{font:700 12px/1.5 var(--stretto);letter-spacing:.02em;white-space:nowrap}.va small{display:inline!important;font-size:12px}
+.va.si b{color:var(--ok)}.va.no b{color:var(--no)}.va.won b,.va.lost b{display:inline-block;padding:0 6px;border-radius:2px}.va.won b{background:var(--ok-bg);color:var(--ok)}.va.lost b{background:var(--no-bg);color:var(--no)}
+.va-conto{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 10px}.va-conto .va{display:inline;margin:0;font-size:14px}.va-conto .va b{font-size:15px}
+.fasi{align-self:center}
 /* Archivio: pronostici passati, partita per partita e tipo per tipo (solo su schermi larghi) */
 .ar-corpo,.ar-lista,#ar-lista{display:flex;flex-direction:column;gap:12px;min-width:0}
 .ar-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}

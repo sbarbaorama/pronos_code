@@ -1,5 +1,6 @@
 // Pagina Masaniello: i piani aperti (Normale, Con Salvagente, A cassetti, cicli progressivi), le giocate prese dai pronostici, la cassa separata.
-import { $, esc, state, load, save, repo, azioni, cambi, disegna, toast, warn, chiedi, linkPartita, liveDi, liveHtml, nomeLega, vuoto, scheletro, fmtN, fmtPct, plur } from "./base.js";
+import { $, esc, state, load, save, repo, azioni, cambi, disegna, toast, warn, chiedi, linkPartita, nomeLega, vuoto, scheletro, fmtN, fmtPct, plur } from "./base.js";
+import { vivaDi, liveHtml, vaHtml } from "./segui.js";
 import { num, importo } from "../slip.js";
 import { DEFAULT_URL } from "../bankbet.js";
 import { FILE_BANKBET, contiCassa, minimoDi } from "../cassa.js";
@@ -42,8 +43,8 @@ const partitaHtml = (x) => { const p = state.partiteTutte.find((y) => y.partita 
 
 // Le partite di una giocata: proposta (gambe = pronostici) o fatta (gambe salvate). esiti = come sono andate, una per una.
 const gambaHtml = (x, esito = null) => {
-  const live = liveDi({ sport: x.sp, quando: x.q, partita: x.e });
-  return `<div class="ma-g"><div>${partitaHtml(x)}${esito ? ` <span class="ma-e ${esito}">${ESITI[esito]}</span>` : live ? ` ${liveHtml(live)}` : ""}</div><small>${esc(data(x.q))} · ${esc(nomeLega(x.l || ""))}</small><div class="ma-s"><b>${esc(x.s)}</b> <small>${esc(x.m)}</small></div></div>`;
+  const live = vivaDi({ sport: x.sp, quando: x.q, partita: x.e });
+  return `<div class="ma-g"><div>${partitaHtml(x)}${esito ? ` <span class="ma-e ${esito}">${ESITI[esito]}</span>` : live ? ` ${liveHtml(live)}` : ""}</div><small>${esc(data(x.q))} · ${esc(nomeLega(x.l || ""))}</small><div class="ma-s"><b>${esc(x.s)}</b> <small>${esc(x.m)}</small>${esito ? "" : ` ${vaHtml({ sport: x.sp, quando: x.q, partita: x.e, mercato: x.m, selezione: x.s })}`}</div></div>`;
 };
 const daPronostico = (r) => ({ e: r.partita, m: r.mercato, s: r.selezione, q: r.quando, sp: r.sport, l: r.lega });
 const gambeProposta = (x) => x.gambe.map((r) => gambaHtml(daPronostico(r))).join("");

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { CARTELLINI } from "../js/mercati.js";
 import { VOCI, sezioneVoce, sogliaTop, sogliaScritta, cornerDa, multigolDa, esitiFasce, fasciaDi } from "../js/linee.js";
 
-const DATI = { id: "calcio_dati", giorniInCorso: ["2026-12-29"], colonne: ["Date", "League", "Home", "Away", "gph", "gpa", "O1.5", "O2.5", "O3.5", "xG H", "xG A", "Q.O2.5", "Q.U2.5"],
+const DATI = { id: "calcio_dati", colonne: ["Date", "League", "Home", "Away", "gph", "gpa", "O1.5", "O2.5", "O3.5", "xG H", "xG A", "Q.O2.5", "Q.U2.5"],
   righe: [["2026-12-29 20:45", "B", "Bari", "Pisa", "2.1", "2.3", "70", "45.2", "22", "1", "1.2", "2.1", "1.7"], ["2026-12-30 20:45", "A", "Inter", "Lecce", "3", "2.9", "85", "64.04", "40", "2.2", "0.9", "1.5", ""],
     ["2026-12-30 21:00", "A", "Roma", "Como", "", "", "", "", "", "", "", "", ""]] };
 const OU = { id: "calcio_ou", titolo: "Over / Under", sport: "calcio", colonne: ["Scelta"], righe: [], html: "over.html" };
@@ -12,7 +12,7 @@ test("una linea: tutte le partite con quella probabilita', dalla piu' alta", () 
   const s = sezioneVoce(OU, DATI, "Over 2.5"), v = (x, c) => x.righe.map((r) => r[x.colonne.indexOf(c)]);
   assert.deepEqual(v(s, "Home"), ["Inter", "Bari"]);          // Roma non ha dati
   assert.deepEqual([v(s, "Prob %"), v(s, "Quota"), v(s, "Quota equa"), v(s, "Gol attesi")], [[64, 45.2], [1.5, 2.1], [1.56, 2.21], [3.1, 2.2]]);
-  assert.deepEqual([s.id, s.linea, s.html, s.giorniInCorso], ["calcio_ou", "Over 2.5", null, ["2026-12-29"]]);
+  assert.deepEqual([s.id, s.linea, s.html], ["calcio_ou", "Over 2.5", null]);
   assert.ok(s.righe.every((r) => r.length === s.colonne.length));
   const u = sezioneVoce(OU, DATI, "Under 2.5");
   assert.deepEqual([v(u, "Home"), v(u, "Prob %"), v(u, "Quota")], [["Bari", "Inter"], [54.8, 36], [1.7, ""]]);

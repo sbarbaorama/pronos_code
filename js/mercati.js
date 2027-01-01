@@ -212,8 +212,7 @@ function righeMulti(g, base) {
 export function soloMulti(sec, n) {
   const i = sec.colonne.indexOf("Multi esiti"), p = sec.colonne.indexOf("Prob %"), migliori = new Map();
   if (!n) for (const r of sec.righe) { const k = r.slice(0, 4).join("|"); if (!migliori.has(k) || r[p] > migliori.get(k)[p]) migliori.set(k, r); }
-  return { ...sec, righe: sec.righe.filter((r) => (n ? r[i] === n : migliori.get(r.slice(0, 4).join("|")) === r)),
-    ...(sec.giorniInCorso ? { giorniInCorso: sec.giorniInCorso.filter((_, k) => k % MULTI_ESITI.length === 0) } : {}) };
+  return { ...sec, righe: sec.righe.filter((r) => (n ? r[i] === n : migliori.get(r.slice(0, 4).join("|")) === r)) };
 }
 
 // --- calcio: squadra segna, combo e handicap ------------------------------------------------------

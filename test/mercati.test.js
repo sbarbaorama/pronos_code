@@ -89,9 +89,8 @@ test("multi esiti: cinque righe per partita con il gruppo più probabile, tutti 
 
 test("multi esiti: una riga per partita con il multi esiti scelto, anche nel conto delle partite in corso", () => {
   const s = sezioniCalcio([DATI, FAV]).find((x) => x.id === MULTI), i = s.colonne.indexOf("Multi esiti");
-  const v = soloMulti({ ...s, giorniInCorso: Array(10).fill("2026-12-12") }, 4);
+  const v = soloMulti(s, 4);
   assert.deepEqual(v.righe.map((r) => [r[2], r[i]]), [["Inter", 4], ["Torino", 4]]);
-  assert.equal(v.giorniInCorso.length, 2);
   assert.equal(s.righe.length, 10);
   // 0: per ogni partita il multi esiti col gruppo più probabile
   const m = soloMulti(s, 0), p = s.colonne.indexOf("Prob %");

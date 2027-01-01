@@ -1,6 +1,6 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
-import { $, esc, ico, state, save, load, chipCoppe, chipInCorso, soloInCorso, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, BOLLO_TOP, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, plur, ICONE, quotaOEqua } from "./base.js";
-import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, partitaDi, nomeLega } from "../model.js";
+import { $, esc, ico, state, save, load, chipCoppe, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, BOLLO_TOP, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, quandoLive, plur, ICONE, quotaOEqua } from "./base.js";
+import { filterRows, iniziata, formatCell, label, notaSezione, nomeGiorno, legaDi, partitaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { SQUADRA, COMBO, CARTELLINI, OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
 import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, altraDellaLinea, sogliaTop, sogliaScritta, esitiFasce } from "../linee.js";
@@ -16,6 +16,7 @@ import { badgeEsito, inviaRichiesta } from "./multipla.js";
 import { renderTutte, chiaveTutte } from "./tutte.js";
 import { METEO, renderMeteo } from "./meteo.js";
 import { linkArbitro } from "./arbitro.js";
+import { vaHtml, contoHtml, vivaDi } from "./segui.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra, cambiaExtra, nessunaExtra } from "./colonne.js";
 
 // Tolte dal menu: i loro dati sono colonne di "Tutte le partite" e restano nella scheda della partita, nel pool e nei consigli.
@@ -29,7 +30,7 @@ if (UNITE.includes(state.secSport?.calcio)) state.secSport = { ...state.secSport
 // Multi esiti: in elenco una riga per partita, la migliore dei cinque (0, all'apertura) o il multi
 // esiti scelto con i pulsanti (1-5).
 state.multi = 0;
-const elenco = () => state.sections.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"))
+const elenco = (sezioni = state.sections) => sezioni.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"))
   .map((s, i) => [s, i]).sort(([a, i], [b, j]) => posSezione(a.id) - posSezione(b.id) || i - j).map(([s]) => s);
 export const lista = () => elenco().filter((s) => !FUORI_MENU[s.id]).map((s) => (s.id === MULTI ? soloMulti(s, state.multi) : s));
 // La voce scelta con i pulsanti in Over / Under, Multigol, Goal / No Goal e Corner ("" = le scelte dell'app), sezione per sezione.
@@ -37,9 +38,16 @@ state.voci = {};
 state.sogliaTop = load("pronos.sogliatop", {});
 const sogliaDi = (id) => (VOCI[id]?.top ? sogliaScritta(state.sogliaTop[id], VOCI[id].top) : null);
 const voceScelta = (id) => state.voci[id] || "";
-const datiCalcio = () => state.sections.find((s) => s.id === "calcio_dati");
+const datiCalcio = (sezioni = state.sections) => sezioni.find((s) => s.id === "calcio_dati");
+// Le partite di oggi gia' iniziate della stessa sezione (state.fase = "gia"): per vedere come vanno i pronostici.
+function gia(s) {
+  const x = elenco(state.iniziate).find((y) => y.id === s.id), y = x?.id === MULTI ? soloMulti(x, state.multi) : x || { ...s, righe: [], ...(s.tutte ? { tutte: [] } : {}) };
+  return voceDi(s.id, voceScelta(s.id)) ? sezioneVoce(y, datiCalcio(state.iniziate), voceScelta(s.id)) : y;
+}
+const conFasi = (s) => s && !s.gambe && s.id !== METEO;
 export const sezione = () => {
   const s = lista().find((x) => x.id === state.sec) || lista().find((x) => x.righe.length) || lista()[0] || null;
+  if (state.fase && conFasi(s)) return gia(s);
   return voceDi(s?.id, voceScelta(s?.id)) ? sezioneVoce(s, datiCalcio(), voceScelta(s.id)) : s; // una voce sola: tutte le partite
 };
 
@@ -48,21 +56,34 @@ const gambeBolletta = (sec, i) => [sec.gambe[i]].flat().map((g, k) => {
   const x = sec.dettagli?.[i]?.[k], q = x?.quando, l = x ? legaDi(state.leghe, x) : "", r = state.poolTutto.find((x) => sameLeg(gambaDa(x), { ...g, q }));
   return { ...(r ? gambaDa(r) : {}), ...g, ...(q ? { q } : {}), ...(l ? { l } : {}) };
 });
+// "Da giocare" e "Già iniziate": le seconde con il risultato e come va ogni pronostico.
+const quanteGia = (sec) => (conFasi(sec) ? filterRows(gia(sec), { day: state.day, senzaCoppe: state.senzaCoppe }).length : 0);
+export function chipFase(sec) {
+  const n = quanteGia(sec);
+  return !n && !state.fase || !conFasi(sec) ? "" : `<div class="chips fasi" role="group" aria-label="Quali partite">${[["", "Da giocare"], ["gia", `Già iniziate <small>${n}</small>`]].map(([k, t]) => `<button type="button" class="chip ${state.fase === k ? "on" : ""}" aria-pressed="${state.fase === k}" data-az="fase" data-v="${k}">${t}</button>`).join("")}</div>`;
+}
+// Il testo di un elenco vuoto quando le partite stanno nell'altra fase; "" se non ce ne sono.
+export const vuotaFase = (sec) => (state.fase ? 'Nessuna partita già iniziata. <button type="button" class="lk" data-az="fase" data-v="">Mostra quelle da giocare</button>'
+  : quanteGia(sec) ? 'Le partite sono già iniziate. <button type="button" class="lk" data-az="fase" data-v="gia">Guarda come vanno</button>' : "");
+// Senza un ordine scelto, prima le partite in gioco e poi le finite, dall'ultima iniziata.
+export const ordineGia = (a, b) => { const g = (r) => (vivaDi(r)?.fase === "gioco" ? 0 : 1); return g(a) - g(b) || b.quando.localeCompare(a.quando); };
+azioni.fase = (d) => { state.fase = d.v; state.aperte.clear(); disegna.vista(); };
 const tutteDentro = (legs) => legs.every((g) => state.legs.some((l) => sameLeg(l, g)));
 
 import { cella as cellaHtml } from "./colonne.js";
 
 // Il nome apre la scheda della partita; senza pronostici si cerca in «Tutte le partite». Quelle finite non sono piu' negli elenchi: solo il nome.
 function nomeInBolletta(x) {
-  const p = partitaDi(state.partiteTutte, x), t = p ? null : partitaDi(state.sections.flatMap((s) => s.tutte || []), x);
+  const p = partitaDi([...state.partiteTutte, ...state.partiteGia], x), t = p ? null : partitaDi([...state.sections, ...state.iniziate].flatMap((s) => s.tutte || []), x);
   return p || t ? linkPartita(p ? p.ref : chiaveTutte(t), x.evento, x.evento) : `<b>${esc(x.evento)}</b>`;
 }
 
 function dettaglioBolletta(sec, i) {
   const d = sec.dettagli?.[i];
   if (!d?.length) return "";
-  return `<table class="mini"><tbody>${d.map((x) => `<tr><td class="date">${esc(fmtQuando(x.quando))}</td><td class="due">${nomeInBolletta(x)}<small>${esc(nomeLega(legaDi(state.leghe, x)))}</small></td><td>${esc(x.mercato)}</td>
-    <td class="forte pick">${esc(x.selezione)}</td><td class="num quota">${esc(x.quota || "n.d.")}</td><td>${badgeEsito(x.esito)}</td></tr>`).join("")}</tbody></table>`;
+  const di = (x) => ({ sport: x.sport || partitaDi([...state.partiteTutte, ...state.partiteGia], x)?.sport || (sec.sport === "misto" ? "" : sec.sport), quando: x.quando, partita: x.evento, mercato: x.mercato, selezione: x.selezione });
+  return `<table class="mini"><tbody>${d.map((x) => `<tr><td class="date">${iniziata(x.quando) ? quandoLive(di(x)) : esc(fmtQuando(x.quando))}</td><td class="due">${nomeInBolletta(x)}<small>${esc(nomeLega(legaDi(state.leghe, x)))}</small></td><td>${esc(x.mercato)}</td>
+    <td class="forte pick">${esc(x.selezione)}</td><td class="num quota">${esc(x.quota || "n.d.")}</td><td>${(!x.esito && vaHtml(di(x))) || badgeEsito(x.esito)}</td></tr>`).join("")}</tbody></table>`;
 }
 
 function bolletta(sec, { riga, i }) {
@@ -117,9 +138,9 @@ function tabella(sec, rows, sort) {
   const posN = (v) => { const x = formatCell("Pos. casa", v === null || v === undefined ? "" : String(v)); return `<span class="pos-n ${x.cls.includes("rk-alta") ? "alta" : x.cls.includes("rk-bassa") ? "bassa" : ""}">${x.text || "–"}</span>`; };
   const corpo = (lista) => lista.map(({ riga, i, r }) => {
     const k = `${sec.id}:${i}`, aperta = state.aperte.has(k);
-    return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${quandoHtml(r.quando)}</td>
+    return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="date">${quandoLive(r)}</td>
       <td class="due">${nomiPartita(r, `<small>${esc(nomeLega(r.lega))}</small>`)}</td>
-      <td class="due"><b class="pick${sec.linea ? " una-riga" : ""}">${esc(r.selezione || "–")}</b>${segni({ ...r, consenso: 1 })}<small>${sec.linea ? (r.top ? BOLLO_TOP : "") : esc(r.mercato)}</small></td>
+      <td class="due"><b class="pick${sec.linea ? " una-riga" : ""}">${esc(r.selezione || "–")}</b>${segni({ ...r, consenso: 1 })}<small>${sec.linea ? (r.top ? BOLLO_TOP : "") : esc(r.mercato)}</small>${vaHtml(r)}</td>
       <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td>
       <td class="num quota">${quotaOEqua(r)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
       <td class="num">${r.consenso > 1 ? `<span class="cons" title="${esc(r.fonti.join(", "))}">${r.consenso}</span>` : "–"}</td>
@@ -177,7 +198,7 @@ const titoloRiga = (sec, riga) => (sec.id === OVER_UNDER ? `${sec.titolo} (${rig
 // Per la scheda della partita: le righe delle sezioni su quella partita, ognuna con tutti i suoi dati.
 export function righeDellaPartita(ref) {
   const out = [];
-  for (const sec of elenco()) {
+  for (const sec of [...elenco(), ...elenco(state.iniziate)]) {
     if (sec.tutte || sec.gambe) continue;
     for (const riga of sec.righe) if (sceltaDaRiga(sec, riga, state.indice).ref === ref) out.push({ titolo: titoloRiga(sec, riga), html: dettaglioRiga(sec, riga) });
   }
@@ -193,9 +214,10 @@ function visibili(sec) {
 const campoTop = (id) => (sogliaDi(id) ? `<label class="soglia-top">TOP dal <input type="text" inputmode="decimal" data-cambia="soglia-top" value="${String(sogliaDi(id)).replace(".", ",")}" aria-label="Probabilità minima per l'etichetta TOP, in percento">%</label>` : "");
 function chipOu(sec) {
   const def = VOCI[sec.id];
-  if (!def || !datiCalcio()) return "";
-  const filtri = { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }, scelte = lista().find((s) => s.id === sec.id), i = scelte.colonne.indexOf("Scelta");
-  const rows = filterRows(scelte, filtri), quante = (v) => (voceDi(sec.id, v) ? filterRows(sezioneVoce(scelte, datiCalcio(), v), filtri).length : rows.filter((x) => !v || sceltaOu(x.riga[i], v)).length);
+  const sezioni = state.fase ? state.iniziate : state.sections, dati = datiCalcio(sezioni);
+  if (!def || !dati) return "";
+  const filtri = { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }, scelte = elenco(sezioni).find((s) => s.id === sec.id) || { ...sec, righe: [] }, i = scelte.colonne.indexOf("Scelta");
+  const rows = filterRows(scelte, filtri), quante = (v) => (voceDi(sec.id, v) ? filterRows(sezioneVoce(scelte, dati, v), filtri).length : rows.filter((x) => !v || sceltaOu(x.riga[i], v)).length);
   // corner: tante linee, una riga per lato con il solo numero (le partite sono le stesse in ogni linea)
   if (def.perLato) return `<div class="linee-lato" role="group" aria-label="Quale pronostico"><button type="button" class="chip ${voceScelta(sec.id) ? "" : "on"}" aria-pressed="${!voceScelta(sec.id)}" data-az="ou" data-v="">${def.scelte} <small>${quante("")}</small></button>${["Over", "Under"].map((lato) =>
     `<div class="chips"><b>${lato}</b>${def.voci.filter((v) => v.nome.startsWith(lato)).map(({ nome }) => `<button type="button" class="chip ${voceScelta(sec.id) === nome ? "on" : ""}" aria-label="${nome}" aria-pressed="${voceScelta(sec.id) === nome}" data-az="ou" data-v="${nome}">${nome.slice(lato.length + 1)}</button>`).join("")}</div>`).join("")}
@@ -260,6 +282,7 @@ export function renderSezione() {
     leggiFasce();
   }
   const rows = ordina(sec, filtra ? base.filter(({ r }) => passa(r, s, sec.id === CARTELLINI)) : base, sort);
+  if (state.fase && !sec.gambe && !sort.col && !sec.linea) rows.sort((a, b) => ordineGia(a.r, b.r));
   const popAperto = $("colonne")?.open;
   const cur = sort.col ? `${sort.col}:${sort.dir}` : "";
   const ultimo = box.querySelector(".tabella-box"), sx = ultimo?.scrollLeft || 0, sy = box.dataset.sec === sec.id ? ultimo?.scrollTop || 0 : 0;
@@ -267,12 +290,12 @@ export function renderSezione() {
   box.className = `vista ${sec.sport}${filtra ? "" : " strat-corta"}`;
   const interruttore = `<label class="spunta"><input type="checkbox" data-cambia="sec-strategia" ${state.secStrategia ? "checked" : ""}> Filtra questa sezione</label>`;
   box.innerHTML = `${sec.gambe ? "" : fasciaSport(sec.sport, inProgramma(sec.sport))}${sec.gambe ? "" : barra(interruttore)}<div class="intestazione"><h2 title="${esc(sec.titolo)}">${esc(voceMenu(sec).nome)}</h2><span class="conteggio">${filtra ? `${rows.length} di ` : ""}${plur(filtra ? base.length : rows.length, ...(sec.linea ? ["partita", "partite"] : ["pronostico", "pronostici"]))}</span>
-    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipInCorso(quanteInCorso(sec, state.day))}
+    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipFase(sec)}
     <span class="grow"></span>
     ${sec.gambe ? "" : `<select data-cambia="ordina-tel" class="solo-tel" aria-label="Ordina per" title="Ordina per"><option value="">Ordina…</option>${CHIAVI.flatMap(([k, l]) => [[`${k}:${DECRESCENTI.includes(k) ? "desc" : "asc"}`, `${l} ${DECRESCENTI.includes(k) ? "▼" : "▲"}`]]).map(([v, l]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`}
     ${sec.gambe ? "" : `${bottoneMenu()}${popColonne(sec)}`}
-    ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>${chipOu(sec)}${chipMulti(sec)}${contoFavorite(sec)}
-    ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : sec.id === FAVORITE ? "Per ora nessuna favorita rispetta la regola: le quote sono troppo basse o mancano. Meglio saltare che forzare.": voceScelta(sec.id) ? `Nessun «${esc(voceScelta(sec.id))}» in questa sezione.` : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita ancora da giocare in questa sezione.")
+    ${sec.html ? '<button type="button" data-az="report">Apri report</button>' : ""}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>${chipOu(sec)}${chipMulti(sec)}${contoFavorite(sec)}${state.fase && !sec.gambe ? contoHtml(rows.map(({ r }) => r)) : ""}
+    ${!rows.length ? vuoto(filtra && base.length ? 'Nessun pronostico di questa sezione rispetta la strategia. Togli la spunta «Filtra questa sezione» o <button type="button" class="lk" data-az="strat-apri">cambia i criteri</button>.' : state.q ? `Nessun pronostico con «${esc(state.q)}» in questa sezione.` : state.senzaCoppe && base.length < filterRows(sec, { day: state.day, q: state.q }).length ? 'In questa sezione ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : sec.id === FAVORITE ? "Per ora nessuna favorita rispetta la regola: le quote sono troppo basse o mancano. Meglio saltare che forzare.": voceScelta(sec.id) ? `Nessun «${esc(voceScelta(sec.id))}» in questa sezione.` : vuotaFase(sec) || "Nessuna partita ancora da giocare in questa sezione.")
     : sec.gambe ? rows.map((x) => bolletta(sec, x)).join("") : telefono() ? schede(sec, rows, sort) : tabella(sec, rows, sort)}
     <p class="nota">${sec.linea ? notaVoce(sec) : notaSezione(sec.id, sec.sport)}${sec.gambe ? "" : " La freccia in fondo alla riga apre la classifica delle due squadre e tutti i dati del modello."}</p>`;
   if (popAperto && $("colonne")) $("colonne").open = true;

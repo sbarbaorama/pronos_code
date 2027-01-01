@@ -1,12 +1,13 @@
 // Vista "Tutte le partite" di uno sport: tabella su PC, schede sul telefono. I valori calcolati dall'app sono in corsivo matita.
-import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, quandoLive, plur, spunta, chipCoppe, chipInCorso, soloInCorso, quotaCalc } from "./base.js";
-import { filterRows, nomeGiorno, nomeLega, quanteInCorso } from "../model.js";
+import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, quandoLive, plur, spunta, chipCoppe, quotaCalc } from "./base.js";
+import { filterRows, nomeGiorno, nomeLega } from "../model.js";
 import { colonneAggiunte } from "../tutte.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra } from "./colonne.js";
 import { applicaLarghezze, ico } from "./base.js";
 import { corto, esteso } from "../meteo.js";
 import { nomiPartita, loghi, fasciaSport, squadreDi as nomiSquadre } from "./squadre.js";
-import { bottoneMenu } from "./sezione.js";
+import { bottoneMenu, sezione, chipFase, vuotaFase, ordineGia } from "./sezione.js";
+import { vaHtml, contoHtml } from "./segui.js";
 
 // Colonne per sport: [campo, intestazione, tipo, campo della quota].
 const COLONNE = {
@@ -51,7 +52,7 @@ const meteoScheda = (m) => (m === undefined ? "" : m === null ? '<p class="nota"
 // Chiave della scheda della partita: quella del pool se la partita ha pronostici, altrimenti una propria.
 export const chiaveTutte = (r) => r.ref || `tutte|${r.giorno}|${r.partita}`;
 export const rigaTutte = (ref) => {
-  for (const sec of state.sections) if (sec.tutte) { const r = sec.tutte.find((x) => chiaveTutte(x) === ref); if (r) return { sec, r }; }
+  for (const sec of [...state.sections, ...state.iniziate]) if (sec.tutte) { const r = sec.tutte.find((x) => chiaveTutte(x) === ref); if (r) return { sec, r }; }
   return null;
 };
 // Per la scheda della partita: i pronostici di "Tutte le partite" (con la casella della multipla) e i numeri del modello.
@@ -85,18 +86,19 @@ function etichetta(r, [k, l]) {
   return nome ? `${esc(l)} <i class="et-sq">${esc(nome)}</i>` : esc(l);
 }
 const haNumero = (r, [k, , t, q]) => (t === "xg" ? !vuota(r.v.xgC) : !vuota(r.v[k]) || (q && !vuota(r.v[q])));
-function pronHtml(p) {
+const sceltaTutte = (p, sport, r) => ({ sport, partita: r.partita, quando: r.quando, mercato: p.mercato || "", selezione: p.sel });
+function pronHtml(p, sport, r) {
   if (!p) return "–";
   const chk = p.scelta ? spunta(p.scelta) : "";
   const dati = [p.mercato && !/testa a testa|vincente/i.test(p.mercato) ? esc(p.mercato) : "", vuota(p.prob) ? "" : segna(p.stimaP || p.stima, fmtPct(p.prob)), vuota(p.quota) ? "" : segnaQ(p.stimaQ, fmtN(p.quota))].filter(Boolean).join(" · ");
-  return `<div class="pron-t">${chk ? `<label class="pron-chk">${chk}</label>` : ""}<span class="${p.stima ? "stima" : ""}"${p.stima ? ' title="Il più probabile secondo i numeri: non è una scelta della VM"' : ""}><b class="pick">${esc(p.sel)}</b><small>${dati}</small></span></div>`;
+  return `<div class="pron-t">${chk ? `<label class="pron-chk">${chk}</label>` : ""}<span class="${p.stima ? "stima" : ""}"${p.stima ? ' title="Il più probabile secondo i numeri: non è una scelta della VM"' : ""}><b class="pick">${esc(p.sel)}</b><small>${dati}</small>${vaHtml(sceltaTutte(p, sport, r))}</span></div>`;
 }
 function contenuto(sport, r, [k, , t, q], conNomi = false) {
   if (t === "cl") { const [c, o] = conNomi ? squadreDi(r) : ["", ""]; return `${lineaCl(sport, r.cl.c, "c", c)}${lineaCl(sport, r.cl.o, "o", o)}`; }
   if (t === "pct") return `${segna(r.stima.has(k), fmtPct(r.v[k]))}<small>${vuota(r.v[q]) ? "–" : segnaQ(r.stima.has(q), fmtN(r.v[q]))}</small>`;
   if (t === "xg") return vuota(r.v.xgC) ? "–" : `${fmtN(r.v.xgC)} <span class="in">–</span> ${fmtN(r.v.xgO)}<small>${[vuota(r.v.gg) ? "" : `Goal ${fmtPct(r.v.gg)}`, vuota(r.v.o25) ? "" : `O2.5 ${fmtPct(r.v.o25)}`].filter(Boolean).join(" · ")}</small>`;
   if (t === "num") return vuota(r.v[k]) ? "–" : fmtN(r.v[k], 1);
-  if (t === "pron") return pronHtml(r[k]);
+  if (t === "pron") return pronHtml(r[k], sport, r);
   return "";
 }
 const partita = (sport, r) => nomiPartita({ ...r, sport }, `<small>${quandoLive({ ...r, sport })} · ${esc(nomeLega(r.lega))}</small>${meteoRiga(r.meteo)}`, chiaveTutte(r));
@@ -118,6 +120,7 @@ export function renderTutte(sec) {
   const sort = state.sort[sec.id] || { col: "", dir: "asc" };
   const extra = extraDi(sec), popAperto = $("colonne")?.open;
   const rows = ordina(sec, filterRows(sec, { day: state.day, q: state.q, senzaCoppe: state.senzaCoppe }).map(({ i }) => ({ i, r: sec.tutte[i] })), sort);
+  if (state.fase && !sort.col) rows.sort((a, b) => ordineGia({ ...a.r, sport }, { ...b.r, sport }));
   const head = `<tr>${cols.map(([k, l, t]) => { const on = sort.col === k;
     return `<th class="${t === "pct" || t === "num" || t === "xg" ? "num" : ""}"${on ? ` aria-sort="${sort.dir === "asc" ? "ascending" : "descending"}"` : ""}><button type="button" class="th" data-az="ordina-tutte" data-c="${k}" title="Ordina per ${esc(l)}"><span>${esc(l)}</span><span class="fr">${on ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span></button></th>`; }).join("")}${extra.map((c) => thExtra(sec, c, sort, "ordina-tutte")).join("")}</tr>`;
   const riga = ({ r, i }) => `<tr>${cols.map((c) => `<td class="${classeTd(c[2])}">${c[0] === "partita" ? partita(sport, r) : contenuto(sport, r, c)}</td>`).join("")}${extra.map((c) => tdExtra(sec, sec.righe[i], c)).join("")}</tr>`;
@@ -127,7 +130,7 @@ export function renderTutte(sec) {
   const scheda = ({ r }) => `<article class="sc tutte-sc riga-p">${loghi({ ...r, sport })}<div class="sc-c"><div class="sc-m"><span>${quandoLive({ ...r, sport })}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${linkPartita(chiaveTutte(r), r.partita, r.partita)}</div>${meteoRiga(r.meteo)}
     ${princ && r[princ[0]] ? `<div class="tutte-pron">${contenuto(sport, r, princ)}</div>` : ""}</div></article>`;
-  const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : state.senzaInCorso && quanteInCorso(sec, state.day) ? soloInCorso : "Nessuna partita in questo giorno.")
+  const corpo = !rows.length ? vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : state.senzaCoppe ? 'Ci sono solo partite di coppa. <button type="button" class="lk" data-az="coppe">Mostra anche le coppe</button>' : vuotaFase(sec) || "Nessuna partita in questo giorno.")
     : telefono() ? `<div class="schede">${rows.map(scheda).join("")}</div>`
     : `<div class="tabella-box"><table class="griglia tutte-tab tutte-${sport}" data-tab="${esc(sec.id)}"><thead>${head}</thead><tbody>${rows.map(riga).join("")}</tbody></table></div>`;
   box.dataset.sec = sec.id;
@@ -138,9 +141,9 @@ export function renderTutte(sec) {
     volley: "Sotto ogni probabilità del modello (1 = casa, 2 = ospite) c'è la quota. In classifica: posizione, punti e partite giocate.",
   }[sport] + (sec.aggiunte.length && !telefono() ? ` Con «Colonne» si aggiungono ${sport === "basket" ? "handicap, punti squadra e linee alternative, stimati dai modelli" : "handicap, risultati e totale dei set, stimati dall'app, e le quote basse"}.` : "");
   box.innerHTML = `${fasciaSport(sport, plur(sec.tutte.length, "partita in programma", "partite in programma"))}<div class="intestazione"><h2>Tutte le partite</h2><span class="conteggio">${plur(rows.length, "partita", "partite")}</span>
-    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipInCorso(quanteInCorso(sec, state.day))}
+    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipFase(sec)}
     <span class="grow"></span>${bottoneMenu()}${popColonne(sec)}<button type="button" class="no-tel" data-az="csv">Esporta CSV</button></div>
-    ${corpo}
+    ${state.fase && princ ? contoHtml(rows.filter(({ r }) => r[princ[0]]).map(({ r }) => sceltaTutte(r[princ[0]], sport, r))) : ""}${corpo}
     <p class="nota">${note} <span class="stima">In corsivo, color matita</span>, i valori calcolati dall'app:${sport === "calcio" ? " 1, X, 2 dagli xG quando il modello della VM non li dà, e" : ""} le quote eque (100 / probabilità, come <span class="stima q-calc">≈1,33<abbr class="calc">calc.</abbr></span>) dove manca quella del bookmaker${sport === "volley" ? ", e la probabilità ricavata dalla quota dove il modello non la dà" : ""}. ${sport === "calcio" ? "Il pronostico è la scelta più probabile dell'app; se la VM non ne ha date, è in corsivo e indica il segno o l'over più probabile secondo i numeri." : "Una riga per partita, anche quando la stessa partita arriva da più fonti."} La casella accanto al pronostico lo aggiunge alla multipla${sport !== "basket" ? " (senza quota del bookmaker la quota resta da inserire)" : ""}.</p>`;
   if (popAperto && $("colonne")) $("colonne").open = true;
   applicaLarghezze(box.querySelector("table[data-tab]"));
@@ -149,5 +152,5 @@ export function renderTutte(sec) {
 azioni["ordina-tutte"] = (d) => {
   const id = state.sec, cur = state.sort[id] || { col: "", dir: "asc" }, primo = d.c === "partita" || d.c === "cl" ? "asc" : "desc";
   state.sort[id] = cur.col !== d.c ? { col: d.c, dir: primo } : cur.dir === primo ? { col: d.c, dir: primo === "asc" ? "desc" : "asc" } : { col: "", dir: "asc" };
-  renderTutte(state.sections.find((s) => s.id === id));
+  renderTutte(sezione());
 };
