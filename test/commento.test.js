@@ -79,6 +79,13 @@ test("nomi delle scelte con le squadre", () => {
     ["Everton vincente", "Leeds vincente", "X (pareggio)", "X2 (Everton non perde)", "Leeds vincente, rimborso se pari", "Over 210.5 punti"]);
 });
 
+test("serie solo in casa o solo fuori", () => {
+  const casa = { g: 6, v: 3, n: 2, p: 1, gf: 9, gs: 6 }, x = { ...leeds, g: 6, casa }, riga = (u) => ({ casa: { giocate: 6, ultime: u.split(";").map((t) => ({ dove: t[0], fatti: Number(t[1]), subiti: Number(t[3]) })), assenti: [] }, osp: { giocate: 0, ultime: [], assenti: [] }, precedenti: [] });
+  const f = (u) => commento({ ...base, cl: { c: { lega, riga: x }, o: null }, forma: riga(u) }).frasi[0];
+  assert.match(f("C1-1;C2-0;C1-1;C2-0;C3-0;C0-3"), /In casa non perde da 5 partite/);
+  assert.match(f("F0-1;C2-0;F0-1;C2-1;C1-0;C0-1"), /In casa ha vinto le ultime 3/);
+});
+
 test("la sezione forma non diventa una voce del menu", () => {
   assert.deepEqual(buildSections({ sezioni: { forma: SEC(["calcio"]), x: { colonne: [], righe: [] } } }, null).map((s) => s.id), ["x"]);
 });

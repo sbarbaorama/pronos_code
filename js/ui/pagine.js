@@ -16,6 +16,8 @@ import { SPORT_MENU } from "../menu.js";
 import { SPORT as CODICI } from "../alias.js";
 import { dellaVm } from "../tutte.js";
 import { commento, trovaForma } from "../commento.js";
+import { statistiche } from "../statistiche.js";
+import { CORNER_SQUADRE } from "../mercati.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI, perMercato, perTipo } from "../storico.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 state.bollino = load("pronos.bollino", "");
@@ -179,6 +181,18 @@ function commentoHtml(p, tt) {
     ${!k ? "" : k.tipo === "debole" ? `<p class="cm-no"><b>Nessun consiglio:</b> la scelta più probabile, ${esc(k.nome)}, arriva solo al ${fmtPct(k.scelta.prob)}.</p>` : voce("Consiglio", k, "primo")}${c.rischiosa ? voce("Più rischioso", c.rischiosa) : ""}</div>`;
 }
 
+// Le statistiche della stagione (calcio), dopo il commento. I corner vengono dalla sezione Corner, se ha la partita con gli stessi nomi.
+function statisticheHtml(p) {
+  if (CODICI[String(p.sport).toLowerCase()] !== "calcio") return "";
+  const [casa, osp] = p.partita.split(" - ").map((x) => x.trim()), z = state.feed?.sezioni?.calcio_corner, c = z?.colonne || [], di = (r, k) => String(r[c.indexOf(k)] ?? "");
+  const r = (z?.righe || []).find((x) => di(x, "home") === casa && di(x, "away") === osp && di(x, "date").slice(0, 10) === String(p.quando).slice(0, 10)), v = r ? CORNER_SQUADRE.map((k) => di(r, k)) : [];
+  const s = statistiche(trovaForma(state.feed?.sezioni?.forma, "calcio", p.quando, casa, osp), v.length && v.every(Boolean) ? { casa: v.slice(0, 2), osp: v.slice(2) } : null);
+  if (!s) return "";
+  return `<h4>Statistiche</h4><table class="stat"><thead><tr><th></th><th scope="col">${esc(casa)}<small>in casa, ${s.casa} partite</small></th><th scope="col">${esc(osp)}<small>fuori, ${s.osp} partite</small></th><th scope="col">Media<small>campionato</small></th></tr></thead>
+    <tbody>${s.righe.map((x) => `<tr><th scope="row">${esc(x.voce)}</th><td>${x.casa}</td><td>${x.osp}</td><td class="muted">${x.lega || "–"}</td></tr>`).join("")}</tbody></table>
+    <p class="aiuto">Partite di campionato di questa stagione. Dove la media ha due numeri, il primo è di chi gioca in casa. I punti nelle ultime 8 e i corner (ultime 15) contano le partite in casa e fuori. Non cambiano i pronostici.</p>`;
+}
+
 export function renderPartita() {
   const d = $("dlg-partita");
   if (!aperta) return;
@@ -213,6 +227,7 @@ export function renderPartita() {
     <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>${bottoniCl}
     ${tt?.meteo ? `<h4>Meteo previsto</h4>${tt.meteo}` : ""}
     ${commentoHtml(p, tt)}
+    ${statisticheHtml(p)}
     ${numeri ? `<h4>I numeri del modello</h4>${numeri}` : ""}
     ${tt?.pron ? `<h4>Il pronostico di «Tutte le partite»</h4><div class="par-tutte">${tt.pron}</div>` : ""}
     <h4>Mercati <small>${plur(p.scelte.length, "scelta", "scelte")}</small></h4>${mercati || vuoto("Nessun pronostico delle sezioni su questa partita.")}

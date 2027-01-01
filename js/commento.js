@@ -8,7 +8,7 @@ import { inProva } from "./tipi.js";
 const num = (v) => { const s = String(v ?? "").trim().replace(",", "."); const n = Number(s); return s !== "" && Number.isFinite(n) ? n : null; };
 const it = (x, d = 1) => x.toFixed(d).replace(".", ",").replace(/,0$/, "");
 const conta = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
-const unisci = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l.at(-1)}`);
+const unisci = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} ${/^è/.test(l.at(-1)) ? "ed" : "e"} ${l.at(-1)}`);
 // "D. Calvert-Lewin" -> "Calvert-Lewin"; i nomi interi restano interi.
 const cognome = (s) => s.replace(/^\p{L}\. /u, "");
 const minuscolo = (s) => String(s ?? "").trim().toLowerCase();
@@ -35,7 +35,7 @@ export function trovaForma(sec, sport, quando, casa, osp) {
   const valore = /^(\d+)-(\d+)$/.exec(r[i["Valore rose"]] || "");
   const ieri = minuscolo(r[i.Ieri]).split(", ");
   return { casa: { ...lato("casa"), ieri: ieri.includes(minuscolo(r[i.Casa])) }, osp: { ...lato("ospite"), ieri: ieri.includes(minuscolo(r[i.Ospite])) },
-    precedenti: leggiPrecedenti(r[i.Precedenti]), valore: valore && [Number(valore[1]), Number(valore[2])] };
+    precedenti: leggiPrecedenti(r[i.Precedenti]), valore: valore && [Number(valore[1]), Number(valore[2])], campionato: String(r[i.Campionato] || "").split(";").map(Number) };
 }
 
 // Le righe di classifica dei tre sport nella stessa forma: {pos, g, v, n, p, casa, fuori: {g, v, n, p[, gf, gs]}, gf, gs (a partita)}.
@@ -90,6 +90,8 @@ function recente(sport, cl, forma) {
     else if (p >= 3) out.push([7 + p / 2, "forma", `ha perso le ultime ${p}`]);
     else if (sport === "calcio" && np >= 5) out.push([6 + np / 4, "forma", `non perde da ${tetto(np)} partite`]);
     else if (sport === "calcio" && nv >= 5) out.push([6 + nv / 4, "forma", `non vince da ${tetto(nv)} partite`]);
+    const segna = serie(u, (x) => x.fatti > 0);
+    if (sport === "calcio" && segna >= 10 && segna > v) out.push([5.6, "gol", `segna da ${tetto(segna)} partite di fila`]);
     const s = u.slice(0, 6), q = (f) => s.filter(f).length;
     if (sport === "calcio" && s.length === 6) {
       const o = q((x) => x.fatti + x.subiti > 2), z = q((x) => !x.subiti), senza = q((x) => !x.fatti);
@@ -124,6 +126,16 @@ function posizione(c, lega) {
   return `è ${c.pos}ª`;
 }
 
+// Le serie aperte solo in casa (o solo fuori): «In casa non perde da 11 partite».
+function serieCampo(sport, cl, forma, lato) {
+  const u = forma && forma.giocate >= cl.g - 1 && forma.giocate === forma.ultime.length ? forma.ultime.filter((x) => x.dove === (lato === "casa" ? "C" : "F")) : [];
+  const v = serie(u, vinta), p = serie(u, persa), np = serie(u, (x) => !persa(x)), nv = serie(u, (x) => !vinta(x));
+  if (v >= 3) return [[7.5 + v / 10, "esiti", `ha vinto le ultime ${v}`]];
+  if (p >= 3) return [[7.5 + p / 10, "esiti", `ha perso le ultime ${p}`]];
+  if (sport === "calcio" && np >= 5) return [[7 + np / 10, "esiti", `non perde da ${np} partite`]];
+  return sport === "calcio" && nv >= 5 ? [[7 + nv / 10, "esiti", `non vince da ${nv} partite`]] : [];
+}
+
 // Le frasi su una squadra: posizione e forma, poi come va in casa (o fuori).
 function squadra(sport, nome, x, forma, lato) {
   if (!x?.riga) {
@@ -135,7 +147,7 @@ function squadra(sport, nome, x, forma, lato) {
   const suo = migliori(recente(sport, c, forma), 1, pos ? 3 : 0), dove = lato === "casa" ? "in casa" : "in trasferta";
   if (sport === "basket" && c.g >= MIN_PARTITE && c.gf && c.gs && Math.abs(c.gf - c.gs) >= 4) suo.push(`${c.gf > c.gs ? "vince" : "perde"} in media di ${it(Math.abs(c.gf - c.gs), 0)} punti in stagione`);
   if (sport === "volley" && c.g >= MIN_PARTITE && c.sv + c.sp > 0) { const q = Math.round((100 * c.sv) / (c.sv + c.sp)); if (q >= 65 || q <= 35) suo.push(`ha vinto il ${q}% dei set`); }
-  const b = c[lato], campo = migliori([...risultati(b), ...(sport === "calcio" ? gol(b, x.lega, lato) : [])], 2);
+  const b = c[lato], campo = migliori([...risultati(b), ...serieCampo(sport, c, forma, lato), ...(sport === "calcio" ? gol(b, x.lega, lato) : [])], 2);
   const uno = [pos, ...suo].filter(Boolean);
   return [uno.length ? `${nome} ${unisci(uno)}.` : "", campo.length ? `${uno.length ? dove[0].toUpperCase() + dove.slice(1) : `${nome} ${dove}`} ${unisci(campo)}.` : ""].filter(Boolean).join(" ");
 }
