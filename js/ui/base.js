@@ -94,7 +94,9 @@ export function fiducia(r) {
 
 // Quota del bookmaker; se manca, la quota calcolata (100 / probabilita') con "≈" e "calc.": non va scambiata per una vera.
 export const quotaCalc = (testo) => `<span class="stima q-calc" title="Quota calcolata dall'app (100 / probabilità): non è del bookmaker">≈${testo}<abbr class="calc" title="calcolata">calc.</abbr></span>`;
-export const quotaOEqua = (r) => (r.quota ? fmtN(r.quota) : r.prob > 0 ? quotaCalc(fmtN(100 / r.prob)) : "n.d.");
+// La quota di un altro bookmaker, con il suo nome: e' vera ma non e' di Bet365, quindi non entra nel valore ne' nella multipla.
+const quotaAltra = (a) => `<span class="stima q-calc" title="Quota di ${esc(a.libro)}: su questa linea Bet365 non ne dà">${fmtN(a.quota)}<abbr class="calc" title="bookmaker">${esc(a.libro)}</abbr></span>`;
+export const quotaOEqua = (r) => (r.quota ? fmtN(r.quota) : r.altra ? quotaAltra(r.altra) : r.prob > 0 ? quotaCalc(fmtN(100 / r.prob)) : "n.d.");
 
 // Numeri di una scelta con l'etichetta: probabilita', quota, valore.
 export const metriche = (r) => `<span class="metr"><span class="m"><small>Prob.</small><b>${fmtPct(r.prob)}</b></span><span class="m"><small>Quota</small><b class="q">${quotaOEqua(r)}</b></span>${r.valore !== null && r.valore !== undefined ? `<span class="m"><small>Valore</small><b class="${clsV(r.valore)}">${fmtV(r.valore)}</b></span>` : ""}</span>`;

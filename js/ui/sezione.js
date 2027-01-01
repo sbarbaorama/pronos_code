@@ -3,7 +3,7 @@ import { $, esc, ico, state, save, load, chipCoppe, chipInCorso, soloInCorso, ma
 import { filterRows, quanteInCorso, formatCell, label, notaSezione, nomeGiorno, legaDi, partitaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { SQUADRA, COMBO, CARTELLINI, OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
-import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, sogliaTop, sogliaScritta, esitiFasce } from "../linee.js";
+import { VOCI, FASCE, SENZA_TOP, voceDi, fasciaDi, sezioneVoce, altraDellaLinea, sogliaTop, sogliaScritta, esitiFasce } from "../linee.js";
 import { FAVORITE, PROVA, DAL, contaFavorite } from "../favorite.js";
 import { posSezione, voceMenu } from "../menu.js";
 import { nomiPartita, classificaPartita, fasciaSport } from "./squadre.js";
@@ -80,7 +80,7 @@ state.secStrategia = load("pronos.secstrategia", false);
 state.aperte = new Set();
 
 const valoreDi = (sec, row, k) => (eExtra(k) ? valoreExtra(sec, row.riga, k) : k === "pos" ? row.r.posC
-  : k === "quota" && sec.id === CARTELLINI && !row.r.quota && row.r.prob > 0 ? 100 / row.r.prob : row.r[k]); // si ordina per la quota che si vede
+  : k === "quota" && sec.id === CARTELLINI && !row.r.quota && row.r.prob > 0 ? row.r.altra?.quota ?? 100 / row.r.prob : row.r[k]); // si ordina per la quota che si vede
 function ordina(sec, rows, { col, dir }) {
   if (!col) return rows;
   const s = dir === "desc" ? -1 : 1;
@@ -222,7 +222,7 @@ function tutteLeProb(id) {
 function notaVoce(sec) {
   const top = sogliaDi(sec.id) ? `TOP segna le partite con almeno il ${fmtN(sogliaDi(sec.id), sogliaDi(sec.id) % 1 ? 1 : 0)}% di probabilità, la stessa soglia in ogni linea: la cambi nel campo «TOP dal».` : SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta fra tutte quelle del report, solo se almeno al 50%: non cambia scegliendo il giorno.";
   if (sec.id === "calcio_corner") return `Tutte le partite con i dati dei corner, dalla più probabile. ${top} Quante volte sono uscite si ricava dai corner finali e dalle probabilità che la VM ha salvato per ogni partita. La probabilità viene dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle squadre (25%); la quota è Bet365 dove Betwin l'ha scaricata.`;
-  if (sec.id === CARTELLINI) return `Tutte le partite dei 18 campionati con i dati dei cartellini, dalla più probabile. ${top} Il giallo vale 1 e il rosso 2, come nella regola di Bet365. La quota è Bet365 dove Betwin l'ha scaricata, di solito una linea sola per partita. Dove manca c'è quella calcolata (100 / probabilità), con ≈ e «calc.»: è il minimo che Bet365 dovrebbe pagare perché convenga, non un prezzo che paga.`;
+  if (sec.id === CARTELLINI) return `Tutte le partite dei 18 campionati con i dati dei cartellini, dalla più probabile. ${top} Il giallo vale 1 e il rosso 2, come nella regola di Bet365. La quota è Bet365 dove Betwin l'ha scaricata, di solito una linea sola per partita. Dove manca c'è quella di un altro bookmaker, con il suo nome: serve per confronto, non entra nel valore né nella multipla. Se manca anche quella c'è la quota calcolata (100 / probabilità), con ≈ e «calc.»: è il minimo che Bet365 dovrebbe pagare perché convenga, non un prezzo che paga.`;
   const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker. Per 1-4 e 2-5 quante volte sono uscite si ricava dalle altre fasce salvate."
     : [SQUADRA, COMBO].includes(sec.id) ? " La quota è Bet365 dove Betwin l'ha scaricata; sotto la quota equa (100 / probabilità) non conviene." : "";
   return `Tutte le partite con dati, dalla più probabile. ${top} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli.${quota}${sec.id === "calcio_multigol" ? "" : " Dove la quota Bet365 manca c'è quella calcolata (100 / probabilità), con ≈ e «calc.»."} Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;
@@ -247,7 +247,7 @@ export function renderSezione() {
     const c = (n) => sec.colonne.indexOf(n), posDi = (r, n) => Number(r[c(n)]) || null, min = sogliaTop(sec.linea, tutteLeProb(sec.id), sogliaDi(sec.id));
     for (const x of base) {
       const prob = x.riga[c("Prob %")], quota = x.riga[c("Quota")] || null;
-      x.r = { ...x.r, prob, quota, equa: x.riga[c("Quota equa")], valore: quota ? Math.round((prob * quota - 100) * 10) / 10 : null, top: min !== null && prob >= min,
+      x.r = { ...x.r, prob, quota, altra: quota ? null : altraDellaLinea(sec, x.riga), equa: x.riga[c("Quota equa")], valore: quota ? Math.round((prob * quota - 100) * 10) / 10 : null, top: min !== null && prob >= min,
         posC: x.r.posC ?? posDi(x.riga, "Pos. casa"), posO: x.r.posO ?? posDi(x.riga, "Pos. ospite") }; // fuori dal pool la posizione e' nella riga
     }
     leggiFasce();

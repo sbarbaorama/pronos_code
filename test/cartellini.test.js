@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { conMercati, CARTELLINI } from "../js/mercati.js";
+import { conMercati, CARTELLINI, altraQuota } from "../js/mercati.js";
 import { buildPool } from "../js/builder.js";
-import { sezioneVoce, esitiFasce } from "../js/linee.js";
+import { sezioneVoce, esitiFasce, altraDellaLinea } from "../js/linee.js";
 import { passa, consigli, normalizza } from "../js/strategia.js";
+import { formatCell } from "../js/model.js";
 import { esitoDi } from "../js/tipi.js";
 import { archivio, inFila } from "../js/archivio.js";
 
@@ -41,4 +42,14 @@ test("cartellini: esiti nelle fasce e nell'archivio", () => {
     it([{ chiave: "cart_o35", mercato: "Cartellini", selezione: "Over 3.5 cartellini", prob: 61, esito: "won" }], "5 cartellini")] } } }, "2026-12-30");
   assert.equal(a.partite[0].risultato, "1-0");
   assert.equal(inFila(a).find((r) => r.mercato === "Cartellini").risultato, "5 cartellini");
+});
+
+test("cartellini: dove manca Bet365 c'e' la quota di un altro bookmaker, fuori dal valore", () => {
+  const i = vm.colonne.length, con = { ...vm, colonne: [...vm.colonne, "Altre quote"], righe: vm.righe.map((r, k) => [...r, k ? "" : "O3.5=1.52 Betano;U5.5=1.3 Pinnacle"]) };
+  assert.deepEqual([altraQuota(con.righe[0][i], "Over", "3.5"), altraQuota(con.righe[0][i], "Under", "3.5"), altraQuota("", "Over", "3.5")], [{ quota: 1.52, libro: "Betano" }, null, null]);
+  const s = conMercati([con]).find((x) => x.id === CARTELLINI), p = buildPool([s]);
+  assert.deepEqual(p.slice(0, 2).map((r) => [r.selezione, r.quota, r.altra ?? null, r.valore]), [["Over 2.5 cartellini", 1.35, null, 7.2], ["Under 5.5 cartellini", null, { quota: 1.3, libro: "Pinnacle" }, null]]);
+  const v = sezioneVoce(s, { colonne: ["Date", "Home", "Away"], righe: [] }, "Over 3.5"), riga = v.righe.find((r) => r.includes("Wrexham"));
+  assert.deepEqual([altraDellaLinea(v, riga), altraDellaLinea(s, s.righe[0])], [{ quota: 1.52, libro: "Betano" }, null]);
+  assert.equal(formatCell("Altre quote", "O3.5=1.52 Betano;U5.5=1.3 Pinnacle").text, "Over 3.5: 1,52 Betano · Under 5.5: 1,30 Pinnacle");
 });
