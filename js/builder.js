@@ -11,7 +11,7 @@ import { posizioniSquadre } from "./classifiche.js";
 import { sameLeg, legFromRow } from "./slip.js";
 import { dateColumn } from "./model.js";
 import { FAVORITE } from "./favorite.js";
-import { OVER_UNDER, MULTI, SQUADRA, COMBO, CARTELLINI, COLONNE_SQUADRA, COLONNE_COMBO, mercatoMulti } from "./mercati.js";
+import { OVER_UNDER, MULTI, SQUADRA, COMBO, CARTELLINI, altraQuota, COLONNE_SQUADRA, COLONNE_COMBO, mercatoMulti } from "./mercati.js";
 import { METRICHE, chiaveDati, quotaDati } from "./dati.js";
 
 // Scelte come oggetti, dalle colonne della sezione (lette per nome).
@@ -216,7 +216,7 @@ const ADATTATORI = {
     prob: num(g(r, `Prob. ${k.toLowerCase()} %`)), equa: equaDi(g(r, `Prob. ${k.toLowerCase()} %`)) }))],
   [CARTELLINI]: ["Cartellini", "Calcio", (g, r) => ["Over", "Under"].filter((k) => g(r, k)).map((k) => {
     const prob = num(g(r, `Prob. ${k.toLowerCase()} %`)), quota = num(g(r, `Quota ${k[0]}${g(r, k).split(" ")[1]}`));
-    return { ...luogo(g, r), mercato: "Cartellini", selezione: g(r, k), prob, equa: equaDi(prob), quota: quota > 1 ? quota : null, valore: quota > 1 && prob > 0 ? Math.round((prob * quota - 100) * 10) / 10 : null };
+    return { ...luogo(g, r), mercato: "Cartellini", selezione: g(r, k), prob, equa: equaDi(prob), altra: quota > 1 ? null : altraQuota(g(r, "Altre quote"), k, g(r, k).split(" ")[1]), quota: quota > 1 ? quota : null, valore: quota > 1 && prob > 0 ? Math.round((prob * quota - 100) * 10) / 10 : null };
   })],
   basket_handicap: ["Basket: handicap e punti", "Basket", (g, r) => [
     { ...luogo(g, r), mercato: "Handicap", selezione: g(r, "Handicap"), prob: num(g(r, "Prob. handicap %")), equa: equaDi(g(r, "Prob. handicap %")),
@@ -255,7 +255,7 @@ function scelteDaAdattatore(sec, riga) {
     const quando = String(x.data || "").replace("T", " ");
     return { sport, quando, giorno: quando.slice(0, 10), ora: quando.slice(11, 16), lega: x.lega || "", partita: x.partita || coppia(x.casa, x.osp),
       mercato: mercatoUnico(x.mercato), selezione: x.selezione, quota: x.quota ?? null, prob: x.prob ?? null, equa: x.equa ?? null, valore: x.valore ?? null,
-      candidata: false, stato: "", inBolletta: "", posC: x.posC ?? null, posO: x.posO ?? null, fonti: [fonte] };
+      candidata: false, stato: "", inBolletta: "", posC: x.posC ?? null, posO: x.posO ?? null, fonti: [fonte], ...(x.altra ? { altra: x.altra } : {}) };
   });
 }
 

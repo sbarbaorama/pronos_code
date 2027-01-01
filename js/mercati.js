@@ -488,6 +488,11 @@ export function sezioneCorner(sections, traccia = null) {
 
 // I cartellini della VM hanno gia' i nomi delle partite di Betwin: cambiano le intestazioni delle quattro colonne di base.
 export const CARTELLINI = "calcio_cartellini";
+// Le quote degli altri bookmaker nelle linee che Bet365 non da' ("O2.5=1.23 Betano;U6.5=1.2 Betano"): quella di una linea, o null.
+export function altraQuota(cella, lato, linea) {
+  const m = String(cella ?? "").split(";").map((x) => /^([OU][\d.]+)=([\d.]+) (.+)$/.exec(x)).find((x) => x?.[1] === `${lato[0]}${linea}`);
+  return m && Number(m[2]) > 1 ? { quota: Number(m[2]), libro: m[3] } : null;
+}
 function conCartellini(s) {
   if (s.id !== CARTELLINI) return s;
   const i = s.colonne.indexOf("fixture_id"), senza = (l) => l.filter((_, k) => k !== i); // il numero della partita serve solo alla VM
