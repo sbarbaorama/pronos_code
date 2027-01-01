@@ -119,7 +119,7 @@ function tabella(sec, rows, sort) {
       <td class="due">${nomiPartita(r, `<small>${esc(nomeLega(r.lega))}</small>`)}</td>
       <td class="due"><b class="pick${sec.linea ? " una-riga" : ""}">${esc(r.selezione || "–")}</b>${segni({ ...r, consenso: 1 })}<small>${sec.linea ? (r.top ? BOLLO_TOP : "") : esc(r.mercato)}</small></td>
       <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td>
-      <td class="num quota">${sec.id === CARTELLINI ? quotaOEqua(r) : fmtN(r.quota)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
+      <td class="num quota">${quotaOEqua(r)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
       <td class="num">${r.consenso > 1 ? `<span class="cons" title="${esc(r.fonti.join(", "))}">${r.consenso}</span>` : "–"}</td>
       ${pos ? `<td class="num">${r.posC === null && r.posO === null ? "–" : `${posN(r.posC)} ${posN(r.posO)}`}</td>` : ""}${extra.map((c) => tdExtra(sec, riga, c)).join("")}
       <td class="act"><button type="button" class="icona freccia" data-az="dettaglio" data-k="${esc(k)}" aria-expanded="${aperta}" aria-label="${esc(`${aperta ? "Chiudi i dettagli" : "Dettagli"}: ${r.partita}`)}" title="Classifica delle due squadre e tutti i dati della riga">${ico("giu")}</button></td></tr>
@@ -222,7 +222,7 @@ function notaVoce(sec) {
   if (sec.id === CARTELLINI) return `Tutte le partite di Inghilterra e Scozia, dalla più probabile. ${top} Il giallo vale 1 e il rosso 2, come nella regola di Bet365. La quota è Bet365 dove Betwin l'ha scaricata, di solito una linea sola per partita. Dove manca c'è quella calcolata (100 / probabilità), con ≈ e «calc.»: è il minimo che Bet365 dovrebbe pagare perché convenga, non un prezzo che paga.`;
   const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker. Per 1-4 e 2-5 quante volte sono uscite si ricava dalle altre fasce salvate."
     : [SQUADRA, COMBO].includes(sec.id) ? " La quota è Bet365 dove Betwin l'ha scaricata; sotto la quota equa (100 / probabilità) non conviene." : "";
-  return `Tutte le partite con dati, dalla più probabile. ${top} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli.${quota} Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;
+  return `Tutte le partite con dati, dalla più probabile. ${top} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli.${quota}${sec.id === "calcio_multigol" ? "" : " Dove la quota Bet365 manca c'è quella calcolata (100 / probabilità), con ≈ e «calc.»."} Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;
 }
 
 // «62 partite in programma» nella fascia dello sport.

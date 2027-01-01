@@ -244,7 +244,7 @@ const q2 = (x) => x.toFixed(2).replace(".", ",");
 const giusta = (r) => Math.ceil(10000 / r.prob - 1e-9) / 100;
 function sullaQuota(r) {
   const g = giusta(r);
-  if (!(r.quota > 1)) return `Manca la quota del bookmaker: conviene solo da ${q2(g)} in su.`;
+  if (!(r.quota > 1)) return "Manca la quota del bookmaker: quella indicata è calcolata dalla probabilità, conviene giocare solo se ne trovi una più alta.";
   return r.quota >= g ? `La quota va bene: basta ${q2(g)}.` : `La quota è un po' bassa: quella giusta sarebbe ${q2(g)}, meglio puntare poco.`;
 }
 

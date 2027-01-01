@@ -73,7 +73,7 @@ test("consiglio: prima la strategia, poi il piu' solido, sotto il 60% nessuno", 
   assert.equal(scegli([scelta("1X2", "Leeds", 50, 1.8)], S).tipo, "debole");
   assert.equal(scegli([scelta("Risultato esatto", "1-0", 90, 1.1), scelta("Cartellini", "Over 2.5 cartellini", 90, null)], S), null);
   assert.equal(commento({ ...base, scelte: [u] }).consiglio.nota, "La quota è un po' bassa: quella giusta sarebbe 1,34, meglio puntare poco.");
-  assert.equal(commento({ ...base, scelte: [scelta("Multigol", "Multigol 1-3", 66.6, null)] }).consiglio.nota, "Manca la quota del bookmaker: conviene solo da 1,51 in su.");
+  assert.equal(commento({ ...base, scelte: [scelta("Multigol", "Multigol 1-3", 66.6, null)] }).consiglio.nota, "Manca la quota del bookmaker: quella indicata è calcolata dalla probabilità, conviene giocare solo se ne trovi una più alta.");
   const ng = scelta("Goal/No Goal", "No Goal", 54.8, 1.91);
   assert.equal(rischiosa([u, ng, scelta("Over/Under", "Over 2.5", 44, 2)], u), ng);
 });

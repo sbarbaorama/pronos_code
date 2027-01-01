@@ -588,6 +588,9 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
   .par-corpo{padding:16px 14px 18px}
 }
 /* classifiche sul telefono: tabella corta, campionato e forma sotto il nome */
+/* td.pt = i punti; .pt da solo e' la partita con i loghi (flex) e staccava la cella dalla riga */
+td.pt{display:table-cell}
+.cl-logo{display:flex;align-items:center;gap:8px;--m:24px}.cl-logo>span{min-width:0}
 .classifica td.cl-sq small{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
 .cl-ftel{display:block;margin-top:3px}.cl-ftel .f{min-width:16px;min-height:16px;line-height:16px;font-size:11px}
 @media (max-width:700px){.classifica{font-size:13px}.classifica td,.classifica th{padding:5px 5px}.classifica td.cl-sq{white-space:normal;overflow-wrap:anywhere}}
@@ -898,7 +901,7 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 /* telefoni stretti: spazio per la parola «Cerca» */
 @media (max-width:379px){.top{gap:4px;padding:0 8px}.stato{left:8px}.top .marchio h1{font-size:16px}.top .icona,.top .leghe-btn{padding-inline:7px;min-width:0}.cerca-box input{padding:6px 6px}}
 /* Meteo previsto delle partite di calcio */
-.meteo .ico{width:14px;height:14px}.meteo-avv{color:var(--med);background:var(--med-bg);border-radius:3px;padding:0 5px;font-weight:600}
+.meteo .ico{width:20px;height:20px;vertical-align:-.35em}.meteo-sc .ico{width:28px;height:28px;vertical-align:-.5em}.meteo-avv{color:var(--med);background:var(--med-bg);border-radius:3px;padding:0 5px;font-weight:600}
 .tutte-tab td.due small.meteo{white-space:normal;overflow:visible}
 .tutte-sc small.meteo{display:block}.meteo-sc{margin:2px 0}.nota a{color:inherit}
 .mt-lista{display:grid;border:1px solid var(--line);border-radius:3px;background:var(--card);margin:12px 0}

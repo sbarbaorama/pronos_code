@@ -22,7 +22,7 @@ test("meteo: assente per la partita (null) o non ancora mandato dalla VM (undefi
 
 test("meteo: codici del tempo", () => {
   assert.deepEqual([0, 2, 3, 45, 53, 63, 75, 81, 86, 96].map((c) => cielo(c).icona),
-    ["sole", "nuvole", "nuvole", "nebbia", "pioggia", "pioggia", "neve", "pioggia", "neve", "temporale"]);
+    ["sole", "poco", "nuvole", "nebbia", "pioggia", "pioggia", "neve", "pioggia", "neve", "temporale"]);
   assert.equal(cielo(""), null);
 });
 

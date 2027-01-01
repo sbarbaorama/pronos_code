@@ -11,7 +11,7 @@ import { daSeguireOggi } from "./live.js";
 import { barra, attiva } from "./strategia.js";
 import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
-import { loghi, logoSquadra, rigaClassifica, formaHtml, pallone } from "./squadre.js";
+import { loghi, logoSquadra, nomeConLogo, rigaClassifica, formaHtml, pallone } from "./squadre.js";
 import { SPORT_MENU } from "../menu.js";
 import { SPORT as CODICI } from "../alias.js";
 import { dellaVm } from "../tutte.js";
@@ -134,7 +134,8 @@ function tabellaLega({ lega, sport }, evidenzia) {
     const v = cella(r, c) ?? "";
     if (c === "Forma") return `<td>${formaHtml(v)}</td>`;
     if (c === "Pos") return `<td class="num"><b class="pos-n">${esc(v)}</b></td>`;
-    return `<td class="${num(c) ? "num" : ""}${c === "Squadra" ? " sq" : ""}${c === "Pt" ? " pt" : ""}">${esc(v)}</td>`;
+    if (c === "Squadra") return `<td class="sq">${nomeConLogo(sport, v, lega.lega)}</td>`;
+    return `<td class="${num(c) ? "num" : ""}${c === "Pt" ? " pt" : ""}">${esc(v)}</td>`;
   };
   return `<div class="tabella-box"><table class="griglia cla-tab"><thead><tr>${cols.map((c) => `<th class="${num(c) ? "num" : ""}">${esc(c)}</th>`).join("")}</tr></thead>
     <tbody>${lega.righe.map((r) => `<tr class="${evidenzia.includes(r) ? "evid" : ""}">${cols.map((c) => td(r, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -175,7 +176,7 @@ function commentoHtml(p, tt) {
   const c = commento({ sport, partita: p.partita, cl: { c: rigaClassifica(p, casa), o: osp ? rigaClassifica(p, osp) : null }, v: r?.v, scarto: r?.extra?.["Scarto previsto"], meteo: r?.meteo,
     forma: trovaForma(state.feed?.sezioni?.forma, sport, p.quando, casa, osp), scelte: p.scelte.length ? p.scelte : [(r?.vinc || r?.pron)?.scelta].filter(Boolean), strategia: attiva() });
   if (!c) return "";
-  const k = c.consiglio, dati = (s) => `${fmtPct(s.prob)}${s.quota > 1 ? `, quota ${fmtN(s.quota)}` : ""}`;
+  const k = c.consiglio, dati = (s) => `${fmtPct(s.prob)}, quota ${quotaOEqua(s)}`;
   const voce = (et, x, cls = "") => `<label class="cm-voce ${cls}">${spunta(x.scelta)}<span><span class="et">${et}</span><b class="pick">${esc(x.nome)}</b> <span class="cm-q">${dati(x.scelta)}</span>${x.nota ? `<small>${esc(x.nota)}${x.tipo === "strategia" ? ` Rispetta la tua strategia «${esc(attiva().nome)}».` : ""}</small>` : ""}</span></label>`;
   return `<h4>Il commento</h4><div class="commento">${c.gruppi.map((g) => `<p>${esc(g.join(" "))}</p>`).join("")}
     ${!k ? "" : k.tipo === "debole" ? `<p class="cm-no"><b>Nessun consiglio:</b> la scelta più probabile, ${esc(k.nome)}, arriva solo al ${fmtPct(k.scelta.prob)}.</p>` : voce("Consiglio", k, "primo")}${c.rischiosa ? voce("Più rischioso", c.rischiosa) : ""}</div>`;

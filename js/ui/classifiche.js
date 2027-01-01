@@ -4,6 +4,7 @@ import { tabella, squadreSenzaPosizione, ordinaLeghe } from "../classifiche.js";
 import { salvaAlias, chiaveAlias, norm, pulisciLega } from "../alias.js";
 import { messaggioErrore } from "../repo.js";
 import { legaClassifica } from "../bandiere.js";
+import { nomeConLogo } from "./squadre.js";
 
 const VISTE = [["tutto", "Tutto"], ["totale", "Totale"], ["casa", "Casa"], ["fuori", "Trasferta"]];
 const SPORT = [["calcio", "Calcio"], ["basket", "NBA"], ["volley", "Pallavolo"]];
@@ -14,7 +15,7 @@ const zona = (pos, n) => (pos <= 4 ? " alta" : n >= 10 && pos > n - 3 ? " bassa"
 const formaBox = (v) => `<span class="forma-box">${[...String(v).toUpperCase().replace(/[^WDL]/g, "")].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span>`;
 const forma = (v) => `<td class="cl-f">${formaBox(v)}</td>`;
 // Sul telefono una tabella corta che sta nello schermo: Pos, Squadra (con campionato e forma sotto) e poche cifre.
-const squadraTel = (nome, lega, f) => `<td class="cl-sq">${esc(nome)}${lega ? `<small>${esc(lega)}</small>` : ""}${f ? `<span class="cl-ftel">${formaBox(f)}</span>` : ""}</td>`;
+const squadraTel = (sport, nome, campionato, lega, f) => `<td class="cl-sq">${nomeConLogo(sport, nome, campionato, `${lega ? `<small>${esc(lega)}</small>` : ""}${f ? `<span class="cl-ftel">${formaBox(f)}</span>` : ""}`)}</td>`;
 function compatta(intest, righe) {
   return { html: `<thead><tr>${intest.map(([t, c]) => `<th class="${c}">${esc(t)}</th>`).join("")}</tr></thead><tbody>${righe.join("")}</tbody>` };
 }
@@ -33,16 +34,16 @@ const aggiornata = (leghe) => {
 function calcio(leghe, q) {
   const { vista } = state.cl, base = vista === "tutto" ? "totale" : vista;
   const scelte = q ? leghe : leghe.filter((l) => l.id === state.cl.lega);
-  const righe = scelte.flatMap((l) => tabella(l, base).filter((r) => !q || r.squadra.toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ ...r, lega: legaClassifica(l), n: l.righe.length, n_: r.n })));
+  const righe = scelte.flatMap((l) => tabella(l, base).filter((r) => !q || r.squadra.toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ ...r, lega: legaClassifica(l), campionato: l.lega, n: l.righe.length, n_: r.n })));
   const notaBase = (base !== "totale" ? `Solo i risultati ${base === "casa" ? "in casa" : "in trasferta"}: 3 punti per vittoria, 1 per pareggio. ` : "") + "Verde: prime quattro. Rosso: ultime tre. Forma: ultima partita a destra." + aggiornata(scelte);
   if (telefono()) {
     const t = compatta([["Pos", "cl-n"], ["Squadra", "cl-sq"], ["Pt", "cl-n"], ["G", "cl-n"], ["V-N-P", "cl-n"], ["DR", "cl-n"]],
-      righe.map((r) => `<tr><td class="cl-n cl-pos${zona(r.pos, r.n)}">${r.pos}</td>${squadraTel(r.squadra, q ? r.lega : "", r.forma)}<td class="cl-n pt">${r.pt}</td><td class="cl-n">${r.g}</td><td class="cl-n">${r.v}-${r.n_}-${r.p}</td><td class="cl-n">${sgn(r.dr)}</td></tr>`));
+      righe.map((r) => `<tr><td class="cl-n cl-pos${zona(r.pos, r.n)}">${r.pos}</td>${squadraTel("calcio", r.squadra, r.campionato, q ? r.lega : "", r.forma)}<td class="cl-n pt">${r.pt}</td><td class="cl-n">${r.g}</td><td class="cl-n">${r.v}-${r.n_}-${r.p}</td><td class="cl-n">${sgn(r.dr)}</td></tr>`));
     return { n: righe.length, html: t.html, nota: `${notaBase} Gol fatti e subiti, casa e fuori: sul computer o nella scheda di una partita.` };
   }
   const blocco = (b) => ["g", "v", "n", "p", "gf", "gs"].map((k) => `<td class="cl-n">${b[k]}</td>`).join("");
   const tot = (r) => ({ g: r.g, v: r.v, n: r.n_, p: r.p, gf: r.gf, gs: r.gs });
-  const prime = (r) => `<td class="cl-n cl-pos${zona(r.pos, r.n)}">${r.pos}</td><td class="cl-sq">${esc(r.squadra)}</td>${q ? `<td class="cl-l">${esc(r.lega)}</td>` : ""}<td class="cl-n pt">${r.pt}</td>`;
+  const prime = (r) => `<td class="cl-n cl-pos${zona(r.pos, r.n)}">${r.pos}</td><td class="cl-sq">${nomeConLogo("calcio", r.squadra, r.campionato)}</td>${q ? `<td class="cl-l">${esc(r.lega)}</td>` : ""}<td class="cl-n pt">${r.pt}</td>`;
   const sub = ["G", "V", "N", "P", "GF", "GS"].map((x) => `<th class="cl-n">${x}</th>`).join("");
   const lega = (rs) => (q ? `<th class="cl-l"${rs}>Lega</th>` : "");
   const head = vista === "tutto"
@@ -55,15 +56,15 @@ function calcio(leghe, q) {
 function generica(leghe, sport, q) {
   const scelte = q ? leghe : leghe.filter((l) => l.id === state.cl[`cl_${sport}`]), colonne = leghe[0].colonne;
   const classe = (c) => (c === "Squadra" ? "cl-sq" : c === "Forma" ? "cl-f" : "cl-n");
-  const righe = scelte.flatMap((l) => { const si = l.colonne.indexOf("Squadra"); return l.righe.filter((r) => !q || String(r[si]).toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ lega: legaClassifica(l), r, cols: l.colonne, n: l.righe.length })); });
-  const cella = (c, v, n) => (c === "Forma" ? forma(v) : `<td class="${classe(c)}${c === "Pos" ? ` cl-pos${zona(Number(v), n)}` : ""}">${esc(v)}</td>`);
+  const righe = scelte.flatMap((l) => { const si = l.colonne.indexOf("Squadra"); return l.righe.filter((r) => !q || String(r[si]).toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ lega: legaClassifica(l), campionato: l.lega, r, cols: l.colonne, n: l.righe.length })); });
+  const cella = (c, v, n, campionato) => (c === "Forma" ? forma(v) : c === "Squadra" ? `<td class="cl-sq">${nomeConLogo(sport, v, campionato)}</td>` : `<td class="${classe(c)}${c === "Pos" ? ` cl-pos${zona(Number(v), n)}` : ""}">${esc(v)}</td>`);
   const head = `<tr>${colonne.map((c) => `<th class="${classe(c)}">${esc(c)}</th>${q && c === "Squadra" ? '<th class="cl-l">Lega</th>' : ""}`).join("")}</tr>`;
-  const body = righe.map(({ lega, r, cols, n }) => `<tr>${cols.map((c, i) => cella(c, r[i], n) + (q && c === "Squadra" ? `<td class="cl-l">${esc(lega)}</td>` : "")).join("")}</tr>`).join("");
+  const body = righe.map(({ lega, campionato, r, cols, n }) => `<tr>${cols.map((c, i) => cella(c, r[i], n, campionato) + (q && c === "Squadra" ? `<td class="cl-l">${esc(lega)}</td>` : "")).join("")}</tr>`).join("");
   if (telefono()) {
     const g = (x, c) => x.r[x.cols.indexOf(c)] ?? "", ha = (c) => colonne.includes(c);
     const cifre = [...["Pt", "G"].filter(ha).map((c) => [c, (x) => g(x, c)]), ...(ha("V") && ha("P") ? [["V-P", (x) => `${g(x, "V")}-${g(x, "P")}`]] : []), ...(ha("% V") ? [["% V", (x) => g(x, "% V")]] : [])];
     const t = compatta([["Pos", "cl-n"], ["Squadra", "cl-sq"], ...cifre.map(([c]) => [c, "cl-n"])],
-      righe.map((x) => `<tr><td class="cl-n cl-pos${zona(Number(g(x, "Pos")), x.n)}">${esc(g(x, "Pos"))}</td>${squadraTel(g(x, "Squadra"), q ? x.lega : "", g(x, "Forma"))}${cifre.map(([c, f]) => `<td class="cl-n${c === "Pt" ? " pt" : ""}">${esc(f(x))}</td>`).join("")}</tr>`));
+      righe.map((x) => `<tr><td class="cl-n cl-pos${zona(Number(g(x, "Pos")), x.n)}">${esc(g(x, "Pos"))}</td>${squadraTel(sport, g(x, "Squadra"), x.campionato, q ? x.lega : "", g(x, "Forma"))}${cifre.map(([c, f]) => `<td class="cl-n${c === "Pt" ? " pt" : ""}">${esc(f(x))}</td>`).join("")}</tr>`));
     return { n: righe.length, html: t.html, nota: `Casa, fuori e le altre colonne: sul computer o nella scheda di una partita.${aggiornata(scelte)}` };
   }
   const nota = (sport === "basket" ? "Calcolata dai risultati della regular season. Casa e Fuori sono vinte-perse; PF, PS e Diff sono medie a partita. Forma: ultima partita a destra."
