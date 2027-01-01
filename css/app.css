@@ -635,6 +635,11 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 .mercato .schede{border-top:1px solid var(--line)}
 .mercato .sc-n{font-family:var(--stretto);font-size:15px;align-items:baseline}
 .par-tutte .tutte-pron:first-child{margin-top:0}
+.stat{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}.stat th,.stat td{padding:7px 4px;border-bottom:1px solid var(--line2);text-align:right;vertical-align:middle}.stat th{white-space:normal;overflow-wrap:anywhere}.stat th:first-child{width:32%;text-align:left;font-weight:400}.stat tbody :is(th,td),.stat tbody tr:nth-child(even) :is(th,td){background:none}.stat tbody tr:last-child :is(th,td){border-bottom:0}.stat td{white-space:nowrap}
+.stat thead th{font-weight:700}.stat small{display:block;font-weight:400;color:var(--muted)}.stat td{font:700 15px var(--stretto)}.stat td.muted{font-weight:400}
+.commento{display:flex;flex-direction:column;gap:10px}.commento p{margin:0;line-height:1.5;max-width:70ch}
+.cm-voce{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;cursor:pointer}
+.cm-voce.primo{border-color:var(--filo);border-width:2px}.cm-voce input{margin-top:3px}.cm-voce .et{display:block}.cm-voce small{display:block;margin-top:2px}.cm-q{white-space:nowrap}
 #par-corpo details.altro{border-bottom:1px solid var(--line2)}#par-corpo details.altro summary{padding:9px 0;font-size:13px;color:var(--ink);font-weight:600}
 #par-corpo details.altro .numeri{margin-bottom:10px}
 

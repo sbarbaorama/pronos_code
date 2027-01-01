@@ -15,6 +15,9 @@ import { loghi, logoSquadra, rigaClassifica, formaHtml, pallone } from "./squadr
 import { SPORT_MENU } from "../menu.js";
 import { SPORT as CODICI } from "../alias.js";
 import { dellaVm } from "../tutte.js";
+import { commento, trovaForma } from "../commento.js";
+import { statistiche } from "../statistiche.js";
+import { CORNER_SQUADRE } from "../mercati.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI, perMercato, perTipo } from "../storico.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
 state.bollino = load("pronos.bollino", "");
@@ -166,6 +169,30 @@ function partitaAperta() {
   return t && { ref: aperta, partita: t.r.partita, lega: t.r.lega, sport: SPORT_TUTTE[t.sport], quando: t.r.quando, giorno: t.r.giorno, scelte: [] };
 }
 
+// Il commento e il consiglio, sotto il meteo.
+function commentoHtml(p, tt) {
+  const sport = CODICI[String(p.sport).toLowerCase()], [casa, osp] = p.partita.split(" - ").map((x) => x.trim()), r = tt?.r;
+  const c = commento({ sport, partita: p.partita, cl: { c: rigaClassifica(p, casa), o: osp ? rigaClassifica(p, osp) : null }, v: r?.v, scarto: r?.extra?.["Scarto previsto"], meteo: r?.meteo,
+    forma: trovaForma(state.feed?.sezioni?.forma, sport, p.quando, casa, osp), scelte: p.scelte.length ? p.scelte : [(r?.vinc || r?.pron)?.scelta].filter(Boolean), strategia: attiva() });
+  if (!c) return "";
+  const k = c.consiglio, dati = (s) => `${fmtPct(s.prob)}${s.quota > 1 ? `, quota ${fmtN(s.quota)}` : ""}`;
+  const voce = (et, x, cls = "") => `<label class="cm-voce ${cls}">${spunta(x.scelta)}<span><span class="et">${et}</span><b class="pick">${esc(x.nome)}</b> <span class="cm-q">${dati(x.scelta)}</span>${x.nota ? `<small>${esc(x.nota)}${x.tipo === "strategia" ? ` Rispetta la tua strategia «${esc(attiva().nome)}».` : ""}</small>` : ""}</span></label>`;
+  return `<h4>Il commento</h4><div class="commento">${c.gruppi.map((g) => `<p>${esc(g.join(" "))}</p>`).join("")}
+    ${!k ? "" : k.tipo === "debole" ? `<p class="cm-no"><b>Nessun consiglio:</b> la scelta più probabile, ${esc(k.nome)}, arriva solo al ${fmtPct(k.scelta.prob)}.</p>` : voce("Consiglio", k, "primo")}${c.rischiosa ? voce("Più rischioso", c.rischiosa) : ""}</div>`;
+}
+
+// Le statistiche della stagione (calcio), dopo il commento. I corner vengono dalla sezione Corner, se ha la partita con gli stessi nomi.
+function statisticheHtml(p) {
+  if (CODICI[String(p.sport).toLowerCase()] !== "calcio") return "";
+  const [casa, osp] = p.partita.split(" - ").map((x) => x.trim()), z = state.feed?.sezioni?.calcio_corner, c = z?.colonne || [], di = (r, k) => String(r[c.indexOf(k)] ?? "");
+  const r = (z?.righe || []).find((x) => di(x, "home") === casa && di(x, "away") === osp && di(x, "date").slice(0, 10) === String(p.quando).slice(0, 10)), v = r ? CORNER_SQUADRE.map((k) => di(r, k)) : [];
+  const s = statistiche(trovaForma(state.feed?.sezioni?.forma, "calcio", p.quando, casa, osp), v.length && v.every(Boolean) ? { casa: v.slice(0, 2), osp: v.slice(2) } : null);
+  if (!s) return "";
+  return `<h4>Statistiche</h4><table class="stat"><thead><tr><th></th><th scope="col">${esc(casa)}<small>in casa, ${s.casa} partite</small></th><th scope="col">${esc(osp)}<small>fuori, ${s.osp} partite</small></th><th scope="col">Media<small>campionato</small></th></tr></thead>
+    <tbody>${s.righe.map((x) => `<tr><th scope="row">${esc(x.voce)}</th><td>${x.casa}</td><td>${x.osp}</td><td class="muted">${x.lega || "–"}</td></tr>`).join("")}</tbody></table>
+    <p class="aiuto">Partite di campionato di questa stagione. Dove la media ha due numeri, il primo è di chi gioca in casa. I punti nelle ultime 8 e i corner (ultime 15) contano le partite in casa e fuori. Non cambiano i pronostici.</p>`;
+}
+
 export function renderPartita() {
   const d = $("dlg-partita");
   if (!aperta) return;
@@ -199,6 +226,8 @@ export function renderPartita() {
   $("par-corpo").innerHTML = `<div class="s">${ICONE[p.sport] || ""} ${quandoLive(p)} · ${esc(nomeLega(p.lega))} ${stella("leghe", p.lega)}</div><h3 id="par-titolo">${esc(p.partita)}</h3>
     <div class="squadre">${sq(casa)}${osp ? sq(osp) : ""}</div>${bottoniCl}
     ${tt?.meteo ? `<h4>Meteo previsto</h4>${tt.meteo}` : ""}
+    ${commentoHtml(p, tt)}
+    ${statisticheHtml(p)}
     ${numeri ? `<h4>I numeri del modello</h4>${numeri}` : ""}
     ${tt?.pron ? `<h4>Il pronostico di «Tutte le partite»</h4><div class="par-tutte">${tt.pron}</div>` : ""}
     <h4>Mercati <small>${plur(p.scelte.length, "scelta", "scelte")}</small></h4>${mercati || vuoto("Nessun pronostico delle sezioni su questa partita.")}

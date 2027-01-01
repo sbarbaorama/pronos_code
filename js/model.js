@@ -103,6 +103,8 @@ export function statoDati(feed, adesso = new Date()) {
 
 // Sezioni tolte dall'app (un feed vecchio puo' ancora contenerle).
 const DISMESSE = ["calcio_modello_book", "calcio_1x2"];
+// Non e' un elenco di pronostici: la legge la scheda della partita (js/commento.js).
+const DATI = ["forma"];
 const IDENT = ["date", "Date", "Data", "home_team", "away_team", "Home", "Away", "Casa", "Ospite", "game", "pick", "market"];
 
 // La stessa partita (data + squadre) compare una volta sola, nella posizione della prima e con i valori dell'ultima.
@@ -119,7 +121,7 @@ export function buildSections(feed, pron) {
   const out = [];
   const giorni = feed?.giorni || [];
   for (const [id, s] of Object.entries(feed?.sezioni || {})) {
-    if (DISMESSE.includes(id)) continue;
+    if (DISMESSE.includes(id) || DATI.includes(id)) continue;
     out.push({ id, ...s, righe: dedupe(s.colonne || [], s.righe || []), gambe: null });
   }
   const prog = pron?.progetti || {};
