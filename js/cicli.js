@@ -81,6 +81,23 @@ export function gradini({ base, passi, quota: q }) {
   return Array.from({ length: passi }, (_, i) => ({ n: i + 1, punti: base * q ** i, incassi: base * q ** (i + 1), riesce: q ** -(i + 1) }));
 }
 
+// Gli altri cicli passo per passo quando si continua a perdere: quanto si punta, quanto torna se si vince li', l'utile del ciclo a quel punto
+// e la probabilita' di arrivarci (tutte perse prima, 1 - 1/q l'una). fine = dove si ferma, null se regge piu' di MAX_RIGHE perdite.
+// Anche con la quota fuori da minima e massima; null se manca un numero.
+const MAX_RIGHE = 20;
+export function gradiniPersi(p) {
+  const q = p.quota;
+  if (p.ciclo === "ladder" || !(q > 1) || controllaCiclo({ ...p, qMin: q, qMax: q })) return null;
+  const righe = [];
+  let s = inizio(p);
+  while (!s.stato && righe.length < MAX_RIGHE) {
+    const e = puntataCiclo(p, s);
+    righe.push({ n: righe.length + 1, punti: e, incassi: e * q, utile: s.utile + e * (q - 1), arrivi: (1 - 1 / q) ** righe.length });
+    s = avanza(p, s, e, -e);
+  }
+  return { righe, spesi: -s.utile, fine: s.stato ? s : null };
+}
+
 // Lo stesso ciclo a quote diverse, per scegliere. Il conto e' lungo: si ricorda l'ultimo.
 export const QUOTE = [1.5, 1.7, 1.85, 2, 2.2];
 let nota = { chiave: "", righe: [] };

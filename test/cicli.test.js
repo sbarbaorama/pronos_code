@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo, perQuota, quoteCiclo, gradini } from "../js/cicli.js";
+import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo, perQuota, quoteCiclo, gradini, gradiniPersi } from "../js/cicli.js";
 import { BASE, BASE_CICLO, nuovoPiano, conto, controlla, nuovaGiocata, conGiocata, conEsito, riapri, prossima, nomeLibero, nomeBase, regole, avvisi } from "../js/masaniello.js";
 
 const ciclo = (x) => ({ ...BASE, ...BASE_CICLO, tipo: "ciclo", ...x });
@@ -79,4 +79,13 @@ test("Scalata: nessun avviso sulla puntata, che e' sempre tutto l'incasso; negli
   const p = nuovoPiano(ciclo({ ciclo: "ladder", cassa: 5, base: 5 }), "S"), f = nuovoPiano(ciclo({ ciclo: "fibonacci", cassa: 5, base: 5 }), "F");
   assert.deepEqual(avvisi(p, conto(p), 5), []); assert.equal(avvisi(f, conto(f), 5).length, 1);
   const persa = gioca(p, "lost"); assert.equal(avvisi(persa, conto(persa)).length, 1); // quello sulla perdita resta
+});
+test("gli altri cicli step per step, se si continua a perdere", () => {
+  const p = ciclo({ ciclo: "fibonacci", base: 5, tetto: 40, quota: 2 }), g = gradiniPersi(p);
+  assert.deepEqual(g.righe.map((x) => [x.punti, x.incassi, x.utile]), [[5, 10, 5], [5, 10, 0], [10, 20, 0], [15, 30, -5], [25, 50, -10], [40, 80, -20]]);
+  assert.deepEqual([g.righe[3].arrivi, g.spesi, g.fine.motivo, g.fine.mancata], [0.125, 100, "tetto", 65]);
+  for (const c of ["fibonacci", "dalembert", "labouchere"]) { const x = ciclo({ ciclo: c, tetto: 0 }); assert.deepEqual(gradiniPersi(x).righe.map((r) => r.punti), sePerdiSempre(x)); assert.equal(gradiniPersi(x).fine.motivo, "cassa"); }
+  const lungo = gradiniPersi({ ...p, ciclo: "dalembert", cassa: 1000, base: 0.05 }); assert.deepEqual([lungo.righe.length, lungo.fine], [20, null]);
+  assert.ok(gradiniPersi({ ...p, quota: 1.5 })); // fuori da minima e massima
+  for (const x of [{ ciclo: "ladder" }, { base: null }, { quota: null }, { target: 0 }, { ciclo: "labouchere", seq: "" }]) assert.equal(gradiniPersi({ ...p, ...x }), null);
 });
