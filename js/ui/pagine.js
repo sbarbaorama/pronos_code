@@ -178,8 +178,8 @@ function commentoHtml(p, tt) {
   if (!c) return "";
   const k = c.consiglio, dati = (s) => `${fmtPct(s.prob)}, quota ${quotaOEqua(s)}`;
   const voce = (et, x, cls = "") => `<label class="cm-voce ${cls}">${spunta(x.scelta)}<span><span class="et">${et}</span><b class="pick">${esc(x.nome)}</b> <span class="cm-q">${dati(x.scelta)}</span>${x.nota ? `<small>${esc(x.nota)}${x.tipo === "strategia" ? ` Rispetta la tua strategia «${esc(attiva().nome)}».` : ""}</small>` : ""}</span></label>`;
-  return `<h4>Il commento</h4><div class="commento">${c.gruppi.map((g) => `<p>${esc(g.join(" "))}</p>`).join("")}
-    ${!k ? "" : k.tipo === "debole" ? `<p class="cm-no"><b>Nessun consiglio:</b> la scelta più probabile, ${esc(k.nome)}, arriva solo al ${fmtPct(k.scelta.prob)}.</p>` : voce("Consiglio", k, "primo")}${c.rischiosa ? voce("Più rischioso", c.rischiosa) : ""}</div>`;
+  return `<h4>Il commento</h4><div class="commento">${!k ? "" : k.tipo === "debole" ? `<p class="cm-no"><b>Nessun consiglio:</b> la scelta più probabile, ${esc(k.nome)}, arriva solo al ${fmtPct(k.scelta.prob)}.</p>` : voce("Consiglio", k, "primo")}${c.rischiosa ? voce("Più rischioso", c.rischiosa) : ""}
+    ${c.gruppi.map((g) => `<p><b class="cm-tit">${esc(g.titolo)}</b>${esc(g.frasi.join(" "))}</p>`).join("")}${c.misure ? `<p class="aiuto">${esc(c.misure)}</p>` : ""}</div>`;
 }
 
 // Il grafico del profilo: due poligoni su 8 raggi, dal centro (ultima del campionato) al bordo (prima); il cerchio tratteggiato e' la meta'.

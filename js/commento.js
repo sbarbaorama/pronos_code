@@ -1,14 +1,12 @@
 // Commento di una partita, nella sua scheda: poche frasi scritte dai dati che l'app ha gia' (classifiche, probabilita', meteo) e dalla sezione
-// "forma" della VM (ultime partite, precedenti, assenti, marcatori: betting_max/core/forma.py), e un consiglio. Ogni numero viene dai dati; quello che
-// non c'e' non si scrive. Non cambia i pronostici.
+// "forma" della VM (ultime partite, precedenti, assenti, marcatori: betting_max/core/forma.py), la spiegazione di che cosa vogliono dire
+// (js/analisi.js) e un consiglio. Ogni numero viene dai dati; quello che non c'e' non si scrive. Non cambia i pronostici.
 import { parole } from "./abbina.js";
 import { consigli } from "./strategia.js";
 import { inProva } from "./tipi.js";
+import { it, conta, unisci, bilancio as fatti, spiega, sfida, gol as golPartita, sostegno, fonte } from "./analisi.js";
 
 const num = (v) => { const s = String(v ?? "").trim().replace(",", "."); const n = Number(s); return s !== "" && Number.isFinite(n) ? n : null; };
-const it = (x, d = 1) => x.toFixed(d).replace(".", ",").replace(/,0$/, "");
-const conta = (n, uno, tanti) => `${n} ${n === 1 ? uno : tanti}`;
-const unisci = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} ${/^è/.test(l.at(-1)) ? "ed" : "e"} ${l.at(-1)}`);
 // "D. Calvert-Lewin" -> "Calvert-Lewin"; i nomi interi restano interi.
 const cognome = (s) => s.replace(/^\p{L}\. /u, "");
 const minuscolo = (s) => String(s ?? "").trim().toLowerCase();
@@ -22,6 +20,10 @@ const leggiAssenti = (t) => String(t || "").split(";").map((x) => /^(.*) \(([^()
 // "Nome 15.1; Nome 14.9" -> [{nome, n}]: punti a partita nella NBA, probabilita' di segnare (%) nel calcio.
 const leggiMarcatori = (t) => String(t || "").split(";").map((x) => /^(.+) (\d+(?:\.\d+)?)$/.exec(x.trim())).filter(Boolean).map((m) => ({ nome: cognome(m[1]), n: Number(m[2]) }));
 
+// "=;2-1;0-3" -> i risultati dell'anno scorso dal piu' vecchio; "~" davanti = in un altro campionato.
+const leggiScorsa = (t) => { const [segno, ...l] = String(t || "").split(";"); return l.length ? { stesso: segno === "=", gare: l.map((x) => { const [fatti, subiti] = x.split("-").map(Number); return { fatti, subiti }; }) } : null; };
+const leggiAlte = (t) => { const m = /^(\d+)-(\d+)-(\d+)$/.exec(t || ""); return m && { v: Number(m[1]), n: Number(m[2]), p: Number(m[3]) }; };
+
 // La riga di "forma" della partita: stessi nomi o, con i nomi scritti in un altro modo, stessa ora e stessa prima parola delle squadre.
 export function trovaForma(sec, sport, quando, casa, osp) {
   const c = sec?.colonne || [], i = Object.fromEntries(c.map((k, j) => [k, j])), ora = String(quando ?? "").replace("T", " ").slice(0, 16);
@@ -31,7 +33,8 @@ export function trovaForma(sec, sport, quando, casa, osp) {
   let r = righe.find((x) => minuscolo(x[i.Casa]) === minuscolo(casa) && minuscolo(x[i.Ospite]) === minuscolo(osp));
   if (!r) { const l = larghe(); r = l.length === 1 ? l[0] : null; }
   if (!r) return null;
-  const lato = (x) => ({ giocate: num(r[i[`Giocate ${x}`]]) ?? 0, ultime: leggiUltime(r[i[`Ultime ${x}`]]), assenti: leggiAssenti(r[i[`Assenti ${x}`]]), marcatori: leggiMarcatori(r[i[`Marcatori ${x}`]]) });
+  const lato = (x) => ({ giocate: num(r[i[`Giocate ${x}`]]) ?? 0, ultime: leggiUltime(r[i[`Ultime ${x}`]]), assenti: leggiAssenti(r[i[`Assenti ${x}`]]), marcatori: leggiMarcatori(r[i[`Marcatori ${x}`]]),
+    scorsa: leggiScorsa(r[i[`Anno scorso ${x}`]]), alte: leggiAlte(r[i[`Con le migliori ${x}`]]) });
   const valore = /^(\d+)-(\d+)$/.exec(r[i["Valore rose"]] || "");
   const profilo = (x) => { const v = String(r[i[`Profilo ${x}`]] || "").split(";").filter(Boolean).map(Number); return v.length === 8 ? v : null; };
   const ieri = minuscolo(r[i.Ieri]).split(", ");
@@ -50,7 +53,6 @@ function squadraCl(sport, lega, riga) {
 // --- cosa dire di una squadra ------------------------------------------------------------------------
 // Ogni fatto: [peso, tema, testo]; il testo segue il nome della squadra o «in casa» / «in trasferta». Di ogni tema si dice una cosa sola.
 const MIN_PARTITE = 4;
-const fatti = (v, n, p) => unisci([v && conta(v, "vittoria", "vittorie"), n && conta(n, "pareggio", "pareggi"), p && conta(p, "sconfitta", "sconfitte")].filter(Boolean));
 
 function risultati(b) {
   if (!b || b.g < MIN_PARTITE) return [];
@@ -165,12 +167,12 @@ function precedenti(l, casa, osp) {
   return `Ultimi ${l.length} precedenti: ${chi}; l'ultimo (${giorno(u.data)}) è finito ${ultimo}.`;
 }
 
+const incerta = (v) => (v?.p1 != null && v?.p2 != null && Math.max(v.p1, v.p2) < 45 ? "Partita equilibrata: nessuna delle due arriva al 45% di vittoria." : "");
 function attese(sport, v, casa, osp, scarto) {
   if (sport === "calcio") {
     if (v?.xgC == null || v?.xgO == null) return "";
-    const t = v.xgC + v.xgO, quanti = t <= 2.3 ? "pochi gol, " : t >= 3.2 ? "molti gol, " : "", p = [v.p1, v.p2];
-    const incerta = p.every((x) => x != null) && Math.max(...p) < 45 ? ` Partita equilibrata: nessuna delle due arriva al 45% di vittoria.` : "";
-    return `Il modello si aspetta ${quanti}circa ${it(t)}${quanti ? "" : " gol"} in tutto.${incerta}`;
+    const t = v.xgC + v.xgO, quanti = t <= 2.3 ? "pochi gol, " : t >= 3.2 ? "molti gol, " : "";
+    return `Il modello si aspetta ${quanti}circa ${it(t)}${quanti ? "" : " gol"} in tutto.`;
   }
   if (sport === "basket") {
     const s = num(scarto), chi = s > 0 ? casa : osp;
@@ -249,17 +251,29 @@ function sullaQuota(r) {
 }
 
 // d = {sport, partita, cl: {c, o} = {lega, riga} o null, v = numeri di "Tutte le partite", scarto, forma (trovaForma), meteo, scelte, strategia}.
-// Torna {frasi: [...], gruppi: le stesse frasi divise in capoversi, consiglio: {tipo, scelta, nome, nota} | null, rischiosa: {scelta, nome} | null}; null se non c'e' niente da dire.
+// Torna {frasi: [...], gruppi: le stesse frasi divise per argomento, [{titolo, frasi}], misure: da dove vengono le «volte su 100», consiglio: {tipo, scelta, nome, nota} | null, rischiosa: {scelta, nome} | null}; null se non c'e' niente da dire.
 export function commento(d) {
   const [casa, osp] = String(d.partita).split(" - ").map((x) => x.trim()), f = d.forma;
   if (!osp) return null;
   // NBA: il nome intero solo la prima volta, poi «Pistons»
   const [c1, o1] = d.sport === "basket" ? [casa, osp].map((s) => s.split(" ").at(-1)) : [casa, osp];
-  const gruppi = [[squadra(d.sport, casa, d.cl?.c, f?.casa, "casa"), squadra(d.sport, osp, d.cl?.o, f?.osp, "fuori"), precedenti(f?.precedenti, c1, o1)],
-    [...assenze(c1, f?.casa), ...assenze(o1, f?.osp), ...marcatori(d.sport, c1, o1, f)],
-    [attese(d.sport, d.v, c1, o1, d.scarto), d.meteo?.avviso ? `Attenzione al meteo: ${d.meteo.avviso}.` : ""]].map((g) => g.filter(Boolean)).filter((g) => g.length);
-  const frasi = gruppi.flat();
-  const c = scegli(d.scelte || [], d.strategia), r = c && c.tipo !== "debole" ? rischiosa(d.scelte, c.scelta) : null;
-  if (!frasi.length && !c) return null;
-  return { frasi, gruppi, consiglio: c && { ...c, nome: nomeScelta(c.scelta), nota: sullaQuota(c.scelta) }, rischiosa: r && { scelta: r, nome: nomeScelta(r) } };
+  const k = scegli(d.scelte || [], d.strategia), r = k && k.tipo !== "debole" ? rischiosa(d.scelte, k.scelta) : null;
+  const cl = [d.cl?.c, d.cl?.o].map((x) => (x?.riga ? squadraCl(d.sport, x.lega, x.riga) : null)), b = [cl[0]?.casa, cl[1]?.fuori];
+  // nella NBA la classifica e' divisa in Est e Ovest: dalla posizione non si capisce la meta' alta di tutta la lega
+  const alta = (i) => { const q = cl[i]?.pos > 0 && d.sport !== "basket" ? cl[i].pos / d.cl[i ? "o" : "c"].lega.righe.length : null; return q == null || (q > 0.45 && q < 0.55) ? null : q < 0.5; };
+  const di = (i, lato) => {
+    const detto = squadra(d.sport, i ? osp : casa, i ? d.cl?.o : d.cl?.c, i ? f?.osp : f?.casa, lato);
+    return [detto, ...spiega(d.sport, lato, { detto, b: b[i], ...(i ? f?.osp : f?.casa), campionato: f?.campionato, rivale: i ? c1 : o1, forte: alta(1 - i) })];
+  };
+  const aperta = [f?.casa, f?.osp].some((x) => { const u = x?.ultime || []; return serie(u, vinta) >= 3 || serie(u, persa) >= 3; });
+  const gruppi = [{ titolo: "Quanto regge il consiglio", frasi: [k && k.tipo !== "debole" ? sostegno(d.sport, k.scelta, nomeScelta(k.scelta), ...b) : ""] },
+    { titolo: `${c1} in casa`, frasi: di(0, "casa") }, { titolo: `${o1} fuori casa`, frasi: di(1, "fuori") },
+    { titolo: "La sfida", frasi: [...sfida(d.sport, c1, o1, ...b, d.v, aperta), precedenti(f?.precedenti, c1, o1), ...(d.sport === "calcio" ? [incerta(d.v)] : [attese(d.sport, d.v, c1, o1, d.scarto)])] },
+    { titolo: "I gol", frasi: d.sport === "calcio" ? [...golPartita(c1, o1, ...b), attese(d.sport, d.v, c1, o1, d.scarto)] : [] },
+    { titolo: d.sport === "calcio" ? "Assenti e marcatori" : "Chi gioca", frasi: [...assenze(c1, f?.casa), ...assenze(o1, f?.osp), ...marcatori(d.sport, c1, o1, f)] },
+    { titolo: "Il meteo", frasi: [d.meteo?.avviso ? `Attenzione: ${d.meteo.avviso}.` : ""] }]
+    .map((g) => ({ ...g, frasi: g.frasi.filter(Boolean) })).filter((g) => g.frasi.length);
+  const frasi = gruppi.flatMap((g) => g.frasi), misure = frasi.some((x) => x.includes("su 100")) ? fonte(d.sport) : "";
+  if (!frasi.length && !k) return null;
+  return { frasi, gruppi, misure, consiglio: k && { ...k, nome: nomeScelta(k.scelta), nota: sullaQuota(k.scelta) }, rischiosa: r && { scelta: r, nome: nomeScelta(r) } };
 }

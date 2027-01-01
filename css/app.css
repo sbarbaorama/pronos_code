@@ -652,6 +652,7 @@ td.pt{display:table-cell}
 @media (max-width:480px){.bio{grid-template-columns:72px minmax(0,1fr);gap:12px}.bio img{width:72px}.bio:not(.senza) dl>div{grid-template-columns:minmax(0,1fr);gap:0}}
 #dlg-arbitro .aiuto a{color:inherit}
 .stat.ou th:first-child{width:15%}.stat.gare th:first-child{width:62%;font-weight:600}.ar-c{display:inline-flex;align-items:center;gap:4px}.stat .ar-c i{display:block;flex:none;width:9px;height:13px;padding:0;margin:0;border-radius:2px;border:1px solid var(--muted)}.stat .ar-c .ar-g{background:#f2c200}.stat .ar-c .ar-r{background:#d3202e;margin-left:4px}
+.cm-tit{display:block;margin-bottom:2px}
 .commento{display:flex;flex-direction:column;gap:10px}.commento p{margin:0;line-height:1.5;max-width:70ch}
 .cm-voce{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;cursor:pointer}
 .cm-voce.primo{border-color:var(--filo);border-width:2px}.cm-voce input{margin-top:3px}.cm-voce .et{display:block}.cm-voce small{display:block;margin-top:2px}.cm-q{white-space:nowrap}
