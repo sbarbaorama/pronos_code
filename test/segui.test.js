@@ -24,6 +24,13 @@ test("senza dati non si inventa: corner mancanti, cartellini, partita rinviata, 
   assert.equal(va("calcio", "1X2", "A", null), null);
 });
 
+test("corner e cartellini: si dice anche quanti sono", () => {
+  const p = P("Calcio", [1, 0], { corner: 7, cartellini: 4 });
+  assert.deepEqual(va("calcio", "Corner", "Over 9.5", p), ["no", "7 finora, mancano 3 corner"]);
+  assert.deepEqual(va("calcio", "Cartellini", "Over 4.5", p), ["no", "4 finora, manca 1 cartellino"]);
+  assert.deepEqual(va("calcio", "Cartellini", "Under 4.5", { ...p, fase: "fine" }), ["won", "4 in tutto"]);
+});
+
 test("l'esito della VM vale sempre, anche senza risultato", () => {
   assert.deepEqual(va("calcio", "Cartellini", "Over 4.5", null, "won"), ["won", ""]);
 });

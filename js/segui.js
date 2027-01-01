@@ -35,7 +35,10 @@ export function comeVa(r, p, esito = null) {
   if (!p || !r.selezione || p.fase === "pre" || p.fase === "stop") return null;
   if (r.mercato === "Punti squadra") return puntiSquadra(r, p);
   const { stato, serve } = andamento({ market: r.mercato, selection: r.selezione }, r.partita, p.sport, p);
-  return stato === "ignoto" ? null : { stato, serve };
+  if (stato === "ignoto") return null;
+  // corner e cartellini non si leggono dal punteggio: si dice quanti sono
+  const n = { Corner: p.corner, Cartellini: p.cartellini }[r.mercato];
+  return { stato, serve: n === undefined ? serve : [`${n} ${p.fase === "fine" ? "in tutto" : "finora"}`, serve].filter(Boolean).join(", ") };
 }
 
 // Quante scelte per stato, nell'ordine in cui si leggono; quelle senza giudizio in fondo.
