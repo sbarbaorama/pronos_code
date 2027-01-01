@@ -81,3 +81,9 @@ test("la scheda del piano segue nome, soldi e chiusura", () => {
   assert.equal(e.masaniello.length, 1);
   assert.deepEqual([e.masaniello[0].id, e.masaniello[0].name, e.masaniello[0].closed, e.masaniello[0].capital], [idPiano(p), "Mio", true, 100]);
 });
+test("le varianti della Scalata in BankBet: un ciclo di tipo Scalata, con la sua descrizione", async () => {
+  const M = await import("../js/masaniello.js"), R = await import("../js/registro.js");
+  const d = (variante) => R.allinea(null, [M.nuovoPiano({ ...M.BASE, ...M.BASE_CICLO, tipo: "ciclo", variante, prova: false, conto: "Sisal", passi: 10, ritiro: 3, quota: 1.55 }, "x")]).cycles[0];
+  assert.deepEqual([d("ritiro").type, d("ritiro").descr], ["ladder", "Scalata con ritiro, base 5 €, 10 vincite di fila, ritiro dopo 3, quote da 1,50 a 1,70"]);
+  assert.match(d("obiettivo").descr, /^Scalata a obiettivo, base 5 €, fino a 100 €/); assert.match(d("parte").descr, /50% dell'utile da parte/);
+});

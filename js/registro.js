@@ -4,7 +4,7 @@
 import { slipParams } from "./bankbet.js";
 import { profitto } from "./cassa.js";
 import { conto, esitiGambe, esitoGiocata, nomeBase, senzaGiocata } from "./masaniello.js";
-import { CICLI } from "./cicli.js";
+import { infoCiclo } from "./cicli.js";
 
 const cent = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
 export const idScommessa = (g) => `pr-${g.id}`;
@@ -36,7 +36,8 @@ export const scommesseDiProva = (piani, indice = new Map()) => piani.filter((p) 
 }));
 
 const quote = (p) => `quote da ${numero(p.qMin.toFixed(2))} a ${numero(p.qMax.toFixed(2))}`;
-const descrizione = (p) => (p.tipo === "ciclo" ? `${CICLI[p.ciclo][0]}, ${p.ciclo === "ladder" ? `base ${numero(p.base)} €, ${p.passi} vincite di fila` : `unità ${numero(p.base)} €`}`
+const dettaglio = (p) => (p.variante === "obiettivo" ? `fino a ${numero(p.arrivo)} €` : `${p.passi} vincite di fila${p.variante === "ritiro" ? `, ritiro dopo ${p.ritiro}` : p.variante === "parte" ? `, ${numero(p.parte)}% dell'utile da parte` : ""}`);
+const descrizione = (p) => (p.tipo === "ciclo" ? `${infoCiclo(p)[0]}, ${p.ciclo === "ladder" ? `base ${numero(p.base)} €, ${dettaglio(p)}` : `unità ${numero(p.base)} €`}`
   : p.tipo === "cassetti" ? `${p.tipi.length} cassetti, ${p.ck} prese su ${p.cn} ciascuno` : `${nomeBase(p)}, ${p.k} prese su ${p.n}`) + `, ${quote(p)}`;
 // La scheda del piano: capital = soldi versati; il resto BankBet lo calcola dalle scommesse collegate.
 function scheda(p, indice) {

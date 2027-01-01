@@ -1141,3 +1141,4 @@ svg.logo path{fill:var(--velo);stroke:color-mix(in srgb,var(--ink) 45%,transpare
   .palloni{display:none}.lato .gruppo:not(.strumenti),.lato .vuote{display:none}
   .altri-sport{grid-template-columns:1fr}
 }
+.ma-intera{grid-column:1/-1}

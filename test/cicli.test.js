@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo, perQuota, quoteCiclo, gradini, gradiniPersi } from "../js/cicli.js";
+import { inizio, avanza, puntataCiclo, sePerdiSempre, finaliCiclo, controllaCiclo, perQuota, quoteCiclo, gradini, gradiniPersi, alSicuro, passiScalata, SCELTE, sceltaDi } from "../js/cicli.js";
 import { BASE, BASE_CICLO, nuovoPiano, conto, controlla, nuovaGiocata, conGiocata, conEsito, riapri, prossima, nomeLibero, nomeBase, regole, avvisi } from "../js/masaniello.js";
 
 const ciclo = (x) => ({ ...BASE, ...BASE_CICLO, tipo: "ciclo", ...x });
@@ -88,4 +88,42 @@ test("gli altri cicli step per step, se si continua a perdere", () => {
   const lungo = gradiniPersi({ ...p, ciclo: "dalembert", cassa: 1000, base: 0.05 }); assert.deepEqual([lungo.righe.length, lungo.fine], [20, null]);
   assert.ok(gradiniPersi({ ...p, quota: 1.5 })); // fuori da minima e massima
   for (const x of [{ ciclo: "ladder" }, { base: null }, { quota: null }, { target: 0 }, { ciclo: "labouchere", seq: "" }]) assert.equal(gradiniPersi({ ...p, ...x }), null);
+});
+const scala = (variante, x) => ciclo({ ciclo: "ladder", variante, base: 5, passi: 10, quota: 1.4, qMin: 1.3, ritiro: 3, parte: 50, arrivo: 100, ...x });
+test("Scalata con ritiro: dopo lo step scelto la base e' al sicuro e una perdita chiude in pari", () => {
+  const p = scala("ritiro"), l = gradini(p), f = finaliCiclo(p);
+  assert.deepEqual([l[2].punti.toFixed(2), l[2].sicuro.toFixed(2), l[3].punti.toFixed(2), l[9].sicuro.toFixed(2)], ["9.80", "5.00", "8.72", "96.92"]);
+  assert.ok(Math.abs(f.preso * f.utile - f.perso * f.perdita) < 1e-9 && f.perdita < 5); // a quota equa in media non si guadagna
+  const v = serie(p, "VVV", 1.4); assert.deepEqual([v.l, puntataCiclo(p, v.s), alSicuro(p, v.s)], [[5, 7, 9.8], 8.7, 5.02]);
+  const x = serie(p, "VVVP", 1.4).s; assert.equal(x.stato, "perso"); assert.ok(Math.abs(x.utile - 0.02) < 1e-9);
+  assert.equal(serie(p, "VP", 1.4).s.utile, -5);
+});
+test("Scalata con utile da parte: si rigioca la base piu' la parte che resta", () => {
+  const p = scala("parte"), l = gradini(p), f = finaliCiclo(p);
+  assert.deepEqual([l[1].punti.toFixed(2), l[0].sicuro.toFixed(2), l[9].sicuro.toFixed(2)], ["6.00", "1.00", "56.92"]);
+  assert.ok(l[3].sicuro >= 5 && l[2].sicuro < 5 && Math.abs(f.preso * f.utile - f.perso * f.perdita) < 1e-9);
+  assert.equal(serie(p, "VVVVVVVVVV", 1.4).s.stato, "preso");
+});
+test("Scalata a obiettivo: gli step si calcolano e cambiano con le quote vere", () => {
+  const p = scala("obiettivo"); assert.deepEqual([gradini(p).length, passiScalata(p), gradini({ ...p, base: 5, arrivo: 9.8 }).length], [9, 9, 2]);
+  const s = avanza(p, inizio(p), 5, 20); assert.deepEqual([s.stato, puntataCiclo(p, s), passiScalata(p, s)], ["", 25, 6]); // vinta a quota 5
+  assert.equal(avanza(p, s, 25, 75).stato, "preso");
+});
+test("varianti della Scalata: impostazioni, piano salvato e menu", () => {
+  for (const v of ["ritiro", "obiettivo", "parte"]) {
+    const p = scala(v), n = nuovoPiano(p, "x"); assert.equal(controlla(p), ""); assert.equal(controlla(n), ""); assert.equal(n.ciclo, "ladder");
+    assert.deepEqual(finaliCiclo(n), finaliCiclo(p)); assert.deepEqual(gradini(n), gradini(p));
+    assert.equal(controlla({ ...n, variante: undefined }), ""); // una versione vecchia la legge come Scalata
+    assert.ok(SCELTE.some(([k]) => k === sceltaDi(p))); assert.match(nomeBase(p), /^Scalata /);
+    assert.equal(avvisi(n, conto(n), 5).length, 0);
+  }
+  for (const x of [scala("ritiro", { ritiro: 10 }), scala("ritiro", { ritiro: null }), scala("parte", { parte: 100 }), scala("obiettivo", { arrivo: 5 }), scala("obiettivo", { arrivo: 1e6 }), scala("boh"), scala("obiettivo", { quota: null })]) { assert.notEqual(controllaCiclo(x), ""); assert.deepEqual(gradini(x), []); }
+  const f = nuovoPiano(ciclo({ ciclo: "fibonacci", variante: "ritiro" }), "F"); assert.equal(f.variante, undefined); assert.equal(nomeBase(f), "Fibonacci");
+});
+test("un piano con ritiro giocato: ritiro, perdita in pari, nuovo giro", () => {
+  let p = nuovoPiano(scala("ritiro", { ritiro: 2, passi: 4, cassa: 5 }), "R");
+  p = gioca(gioca(p, "won", 1.4), "won", 1.4); let k = conto(p);
+  assert.deepEqual([k.cassa, prossima(p, k, k.cassetti[0], 1.4).euro], [9.8, 4.8]);
+  p = gioca(p, "lost", 1.4); k = conto(p); assert.deepEqual([k.cassa, k.cassetti[0].stato, k.utile], [5, "perso", 0]);
+  k = conto(riapri(p, 0)); assert.deepEqual([k.versato, k.cassetti[0].ciclo.giocate], [5, 0]);
 });
