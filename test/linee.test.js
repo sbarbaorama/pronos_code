@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { CARTELLINI } from "../js/mercati.js";
 import { VOCI, sezioneVoce, sogliaTop, sogliaScritta, cornerDa, multigolDa, esitiFasce, fasciaDi } from "../js/linee.js";
 
 const DATI = { id: "calcio_dati", giorniInCorso: ["2026-12-29"], colonne: ["Date", "League", "Home", "Away", "gph", "gpa", "O1.5", "O2.5", "O3.5", "xG H", "xG A", "Q.O2.5", "Q.U2.5"],
@@ -40,6 +41,7 @@ test("TOP: il quinto piu' alto, mai sotto il 50% e mai nell'Over 1.5", () => {
   assert.equal(sogliaTop("Over 1.5", p), null);
   assert.equal(sogliaTop("Over 2.5", [80]), null);
   assert.deepEqual(["Over 4.5 corner", "Under 7.5 corner"].map((l) => sogliaTop(l, p, VOCI.calcio_corner.top)), [75, 75]); // corner: soglia uguale in ogni linea
+  assert.deepEqual(["Over 2.5", "Under 6.5"].map((l) => sogliaTop(l, p, VOCI[CARTELLINI].top)), [75, 75]);
   assert.deepEqual(["60", "62,55", "80%", "", "abc", "0", "150", undefined].map((x) => sogliaScritta(x, 75)), [60, 62.6, 80, 75, 75, 1, 99, 75]);
 });
 
