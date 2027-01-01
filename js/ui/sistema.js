@@ -6,6 +6,7 @@ import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { contiMulti } from "../multiesiti.js";
 import { buildUrl, sistemaParams } from "../bankbet.js";
+import { apriBankbet } from "../apri.js";
 import { SEMPLICI, COPERTURE, MIN_SISTEMA, MAX_COLONNA, partiteSistema, adatte, iniziali, proposta, migliorFissa, suggerisciPartita, suggerisci, copertura, tuttiGliIds, analisi, alternative, alternativeAlta, conti, nomeEsito, mercatoEsito, testoGiocata } from "../sistema.js";
 import { htmlCassa, usaIn, conConto } from "./cassa.js";
 
@@ -429,7 +430,7 @@ azioni["sis-invia"] = () => {
   leggi(); // la pagina puo' essere aperta da ore
   const g = gambe();
   if (g.length < 2) { toast("Per un sistema servono almeno due partite ancora da giocare"); ridisegna(); return; }
-  window.open(buildUrl(conConto("sistema", sistemaParams(g, st.cent, { stimata, vincere: conti(g, st.cent).vincere }))), "_blank", "noopener");
+  apriBankbet(buildUrl(conConto("sistema", sistemaParams(g, st.cent, { stimata, vincere: conti(g, st.cent).vincere }))), toast);
 };
 azioni["sis-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoGiocata(gambe())); toast("Giocate copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }

@@ -4,6 +4,7 @@ import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { buildUrl, girevoleParams } from "../bankbet.js";
+import { apriBankbet } from "../apri.js";
 import { partiteSistema } from "../sistema.js";
 import { VERSIONI, QUANTE, QUANTE_ZERO, SCHEDINE, TIPI, GIRI, ESEMPIO, schedineDi, ALTE, GOL, MIN_BOLLETTA, ruoliDi, nome, partiteGirevole, calcolate as bolletteCalcolate, cambiaCasella, quanteAMano, schedineConsigliate, contiGirevole, testoBolletta } from "../girevole.js";
 import { pct, euro, punti, barra } from "./sistema.js";
@@ -225,7 +226,7 @@ azioni["gir-invia"] = (d, el) => {
   leggi(); // la pagina puo' essere aperta da ore
   const g = giocate(), n = Number(d.n), lista = conti(g).lista, b = lista[n];
   if (g.length < 2 || firma(g, { ids: g.map(() => "") }) !== prima) { toast("Una partita è già iniziata: controlla le bollette aggiornate"); ridisegna(); return; }
-  window.open(buildUrl(conConto("girevole", girevoleParams(g.map((x, k) => ({ m: x.m, id: b.ids[k], quota: quota(x, b.ids[k]), stimata: stimata(x, b.ids[k]) })), n + 1, lista.length, st.euro, b.p))), "_blank", "noopener");
+  apriBankbet(buildUrl(conConto("girevole", girevoleParams(g.map((x, k) => ({ m: x.m, id: b.ids[k], quota: quota(x, b.ids[k]), stimata: stimata(x, b.ids[k]) })), n + 1, lista.length, st.euro, b.p))), toast);
   ferma(opzioni(g));
   st.inviate = [...new Set([...st.inviate, firma(g, b)])];
   ridisegna(el);
