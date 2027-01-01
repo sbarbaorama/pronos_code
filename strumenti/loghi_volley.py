@@ -12,6 +12,7 @@ Le risposte restano nella cartella di lavoro: se si ferma, si rilancia. Scrive <
 gli stemmi sono dei club, non vanno messi qui. Serve Pillow.
 """
 import base64, glob, io, json, os, re, sys, time, urllib.parse, urllib.request
+from datetime import date
 from loghi import COLONNE, LATO, QUI, chiave, pezzo, punti
 
 API, AGENTE = "https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=", {"User-Agent": "PronosLoghi/1.0"}
@@ -149,6 +150,7 @@ def main(dati, lavoro):
     foglio.save(b, "WEBP", quality=88, method=6)
     foglio.crop((0, n0 // COLONNE * LATO, COLONNE * LATO, righe * LATO)).save(os.path.join(lavoro, "nuovi.png"))
     doc["foglio"] = base64.b64encode(b.getvalue()).decode()
+    doc["aggiornate"] = date.today().isoformat()  # l'app rilegge il file solo se la data cambia
     doc["fonte"] = "FootyLogos.com e TheSportsDB.com, uso personale"
     with open(os.path.join(lavoro, "loghi.json"), "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
