@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { logoDi, impostaLoghi, postoLogo } from "../js/loghi.js";
+import { logoDi, impostaLoghi, postoLogo, impostaDivise, divisaDi } from "../js/loghi.js";
 
 const dati = { calcio: { "inter": 3, "arsenal|premier league": 5, arsenal: 6 }, volley: { trento: 0 } };
 
@@ -28,4 +28,10 @@ test("loghi: senza il file privato nessuna immagine, col file il posto nel fogli
   impostaLoghi(null, radice);
   assert.equal(logoDi("calcio", "Inter"), null);
   assert.equal(stile["--foglio"], undefined);
+});
+test("divise NBA: solo immagini valide, chi non c'è resta senza", () => {
+  assert.equal(divisaDi("Boston Celtics"), null);
+  impostaDivise({ basket: { "boston celtics": "data:image/webp;base64,AAAA", "utah jazz": "https://x/y.png" } });
+  assert.deepEqual([divisaDi("Boston Celtics"), divisaDi("Utah Jazz"), divisaDi("constructor")], ["data:image/webp;base64,AAAA", null, null]);
+  impostaDivise(null);
 });

@@ -39,6 +39,13 @@ export const chiaveMio = (sport, squadra, lega) => `${sport}|${chiaveLogo(squadr
 const IMMAGINE = /^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/;
 const buono = (v) => Boolean(v && typeof v === "object" && (typeof v.img === "string" ? IMMAGINE.test(v.img) : v.maglia && typeof v.maglia === "object"));
 
+// --- divise della NBA -----------------------------------------------------------------------------
+// maglie_nba.json nel repository privato, creato da strumenti/maglie_nba.py: {aggiornate, basket: {"boston celtics": "data:image/webp;..."}}.
+export const FILE_DIVISE = "maglie_nba.json";
+let DIVISE = {};
+export const impostaDivise = (doc) => { DIVISE = doc?.basket && typeof doc.basket === "object" ? doc.basket : {}; };
+export function divisaDi(squadra) { const k = chiaveLogo(squadra), x = Object.hasOwn(DIVISE, k) ? DIVISE[k] : null; return typeof x === "string" && IMMAGINE.test(x) ? x : null; }
+
 export function impostaMiei(doc) {
   MIEI = new Map(Object.entries(doc && typeof doc === "object" ? doc : {}).filter(([, v]) => buono(v)));
   perNome = new Map([...MIEI].map(([k, v]) => [k.split("|").slice(0, 2).join("|"), v]));
