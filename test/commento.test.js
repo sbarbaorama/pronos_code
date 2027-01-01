@@ -46,6 +46,11 @@ test("NBA: punti degli assenti e miglior marcatore disponibile", () => {
     "Magic: assente Paolo Banchero.", "Miglior marcatore disponibile: Duncan Robinson (15,1 punti a partita) per Pistons e Desmond Bane (19,3) per Magic."]);
 });
 
+test("NBA: chi e' in dubbio non passa per disponibile", () => {
+  const f = trovaForma({ colonne: COL2, righe: [["basket", "2027-01-02 01:30", "Suns", "Knicks", "0", "0", "", "", "", "A Uno (Day-To-Day, 20.0)", "B Due (Day-To-Day, 25.6)", "", "A Uno 20.0", "B Due 25.6; C Tre 21.3", ""]] }, "basket", "2027-01-02 01:30", "Suns", "Knicks");
+  assert.equal(commento({ sport: "basket", partita: "Suns - Knicks", forma: f, scelte: [], strategia: S }).frasi.at(-1), "Miglior marcatore disponibile: A Uno (20 punti a partita, in dubbio) per Suns e C Tre (21,3) per Knicks.");
+});
+
 test("calcio: assenti, in dubbio, marcatori e valore delle rose", () => {
   const riga = (...x) => trovaForma({ colonne: COL2, righe: [["calcio", "2027-01-01 21:00", "Leeds", "Everton", "0", "0", "", "", "", ...x]] }, "calcio", "2027-01-01 21:00", "Leeds", "Everton");
   const frasi = (...x) => commento({ sport: "calcio", partita: "Leeds - Everton", forma: riga(...x), scelte: [], strategia: S }).frasi;
