@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { statistiche } from "../js/statistiche.js";
+import { statistiche, profilo } from "../js/statistiche.js";
 
 const u = (t) => t.split(";").map((x) => ({ dove: x[0], fatti: Number(x[1]), subiti: Number(x[3]) }));
 const f = { casa: { ultime: u("C2-1;F0-3;C0-0;C1-0;C3-1;C0-2;F1-1;F2-0") }, osp: { ultime: u("F1-1;F0-2;C1-0;F2-1;F0-0;F1-3;C0-0;C2-2") }, campionato: [240, 1.52, 1.21, 2.69, 74, 49, 52, 30, 24] };
@@ -18,4 +18,13 @@ test("poche partite: niente tabella; senza medie del campionato la colonna resta
   assert.equal(statistiche({ ...f, osp: { ultime: u("F1-1;F0-2") } }), null);
   assert.equal(statistiche(null), null);
   assert.ok(statistiche({ ...f, campionato: [0] }).righe.every((r) => r.lega === ""));
+});
+
+test("profilo: valori in casa e fuori con la posizione nel campionato", () => {
+  const p = profilo({ ...f, profili: { casa: [97, 72, 78, 98, 98, 96, 83, 76], osp: [63, 57, 96, 65, 35, 61, 74, 57] } });
+  assert.deepEqual(p.map((x) => [x.voce, x.casa, x.osp]), [["Punti a partita", "2,00", "1,00"], ["Attacco", "1,20", "0,80"], ["Segna", "60%", "60%"], ["Vince", "60%", "20%"], ["Ultime 8", "2,00", "1,00"],
+    ["Non perde", "80%", "60%"], ["Porta inviolata", "40%", "20%"], ["Difesa", "0,80", "1,40"]]);
+  assert.deepEqual([p[7].pCasa, p[7].pOsp], [76, 57]);
+  assert.equal(profilo({ ...f, profili: { casa: null, osp: null } }), null);
+  assert.equal(profilo(f), null);
 });

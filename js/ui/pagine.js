@@ -16,7 +16,7 @@ import { SPORT_MENU } from "../menu.js";
 import { SPORT as CODICI } from "../alias.js";
 import { dellaVm } from "../tutte.js";
 import { commento, trovaForma } from "../commento.js";
-import { statistiche } from "../statistiche.js";
+import { statistiche, profilo } from "../statistiche.js";
 import { CORNER_SQUADRE } from "../mercati.js";
 import { rendimento, fasce, ultimi, conEsiti, riepilogoMie, simula, PERIODI, perMercato, perTipo } from "../storico.js";
 import { commuta, ha, inPreferiti } from "../preferiti.js";
@@ -181,14 +181,33 @@ function commentoHtml(p, tt) {
     ${!k ? "" : k.tipo === "debole" ? `<p class="cm-no"><b>Nessun consiglio:</b> la scelta più probabile, ${esc(k.nome)}, arriva solo al ${fmtPct(k.scelta.prob)}.</p>` : voce("Consiglio", k, "primo")}${c.rischiosa ? voce("Più rischioso", c.rischiosa) : ""}</div>`;
 }
 
+// Il grafico del profilo: due poligoni su 8 raggi, dal centro (ultima del campionato) al bordo (prima); il cerchio tratteggiato e' la meta'.
+// Cerchi pieni = casa, rombi = ospite: si distinguono anche senza i colori.
+function profiloHtml(righe, casa, osp) {
+  const X = 190, Y = 158, R = 98, punto = (i, q) => { const a = (Math.PI / 4) * i - Math.PI / 2, d = (R * q) / 100; return [X + d * Math.cos(a), Y + d * Math.sin(a)]; };
+  const n = (v) => v.toFixed(1), giro = (f) => righe.map((r, i) => punto(i, f(r)).map(n).join(",")).join(" ");
+  const segno = (k, x, y, m) => (k === "casa" ? `<circle cx="${n(x)}" cy="${n(y)}" r="${m}"/>` : `<path d="M${n(x)} ${n(y - m - 1)}l${m + 1} ${m + 1}l-${m + 1} ${m + 1}l-${m + 1} -${m + 1}z"/>`);
+  const serie = (k, p, nome) => `<g class="pf-${k}"><polygon points="${giro((r) => r[p])}"/>${righe.map((r, i) => `<g class="pf-p"><title>${esc(`${nome}, ${r.voce.toLowerCase()}: ${r[k]}. ${r[p] === 100 ? "Prima del campionato" : r[p] === 0 ? "Ultima del campionato" : `Meglio di circa ${r[p]} squadre su 100`}`)}</title><circle class="pf-tocco" cx="${n(punto(i, r[p])[0])}" cy="${n(punto(i, r[p])[1])}" r="11"/>${segno(k, ...punto(i, r[p]), 4)}</g>`).join("")}</g>`;
+  const etichetta = (r, i) => {
+    const [x, y] = punto(i, 114), lato = [0, 4].includes(i) ? "middle" : i < 4 ? "start" : "end", dy = i === 0 ? -14 : i === 4 ? 10 : -2;
+    return `<text x="${n(x)}" y="${n(y + dy)}" text-anchor="${lato}">${r.voce}<tspan class="pf-v" x="${n(x)}" dy="15"><tspan class="pf-t1">●</tspan> ${r.casa}  <tspan class="pf-t2">◆</tspan> ${r.osp}</tspan></text>`;
+  };
+  return `<figure class="profilo"><figcaption><span><i class="pf-t1">●</i> <b>${esc(casa)}</b> in casa</span><span><i class="pf-t2">◆</i> <b>${esc(osp)}</b> fuori</span></figcaption>
+    <svg viewBox="0 0 380 316" role="img" aria-label="${esc(`Profilo delle due squadre rispetto al campionato. I valori: ${righe.map((r) => `${r.voce} ${r.casa} e ${r.osp}`).join("; ")}`)}">
+      ${[25, 75, 100].map((q) => `<polygon class="pf-rete" points="${giro(() => q)}"/>`).join("")}${righe.map((r, i) => `<line class="pf-rete" x1="${X}" y1="${Y}" x2="${n(punto(i, 100)[0])}" y2="${n(punto(i, 100)[1])}"/>`).join("")}
+      <circle class="pf-meta" cx="${X}" cy="${Y}" r="${R / 2}"/>${serie("osp", "pOsp", osp)}${serie("casa", "pCasa", casa)}${righe.map(etichetta).join("")}</svg>
+    <p class="aiuto">Più la punta è verso l'esterno, meglio sta la squadra nel suo campionato. Il cerchio tratteggiato è la metà del campionato. Attacco e difesa: gol fatti e subiti a partita. Ultime 8: punti a partita nelle ultime 8 in casa, o fuori.</p></figure>`;
+}
+
 // Le statistiche della stagione (calcio), dopo il commento. I corner vengono dalla sezione Corner, se ha la partita con gli stessi nomi.
 function statisticheHtml(p) {
   if (CODICI[String(p.sport).toLowerCase()] !== "calcio") return "";
   const [casa, osp] = p.partita.split(" - ").map((x) => x.trim()), z = state.feed?.sezioni?.calcio_corner, c = z?.colonne || [], di = (r, k) => String(r[c.indexOf(k)] ?? "");
   const r = (z?.righe || []).find((x) => di(x, "home") === casa && di(x, "away") === osp && di(x, "date").slice(0, 10) === String(p.quando).slice(0, 10)), v = r ? CORNER_SQUADRE.map((k) => di(r, k)) : [];
-  const s = statistiche(trovaForma(state.feed?.sezioni?.forma, "calcio", p.quando, casa, osp), v.length && v.every(Boolean) ? { casa: v.slice(0, 2), osp: v.slice(2) } : null);
+  const f = trovaForma(state.feed?.sezioni?.forma, "calcio", p.quando, casa, osp), pr = profilo(f);
+  const s = statistiche(f, v.length && v.every(Boolean) ? { casa: v.slice(0, 2), osp: v.slice(2) } : null);
   if (!s) return "";
-  return `<h4>Statistiche</h4><table class="stat"><thead><tr><th></th><th scope="col">${esc(casa)}<small>in casa, ${s.casa} partite</small></th><th scope="col">${esc(osp)}<small>fuori, ${s.osp} partite</small></th><th scope="col">Media<small>campionato</small></th></tr></thead>
+  return `<h4>Statistiche</h4>${pr ? profiloHtml(pr, casa, osp) : ""}<table class="stat"><thead><tr><th></th><th scope="col">${esc(casa)}<small>in casa, ${s.casa} partite</small></th><th scope="col">${esc(osp)}<small>fuori, ${s.osp} partite</small></th><th scope="col">Media<small>campionato</small></th></tr></thead>
     <tbody>${s.righe.map((x) => `<tr><th scope="row">${esc(x.voce)}</th><td>${x.casa}</td><td>${x.osp}</td><td class="muted">${x.lega || "–"}</td></tr>`).join("")}</tbody></table>
     <p class="aiuto">Partite di campionato di questa stagione. Dove la media ha due numeri, il primo è di chi gioca in casa. I punti nelle ultime 8 e i corner (ultime 15) contano le partite in casa e fuori. Non cambiano i pronostici.</p>`;
 }

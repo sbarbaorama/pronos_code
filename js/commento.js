@@ -33,9 +33,10 @@ export function trovaForma(sec, sport, quando, casa, osp) {
   if (!r) return null;
   const lato = (x) => ({ giocate: num(r[i[`Giocate ${x}`]]) ?? 0, ultime: leggiUltime(r[i[`Ultime ${x}`]]), assenti: leggiAssenti(r[i[`Assenti ${x}`]]), marcatori: leggiMarcatori(r[i[`Marcatori ${x}`]]) });
   const valore = /^(\d+)-(\d+)$/.exec(r[i["Valore rose"]] || "");
+  const profilo = (x) => { const v = String(r[i[`Profilo ${x}`]] || "").split(";").filter(Boolean).map(Number); return v.length === 8 ? v : null; };
   const ieri = minuscolo(r[i.Ieri]).split(", ");
   return { casa: { ...lato("casa"), ieri: ieri.includes(minuscolo(r[i.Casa])) }, osp: { ...lato("ospite"), ieri: ieri.includes(minuscolo(r[i.Ospite])) },
-    precedenti: leggiPrecedenti(r[i.Precedenti]), valore: valore && [Number(valore[1]), Number(valore[2])], campionato: String(r[i.Campionato] || "").split(";").map(Number) };
+    precedenti: leggiPrecedenti(r[i.Precedenti]), valore: valore && [Number(valore[1]), Number(valore[2])], campionato: String(r[i.Campionato] || "").split(";").map(Number), profili: { casa: profilo("casa"), osp: profilo("ospite") } };
 }
 
 // Le righe di classifica dei tre sport nella stessa forma: {pos, g, v, n, p, casa, fuori: {g, v, n, p[, gf, gs]}, gf, gs (a partita)}.
@@ -190,7 +191,9 @@ function assenze(nome, f) {
 // NBA: il miglior marcatore disponibile di ogni squadra. Calcio: chi ha piu' probabilita' di segnare e il valore delle rose (Golviva).
 function marcatori(sport, casa, osp, f) {
   const lati = [[casa, f?.casa?.marcatori], [osp, f?.osp?.marcatori]].filter(([, l]) => l?.length), out = [];
-  if (sport === "basket" && lati.length) out.push(`Miglior marcatore disponibile: ${unisci(lati.map(([s, l], i) => `${l[0].nome} (${it(l[0].n)}${i ? "" : " punti a partita"}) per ${s}`))}.`);
+  // chi e' in dubbio non si da' per disponibile: il primo sicuro, o lui con l'avviso se lo sono tutti e due
+  const dubbi = [...(f?.casa?.assenti || []), ...(f?.osp?.assenti || [])].filter((a) => DUBBIO.test(a.stato)).map((a) => a.nome), certo = (l) => l.find((x) => !dubbi.includes(x.nome)) || l[0];
+  if (sport === "basket" && lati.length) out.push(`Miglior marcatore disponibile: ${unisci(lati.map(([s, l], i) => { const x = certo(l); return `${x.nome} (${it(x.n)}${i ? "" : " punti a partita"}${dubbi.includes(x.nome) ? ", in dubbio" : ""}) per ${s}`; }))}.`);
   if (sport === "calcio") {
     const v = f?.valore;
     if (lati.length) out.push(`Possono segnare: ${lati.map(([s, l]) => `${unisci(l.map((x) => `${x.nome} ${it(x.n, 0)}%`))} per ${s}`).join("; ")} (stime Golviva).`);
