@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { commento, trovaForma, scegli, rischiosa, nomeScelta } from "../js/commento.js";
+import { commento, trovaForma, conPresenze, scegli, rischiosa, nomeScelta } from "../js/commento.js";
 import { normalizza } from "../js/strategia.js";
 import { buildSections } from "../js/model.js";
 
@@ -95,4 +95,19 @@ test("serie solo in casa o solo fuori", () => {
 
 test("la sezione forma non diventa una voce del menu", () => {
   assert.deepEqual(buildSections({ sezioni: { forma: SEC(["calcio"]), x: { colonne: [], righe: [] } } }, null).map((s) => s.id), ["x"]);
+});
+
+test("NBA: le presenze nuove valgono sopra quelle della sera", () => {
+  const f = trovaForma({ colonne: COL2, righe: [["basket", "2027-01-02 01:30", "Suns", "Knicks", "0", "0", "", "", "", "A Uno (Day-To-Day, 20.0); B Due (Out, 15.0); Z Vecchio (non gioca)", "", "Suns", "C Tre 12.0", "K Uno 21.3", ""]] }, "basket", "2027-01-02 01:30", "Suns", "Knicks");
+  const g = trovaForma({ colonne: [...COL.slice(0, 4), "Giocatori casa", "Giocatori ospite"], righe: [["basket", "2027-01-02 01:30", "Suns", "Knicks", "B Due|Q|15.0|1.0|1.0|15.0|;C Tre|Q|12.0|1.0|1.0|12.0|;D Poco|P|2.0|1.0|1.0|2.0|Out;A Uno|F|20.0|1.0|1.0|20.0|Out", ""]] }, "basket", "2027-01-02 01:30", "Suns", "Knicks");
+  const x = conPresenze(f, g);
+  assert.deepEqual([x.casa.assenti.map((a) => `${a.nome} ${a.stato}`), x.casa.marcatori.map((m) => m.nome), x.casa.ieri], [["A Uno Out", "Z Vecchio non gioca"], ["B Due", "C Tre", "D Poco"], true]);
+  assert.deepEqual([x.osp, conPresenze(f, null)], [f.osp, f]);
+});
+
+test("NBA: tutta la squadra da giocatori_nba.json; senza le colonne nuove nessun giocatore", () => {
+  const r = ["basket", "2027-01-02 01:30", "Pistons", "Magic"], di = (c, x) => trovaForma({ colonne: c, righe: [x] }, "basket", "2027-01-02 01:30", "Pistons", "Magic");
+  const f = di([...COL.slice(0, 4), "Giocatori casa", "Giocatori ospite"], [...r, "Cade Cunningham|Q|24.2|6.0|9.1|27.0|Day-To-Day;John Collins|F|12.2|7.0|1.0||Out", ""]);
+  assert.deepEqual(f.casa.giocatori, [{ nome: "Cade Cunningham", ruolo: "Q", punti: 24.2, rimbalzi: 6, assist: 9.1, u5: 27, stato: "Day-To-Day" }, { nome: "John Collins", ruolo: "F", punti: 12.2, rimbalzi: 7, assist: 1, u5: null, stato: "Out" }]);
+  assert.deepEqual([f.osp.giocatori, di(COL.slice(0, 4), r).casa.giocatori], [[], []]);
 });

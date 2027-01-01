@@ -19,6 +19,8 @@ const leggiPrecedenti = (t) => String(t || "").split(";").map((x) => x.split(" "
 const leggiAssenti = (t) => String(t || "").split(";").map((x) => /^(.*) \(([^()]*)\)$/.exec(x.trim())).filter(Boolean).map((m) => { const [stato, punti] = m[2].split(", "); return { nome: cognome(m[1]), stato, punti: num(punti) }; });
 // "Nome 15.1; Nome 14.9" -> [{nome, n}]: punti a partita nella NBA, probabilita' di segnare (%) nel calcio.
 const leggiMarcatori = (t) => String(t || "").split(";").map((x) => /^(.+) (\d+(?:\.\d+)?)$/.exec(x.trim())).filter(Boolean).map((m) => ({ nome: cognome(m[1]), n: Number(m[2]) }));
+// "Nome|Q|27.4|8.6|4.9|29.8|Out;..." -> tutta la squadra NBA: ruolo Q quintetto, P panchina, F fuori; "u5" = punti nelle ultime 5.
+const leggiGiocatori = (t) => String(t || "").split(";").map((x) => x.split("|")).filter((x) => x.length === 7).map(([nome, ruolo, punti, rimbalzi, assist, u5, stato]) => ({ nome, ruolo, punti: num(punti), rimbalzi: num(rimbalzi), assist: num(assist), u5: num(u5), stato }));
 
 // "=;2-1;0-3" -> i risultati dell'anno scorso dal piu' vecchio; "~" davanti = in un altro campionato.
 const leggiScorsa = (t) => { const [segno, ...l] = String(t || "").split(";"); return l.length ? { stesso: segno === "=", gare: l.map((x) => { const [fatti, subiti] = x.split("-").map(Number); return { fatti, subiti }; }) } : null; };
@@ -34,12 +36,28 @@ export function trovaForma(sec, sport, quando, casa, osp) {
   if (!r) { const l = larghe(); r = l.length === 1 ? l[0] : null; }
   if (!r) return null;
   const lato = (x) => ({ giocate: num(r[i[`Giocate ${x}`]]) ?? 0, ultime: leggiUltime(r[i[`Ultime ${x}`]]), assenti: leggiAssenti(r[i[`Assenti ${x}`]]), marcatori: leggiMarcatori(r[i[`Marcatori ${x}`]]),
-    scorsa: leggiScorsa(r[i[`Anno scorso ${x}`]]), alte: leggiAlte(r[i[`Con le migliori ${x}`]]) });
+    scorsa: leggiScorsa(r[i[`Anno scorso ${x}`]]), alte: leggiAlte(r[i[`Con le migliori ${x}`]]), giocatori: leggiGiocatori(r[i[`Giocatori ${x}`]]) });
   const valore = /^(\d+)-(\d+)$/.exec(r[i["Valore rose"]] || "");
   const profilo = (x) => { const v = String(r[i[`Profilo ${x}`]] || "").split(";").filter(Boolean).map(Number); return v.length === 8 ? v : null; };
   const ieri = minuscolo(r[i.Ieri]).split(", ");
   return { casa: { ...lato("casa"), ieri: ieri.includes(minuscolo(r[i.Casa])) }, osp: { ...lato("ospite"), ieri: ieri.includes(minuscolo(r[i.Ospite])) },
     precedenti: leggiPrecedenti(r[i.Precedenti]), valore: valore && [Number(valore[1]), Number(valore[2])], campionato: String(r[i.Campionato] || "").split(";").map(Number), profili: { casa: profilo("casa"), osp: profilo("ospite"), totCasa: profilo("totale casa"), totOsp: profilo("totale ospite") } };
+}
+
+// Le presenze NBA controllate ogni 10 minuti (giocatori_nba.json) sopra quelle del giro serale: chi manca, chi e' in dubbio e chi puo' segnare.
+// Restano quelli della sera che nella tabella non ci sono, perche' non giocano da tempo. Fra gli assenti conta chi fa almeno 5 punti a partita.
+export const FILE_NBA = "giocatori_nba.json";
+const MIN_PUNTI = 5;
+export function conPresenze(f, g) {
+  if (!g?.casa.giocatori.length && !g?.osp.giocatori.length) return f;
+  const lato = (k) => {
+    const l = [...g[k].giocatori].sort((a, b) => b.punti - a.punti), prima = f?.[k] || g[k];
+    if (!l.length) return prima;
+    const sera = new Set(prima.assenti.map((a) => a.nome)), nomi = new Set(l.map((x) => x.nome));
+    return { ...prima, giocatori: g[k].giocatori, assenti: [...l.filter((x) => x.stato && (x.punti >= MIN_PUNTI || sera.has(x.nome))).map(({ nome, stato, punti }) => ({ nome, stato, punti })), ...prima.assenti.filter((a) => !nomi.has(a.nome))],
+      marcatori: l.filter((x) => x.ruolo !== "F" && x.u5 !== null).slice(0, 4).map((x) => ({ nome: x.nome, n: x.punti })) };
+  };
+  return { ...(f || g), casa: lato("casa"), osp: lato("osp") };
 }
 
 // Le righe di classifica dei tre sport nella stessa forma: {pos, g, v, n, p, casa, fuori: {g, v, n, p[, gf, gs]}, gf, gs (a partita)}.

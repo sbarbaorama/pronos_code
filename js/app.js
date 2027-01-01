@@ -12,6 +12,7 @@ import { sezioneFavorite } from "./favorite.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { METEO, sezioneMeteo } from "./ui/meteo.js";
 import { FILE_LIVE, leggiLive, conLive } from "./live.js";
+import { FILE_NBA } from "./commento.js";
 import { leggiRisultati, improntaRisultati } from "./ui/segui.js";
 import { caricaLuoghi } from "./meteo.js";
 import { caricaSalvate } from "./salvate.js";
@@ -149,16 +150,18 @@ async function refresh(aMano = false) {
   }
   inCorso = true;
   document.body.classList.add("caricando");
-  let cambiato = false, liveNuovo = false;
+  let cambiato = false, liveNuovo = false, nbaNuova = false;
   try {
-    const [f, p, s, a, l, lv, piani, cassa] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
+    const [f, p, s, a, l, lv, piani, cassa, nba] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
       caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi), r.getJson(FILE_LIVE).catch(() => ultimi.lv), caricaPiani(r).catch(() => state.masaniello),
-      r.getJson(FILE_BANKBET).then((x) => x?.data || null).catch(() => state.cassa)]);
+      r.getJson(FILE_BANKBET).then((x) => x?.data || null).catch(() => state.cassa), r.getJson(FILE_NBA).catch(() => ultimi.nba)]);
     if (r !== repo()) return; // le impostazioni sono cambiate nel frattempo
     const m = daBankbet(piani, cassa); // i risultati dei piani veri li tiene BankBet
     cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || JSON.stringify(m) !== JSON.stringify(state.masaniello) || cassa !== state.cassa || state.offline || state.caricamento;
     liveNuovo = lv !== ultimi.lv;
-    ultimi = { f, p, lv };
+    nbaNuova = nba !== ultimi.nba;
+    ultimi = { f, p, lv, nba };
+    state.nba = nba?.data || null;
     Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, luoghi: l, masaniello: m, cassa, offline: false });
     ultimaLettura = Date.now();
     warn(f ? "" : "sezioni.json non c'è: la VM lo pubblica dopo i report del mattino. Se manca sempre, controlla utente, repository e ramo in Impostazioni.");
@@ -182,7 +185,7 @@ async function refresh(aMano = false) {
   state.liveDoc = ultimi.lv?.data || null;
   ricalcola();
   if ((liveNuovo || fermi) && ["oggi", "sezione", "archivio", "masaniello"].includes(state.vista)) cambiato = true;
-  if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
+  if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else { renderNav(); if (nbaNuova) renderPartita(); }
   annotaMasaniello();
   caricaLoghi();
   caricaMiei();
