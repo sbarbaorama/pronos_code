@@ -32,3 +32,16 @@ test("la Corea del Sud scritta come nelle fonti, con il trattino", async () => {
   const { siglaPaese } = await import("../js/bandiere.js");
   assert.equal(siglaPaese("South-Korea"), "KR");
 });
+
+test("Irlanda del Nord: bandiera del Regno Unito e sigla, distinta dalla Scozia", () => {
+  const cl = { leghe: [
+    { paese: "Scotland", lega: "Premiership", righe: [{ squadra: "Celtic" }] },
+    { paese: "Northern-Ireland", lega: "Premiership", righe: [{ squadra: "Larne" }] },
+    { paese: "England", lega: "Premier League", righe: [{ squadra: "Leeds" }] },
+    { paese: "Wales", lega: "Premier League", righe: [{ squadra: "Penybont" }] }] };
+  const sec = [{ id: "calcio_b", sport: "calcio", colonne: ["Date", "League", "Home", "Away"], righe: [
+    ["2027-01-02", "Premiership", "Larne", "X"], ["2027-01-02", "Premiership", "Celtic", "X"], ["2027-01-02", "Premier League", "Penybont", "X"]] }];
+  const nomi = decoraLeghe(sec, indicePaesi(cl))[0].righe.map((r) => r[1]);
+  assert.equal(nomi[0], "🇬🇧 Premiership (NIR)"); // uguale a come la scrive la VM
+  assert.deepEqual(nomi.map(nomeLega), ["🇬🇧 Premiership (NIR)", "🇬🇧 Premiership (SCO)", "🇬🇧 Premier League (WAL)"]);
+});
