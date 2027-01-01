@@ -8,7 +8,7 @@ import { messaggioErrore } from "../repo.js";
 import { iniziata } from "../model.js";
 import { scriviCache } from "../cache.js";
 import * as M from "../masaniello.js";
-import { CICLI, quoteCiclo, perQuota, finaliCiclo, sePerdiSempre, puntataCiclo, gradini, gradiniPersi } from "../cicli.js";
+import { infoCiclo, SCELTE, sceltaDi, passiScalata, alSicuro, quoteCiclo, perQuota, finaliCiclo, sePerdiSempre, puntataCiclo, gradini, gradiniPersi } from "../cicli.js";
 import { pct, euro, barra } from "./sistema.js";
 
 // I conti di BankBet, dal saldo piu' alto; senza movimenti, i bookmaker delle sue impostazioni.
@@ -79,7 +79,8 @@ const bottoniFine = (p) => `<div class="ma-b"><button type="button" class="prima
 function htmlUnico(p, k) {
   const s = k.cassetti[0], l = s.stato || s.aperta ? [] : M.proponi(state.pool, p);
   let giocata = "";
-  if (s.stato && s.ciclo) giocata = `<div class="gi-tb ma-fine ${s.stato === "preso" ? "preso" : "perso"}"><b>${s.stato === "preso" ? "Ciclo riuscito" : FINE[s.stato]}</b><p>${s.stato === "fermo" ? `La prossima puntata, ${euro(s.ciclo.mancata)}, supera ${s.ciclo.motivo === "tetto" ? `il massimo di ${euro(p.tetto)}` : `la cassa di ${euro(s.cassa)}`}. ` : ""}Questo ciclo ha fatto ${segno(s.ciclo.utile)}, tutto il piano ${segno(k.utile)}.</p>
+  const salva = s.ciclo?.stato === "perso" && s.ciclo.utile > -0.005; // persa dopo aver messo al sicuro almeno la base
+  if (s.stato && s.ciclo) giocata = `<div class="gi-tb ma-fine ${s.stato === "preso" || salva ? "preso" : "perso"}"><b>${s.stato === "preso" ? "Ciclo riuscito" : salva ? "Scalata finita senza perdere" : FINE[s.stato]}</b><p>${s.stato === "fermo" ? `La prossima puntata, ${euro(s.ciclo.mancata)}, supera ${s.ciclo.motivo === "tetto" ? `il massimo di ${euro(p.tetto)}` : `la cassa di ${euro(s.cassa)}`}. ` : ""}Questo ciclo ha fatto ${segno(s.ciclo.utile)}, tutto il piano ${segno(k.utile)}.</p>
       <div class="ma-b"><button type="button" class="primario" data-az="ma-riapri" data-c="0" ${occupato ? "disabled" : ""}>Ricomincia il ciclo con ${euro(k.quota)}</button><button type="button" data-az="ma-chiudi">Chiudi il piano</button></div>${k.quota - k.libera > 0.004 ? `<small class="muted">Per ricominciare ${p.prova ? "contano" : "servono"} ${euro(k.quota - k.libera)} nuovi.</small>` : ""}</div>`;
   else if (s.stato) giocata = `<div class="gi-tb ma-fine ${s.stato}"><b>${FINE[s.stato]}</b><p>${s.stato === "perso" ? `Il piano è finito con ${euro(s.cassa)} in cassa.` : `Il piano è finito con ${euro(s.cassa)}: ${segno(k.utile)}.`}</p>${bottoniFine(p)}</div>`;
   else if (s.aperta) giocata = `<div class="gi-tb"><div class="gi-tt"><b>In gioco</b></div>${inGioco(p, s.aperta)}</div>`;
@@ -102,11 +103,12 @@ function datiUnico(p, k, s) {
 }
 const serie = (l) => `${l.slice(0, 8).map((x) => fmtN(x)).join(" · ")}${l.length > 8 ? " …" : ""}`;
 function datiCiclo(p, k, s) {
-  const x = s.ciclo, l = sePerdiSempre(p, x), meta = p.ciclo === "ladder" ? dato("Vincite di fila", `${x.stato === "perso" ? 0 : x.giocate} di ${p.passi}`, tacche(p.passi, x.stato === "perso" ? 0 : x.giocate))
+  const x = s.ciclo, l = sePerdiSempre(p, x), vinte = x.stato === "perso" ? 0 : x.giocate, passi = p.ciclo !== "ladder" ? 0 : x.stato === "preso" ? x.giocate : passiScalata(p, x.stato ? undefined : x);
+  const meta = p.ciclo === "ladder" ? dato("Vincite di fila", `${vinte} di ${passi}`, tacche(passi, vinte))
     : p.ciclo === "labouchere" ? dato("Sequenza rimasta", x.lista.length ? x.lista.join(" · ") : "finita", "<small>si punta il primo più l'ultimo</small>") : dato("Utile del ciclo", segno(x.utile), `<small>obiettivo ${euro(p.target)}</small>`);
   return `<div class="ma-dati">${dato("Cassa di questo piano", euro(k.cassa), `<small class="${tinta(k.utile)}">${segno(k.utile)} su ${euro(k.versato)}</small>`)}${meta}
     ${dato("Prossima puntata", x.stato ? "–" : euro(puntataCiclo(p, x)), x.stato || p.ciclo === "ladder" ? "" : `<small>poi, se perdi: ${l.length > 1 ? serie(l.slice(1, 4)) : "il ciclo si ferma"}</small>`)}
-    ${p.ciclo === "ladder" ? dato("Rischio", euro(p.base), "<small>una perdita chiude il ciclo</small>") : dato("Perdite di fila che regge", String(l.length), `<small>${s.giro ? `giro ${s.giro + 1}, ` : ""}${plur(s.i, "giocata fatta", "giocate fatte")}</small>`)}</div>`;
+    ${p.variante === "ritiro" || p.variante === "parte" ? dato("Al sicuro", x.stato ? euro(Math.max(0, p.base + x.utile)) : euro(alSicuro(p, x)), `<small>${x.stato ? "di questo ciclo" : "resta anche se perdi la prossima"}</small>`) : p.ciclo === "ladder" ? dato("Rischio", euro(p.base), `<small>una perdita chiude il ciclo${p.variante === "obiettivo" ? `, obiettivo ${euro(p.arrivo)}` : ""}</small>`) : dato("Perdite di fila che regge", String(l.length), `<small>${s.giro ? `giro ${s.giro + 1}, ` : ""}${plur(s.i, "giocata fatta", "giocate fatte")}</small>`)}</div>`;
 }
 
 // --- piano a cassetti --------------------------------------------------------------------------
@@ -136,10 +138,12 @@ const tabellaQuote = (y) => `<table class="ma-tq"><caption>Come cambia con la qu
 
 // Si vede anche quando la quota e' fuori da minima e massima: serve per provare i numeri prima di creare il piano.
 function tabellaGradini(y) {
-  const l = gradini(y), u = l.at(-1);
+  const l = gradini(y), u = l.at(-1), via = y.variante === "ritiro" || y.variante === "parte";
   if (!u) return "";
-  return `<table class="ma-tq ma-gr"><caption>La scalata, step per step</caption><thead><tr><th>Step</th><th>Punti</th><th>Quota</th><th>Incassi</th><th>Riesce</th></tr></thead><tbody>${l.map((x) => `<tr><th>${x.n}</th><td>${euro(x.punti)}</td><td>${fmtN(y.quota)}</td><td>${euro(x.incassi)}</td><td>${pct(x.riesce)}</td></tr>`).join("")}</tbody></table>
-    <p class="muted">«Riesce» è la probabilità di vincere tutti gli step fino a quella riga, secondo la quota. Per arrivare in fondo: <b>${pct(u.riesce)}</b>. Le puntate vere si arrotondano per difetto ai 5 centesimi.</p>`;
+  const pari = via && l.find((x) => x.sicuro >= y.base - 1e-9);
+  const resto = !via ? "" : `«Al sicuro» è quello che resta tuo anche se perdi lo step dopo. ${pari && pari !== u ? `Dallo step ${pari.n + 1} non puoi più chiudere in perdita: ci arrivi nel <b>${pct(pari.riesce)}</b> dei casi. ` : ""}`;
+  return `<table class="ma-tq ma-gr"><caption>${y.variante === "obiettivo" ? `Da ${euro(y.base)} a ${euro(y.arrivo)}: ${plur(l.length, "step", "step")}` : "La scalata, step per step"}</caption><thead><tr><th>Step</th><th>Punti €</th><th>Quota</th><th>Incassi €</th>${via ? "<th>Al sicuro €</th>" : ""}<th>Riesce</th></tr></thead><tbody>${l.map((x) => `<tr><th>${x.n}</th><td>${fmtN(x.punti)}</td><td>${fmtN(y.quota)}</td><td>${fmtN(x.incassi)}</td>${via ? `<td>${fmtN(x.sicuro)}</td>` : ""}<td>${pct(x.riesce)}</td></tr>`).join("")}</tbody></table>
+    <p class="muted">${resto}«Riesce» è la probabilità di vincere tutti gli step fino a quella riga, secondo la quota. Per arrivare in fondo: <b>${pct(u.riesce)}</b>. Le puntate vere si arrotondano per difetto ai 5 centesimi.</p>`;
 }
 
 // Gli altri cicli: la puntata cambia con l'esito, quindi si mostra la strada in cui si perde sempre.
@@ -173,8 +177,8 @@ function htmlNuovo() {
     ${tipo("cassetti", "A cassetti", `La cassa divisa in ${p.tipi.length} piani corti e separati da ${euro(M.perCassetto({ ...p, tipo: "cassetti" }))}: ${p.ck} prese su ${p.cn} ciascuno. Se uno fallisce gli altri vanno avanti.`,
     `<label class="ma-c"><small>Cassetti</small>${sel("nc", [2, 3, 4].map((n) => [n, n]), p.tipi.length)}</label>${campo("Eventi", "cn", p.cn)}${campo("Prese", "ck", p.ck)}${p.tipi.map((t, i) => `<label class="ma-c"><small>Cassetto ${i + 1}</small>${sel(`tipo-${i}`, Object.entries(M.TIPI).map(([k, [n]]) => [k, n]), t)}</label>`).join("")}`,
     c && `${barra(`In utile, fino a ${euro(c.obiettivo)}`, c.utile)}${barra(`Sotto ${euro(p.cassa)}, ma non a zero`, c.sotto)}${barra("Cassa persa", c.zero)}${righe(c)}`)}
-    ${tipo("ciclo", "Ciclo progressivo", esc(CICLI[y.ciclo][1]),
-    `<label class="ma-c"><small>Tipo di ciclo</small>${sel("ciclo", Object.entries(CICLI).map(([k, [t]]) => [k, t]), y.ciclo)}</label>${campo(y.ciclo === "ladder" ? "Puntata base €" : "Un'unità €", "base", fmtN(y.base))}${y.ciclo === "ladder" ? campo("Vincite di fila", "passi", y.passi) : campo("Puntata massima €", "tetto", y.tetto ? fmtN(y.tetto) : "", 'placeholder="nessuna"')}${y.ciclo === "labouchere" ? campo("Sequenza", "seq", esc(y.seq)) : y.ciclo === "ladder" ? "" : campo("Utile da raggiungere €", "target", fmtN(y.target))}${ogni("cq-partite", y.partite)}${campo("Quota minima", "cq-qMin", fmtN(y.qMin))}${campo("Quota massima", "cq-qMax", fmtN(y.qMax))}${campo("Quota media prevista", "cq-quota", fmtN(y.quota))}`,
+    ${tipo("ciclo", "Ciclo progressivo", esc(infoCiclo(y)[1]),
+    `<label class="ma-c ma-intera"><small>Tipo di ciclo</small>${sel("ciclo", SCELTE, sceltaDi(y))}</label>${campo(y.ciclo === "ladder" ? "Puntata base €" : "Un'unità €", "base", fmtN(y.base))}${y.ciclo === "ladder" ? `${y.variante === "obiettivo" ? campo("Obiettivo €", "arrivo", fmtN(y.arrivo)) : campo("Vincite di fila", "passi", y.passi)}${y.variante === "ritiro" ? campo("Ritiro dopo lo step", "ritiro", y.ritiro) : y.variante === "parte" ? campo("Utile da parte %", "parte", y.parte) : ""}` : campo("Puntata massima €", "tetto", y.tetto ? fmtN(y.tetto) : "", 'placeholder="nessuna"')}${y.ciclo === "labouchere" ? campo("Sequenza", "seq", esc(y.seq)) : y.ciclo === "ladder" ? "" : campo("Utile da raggiungere €", "target", fmtN(y.target))}${ogni("cq-partite", y.partite)}${campo("Quota minima", "cq-qMin", fmtN(y.qMin))}${campo("Quota massima", "cq-qMax", fmtN(y.qMax))}${campo("Quota media prevista", "cq-quota", fmtN(y.quota))}`,
     `${y.ciclo === "ladder" ? tabellaGradini(y) : tabellaPersi(y)}${z ? `<p class="muted">Le giocate da 2 o 3 partite seguono le regole delle bollette del mattino: quote simili fra loro, ognuna da 1,08 a 1,45.</p>${barra(`Ciclo riuscito, a quota ${fmtN(y.quota)}`, z.preso)}${barra("Ciclo perso", z.perso)}${voce("Se riesce guadagni in media", euro(z.utile))}${voce("Se va male perdi in media", euro(z.perdita))}${voce("Prima puntata", euro(z.prima))}${y.ciclo === "ladder" ? "" : voce("Perdite di fila che regge", z.perdite.length)}${tabellaQuote(y)}` : `<p class="muted">${M.controlla(y)}</p>`}`)}</div>
     ${e ? `<div class="giallo">${e}</div>` : ""}${pochi ? `<div class="giallo">Su ${esc(p.conto)} hai disponibili ${euro(Math.max(0, pochi.disponibile))}, meno della cassa del piano: abbassa la cassa o cambia conto.</div>` : ""}
     <div class="ma-az"><span class="muted">Le probabilità partono dalla quota media, non dalle percentuali dei pronostici: è un conto prudente. Masaniello e cicli spostano il rischio, non creano guadagno. Fibonacci, D'Alembert e Labouchère vincono spesso poco e ogni tanto perdono molto.</span><button type="button" class="primario" data-az="ma-crea" ${e || occupato ? "disabled" : ""}>Crea il piano</button></div>`;
@@ -274,7 +278,7 @@ cambi["ma-campo"] = (d, el) => {
   else if (k === "prova") p.prova = el.checked;
   else if (k === "nc") p.tipi = [...p.tipi, "libero", "libero"].slice(0, Number(el.value));
   else if (k.startsWith("tipo-")) p.tipi = p.tipi.map((t, i) => (i === Number(k.slice(5)) ? el.value : t));
-  else if (k === "ciclo") { p.ciclo = el.value; perCicli = perCicli?.partite === undefined ? undefined : { partite: perCicli.partite }; } // un altro ciclo riparte dalle sue quote consigliate
+  else if (k === "ciclo") { const prima = p.ciclo; [p.ciclo, p.variante] = el.value.split(":"); if (p.ciclo !== prima) perCicli = perCicli?.partite === undefined ? undefined : { partite: perCicli.partite }; } // un altro ciclo riparte dalle sue quote consigliate
   else if (k === "seq") p.seq = el.value.trim();
   else if (k === "conto") p.conto = el.value;
   else if (k === "tetto") p.tetto = importo(el.value) || 0;

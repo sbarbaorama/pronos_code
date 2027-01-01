@@ -1189,3 +1189,4 @@ button.cl-apri:hover:not(:disabled){background:none;text-decoration:underline;te
   .lm-dx{flex:1;min-height:0;padding:14px}.lm-testa,.lm-piede{padding-inline:14px}.lm-scelte{grid-template-columns:repeat(4,minmax(0,1fr))}.lm-scelte button{font-size:12px}
   .lm-piede{flex-wrap:wrap}.lm-piede .grow{display:none}.lm-piede form,.lm-piede .primario{flex:1}.lm-piede form button{width:100%}#lm-togli{flex-basis:100%}
 }
+.ma-intera{grid-column:1/-1}

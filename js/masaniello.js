@@ -5,7 +5,7 @@ import { iniziata } from "./model.js";
 import { esitoGamba, esitoBolletta } from "./storico.js";
 import { gambaDa } from "./builder.js";
 import { gambaPulita, riepilogo } from "./slip.js";
-import { CICLI, quoteCiclo, inizio, avanza, puntataCiclo, finaliCiclo, sePerdiSempre, controllaCiclo } from "./cicli.js";
+import { quoteCiclo, inizio, avanza, puntataCiclo, finaliCiclo, sePerdiSempre, controllaCiclo, infoCiclo, passiScalata } from "./cicli.js";
 
 export const FILE_MASANIELLO = "masaniello.json";
 export const MAX_PIANI = 6;
@@ -30,9 +30,10 @@ const NUMERI = { 0: [1, 2, 3], 1: [1], 2: [2], 3: [3], 23: [2, 3] };
 export const BASE = { partite: 0, tipo: "salvagente", cassa: 100, qMin: 1.5, qMax: 1.9, quota: 1.6, prova: true, n: 12, k: 7, s: 6, prot: 100, cn: 5, ck: 3, tipi: ["ou", "gol", "segni", "libero"],
   avvisi: { perdita: 40, puntata: 35 } };
 
-export const BASE_CICLO = { ...quoteCiclo("ladder"), partite: 23, ciclo: "ladder", base: 5, tetto: 40, target: 5, seq: "1-2-3", passi: 3 };
+export const BASE_CICLO = { ...quoteCiclo("ladder"), partite: 23, ciclo: "ladder", base: 5, tetto: 40, target: 5, seq: "1-2-3", passi: 3, ritiro: 2, parte: 50, arrivo: 100 };
+const CAMPO = { ritiro: "ritiro", obiettivo: "arrivo", parte: "parte" }; // il numero di ogni variante della Scalata
 const NOMI = { classico: "Normale", salvagente: "Con Salvagente", cassetti: "A cassetti" };
-export const nomeBase = (p) => (p.tipo === "ciclo" ? CICLI[p.ciclo][0] : NOMI[p.tipo]);
+export const nomeBase = (p) => (p.tipo === "ciclo" ? infoCiclo(p)[0] : NOMI[p.tipo]);
 
 // --- il calcolo --------------------------------------------------------------------------------
 // Puntate a passi di 5 centesimi (2,64 -> 2,65; 4,72 -> 4,70), mai piu' della cassa e mai zero.
@@ -164,7 +165,7 @@ const nuovoId = (ora) => `${ora.getTime().toString(36)}${Math.random().toString(
 export function nuovoPiano(p, nome, ora = new Date(), id = nuovoId(ora)) {
   const comuni = { id, nome, tipo: p.tipo, creato: ora.toISOString(), cassa: cent(p.cassa), qMin: p.qMin, qMax: p.qMax, quota: p.quota, partite: p.partite, prova: !!p.prova, ...(!p.prova && p.conto ? { conto: p.conto } : {}), avvisi: { ...p.avvisi }, giocate: [], riaperti: [], chiuso: null };
   if (p.tipo === "classico") return { ...comuni, n: p.n, k: p.k };
-  if (p.tipo === "ciclo") return { ...comuni, ciclo: p.ciclo, base: cent(p.base), tetto: p.tetto || 0, target: p.target, seq: p.seq, passi: p.passi };
+  if (p.tipo === "ciclo") return { ...comuni, ciclo: p.ciclo, base: cent(p.base), tetto: p.tetto || 0, target: p.target, seq: p.seq, passi: p.ciclo === "ladder" ? passiScalata(p) : p.passi, ...(p.ciclo === "ladder" && p.variante ? { variante: p.variante, [CAMPO[p.variante]]: p[CAMPO[p.variante]] } : {}) };
   return p.tipo === "cassetti" ? { ...comuni, cn: p.cn, ck: p.ck, tipi: [...p.tipi] } : { ...comuni, n: p.n, k: p.k, s: p.s, prot: p.prot };
 }
 // Un nome scritto a mano: senza spazi di troppo, al massimo 40 caratteri; se un altro piano ce l'ha gia' prende un numero.
