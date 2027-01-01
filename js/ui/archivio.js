@@ -83,6 +83,7 @@ const suTot = (c) => (c.chiusi ? `${c.vinti} su ${c.chiusi}` : "–");
 const breve = (r, p) => {
   let s = String(r.selezione).replace(/^Multigol /, "").replace(/ (1T|corner|cartellini|set|punti)$/, "");
   if (r.tipo === "Goal/No Goal") s = s === "Goal" ? "Sì" : "No";
+  if (["Squadra segna", "Combo", "Rimborso se pari", "Handicap gol"].includes(r.tipo)) s = s.replace(/ (segna|rimborso se pari|vince di 2\+)$/, "").replace("Over ", "O");
   const [casa, osp] = p.partita.split(" - ");
   if (p.sport !== "Calcio") s = s.replace(casa, "1").replace(osp, "2");
   return s;
@@ -117,18 +118,20 @@ function disegnaPartite() {
 }
 
 function listaPartite() {
-  const q = vista.q.trim().toLowerCase(), cerca = q.length > 1, cols = COLONNE[vista.sport];
+  const q = vista.q.trim().toLowerCase(), cerca = q.length > 1;
   const tutte = dati().partite.filter((p) => p.sport === vista.sport && (cerca ? `${p.partita} ${p.lega}`.toLowerCase().includes(q) : p.giorno === vista.giorno));
   if (cerca) tutte.reverse(); // cercando una squadra interessano prima le partite piu' recenti
   const righe = tutte.slice(0, vista.n);
+  // le colonne senza nessun pronostico (tipi nati dopo, o quel giorno assenti) lasciano il posto alle altre
+  const cols = COLONNE[vista.sport].map(([t, n], k) => [t, n, k]).filter(([, , k]) => tutte.some((p) => p.celle[k]));
   const cella = (r, p) => { if (r && p.sport === "Basket") { const b = cellaBasket(r, p); return cella0(r, b.testo, b.fatto); } return cella0(r, r && breve(r, p)); };
   const cella0 = (r, testo, fatto = "") => (r ? `<td class="ar-c ${r.esito || ""}" title="${esc(`${r.tipo}: ${r.selezione}, ${fmtPct(r.prob)}${r.quota ? `, quota ${fmtN(r.quota)}` : ""}`)}">${segno(r.esito)}<b>${esc(testo)}</b><small>${fatto ? `${esc(fatto)} · ` : ""}${fmtPct(r.prob)}</small></td>` : '<td class="ar-c manca">–</td>');
   const somma = conta(tutte.flatMap((p) => p.celle.filter(Boolean)));
   $("ar-lista").innerHTML = !tutte.length ? vuoto(cerca ? "Nessuna partita trovata." : "Nessuna partita in questo giorno.") : `
     <p class="sommario"><span><b>${tutte.length}</b> ${tutte.length === 1 ? "partita" : "partite"}</span><span><b>${somma.vinti}</b> pronostici centrati su ${somma.chiusi}</span>${somma.chiusi ? `<span><b>${fmtPct(somma.pct)}</b> centrati, previsti ${fmtPct(somma.previsti)}</span>` : ""}</p>
-    <div class="tabella-box auto ar-box"><table class="griglia ar-tab"><thead><tr><th>Partita</th><th class="num">Finale</th><th class="num">Centrati</th>${cols.map(([t, n], k) => { const c = conta(tutte.map((p) => p.celle[k]).filter(Boolean)); return `<th class="ar-th" title="${esc(t)}">${esc(n)}<small>${suTot(c)}</small></th>`; }).join("")}</tr></thead>
+    <div class="tabella-box auto ar-box"><table class="griglia ar-tab"><thead><tr><th>Partita</th><th class="num">Finale</th><th class="num">Centrati</th>${cols.map(([t, n, k]) => { const c = conta(tutte.map((p) => p.celle[k]).filter(Boolean)); return `<th class="ar-th" title="${esc(t)}">${esc(n)}<small>${suTot(c)}</small></th>`; }).join("")}</tr></thead>
     <tbody>${righe.map((p) => { const su = vista.aperte.has(p.k); return `<tr class="${su ? "ar-su" : ""}"><td class="ar-p"><button type="button" class="lk" data-az="ar-apri" data-v="${esc(p.k)}" aria-expanded="${su}">${esc(p.partita)}</button><small>${esc(cerca ? fmtQuando(p.quando) : p.quando.slice(11, 16))} · ${esc(nomeLega(p.lega))}</small></td>
-      <td class="num ar-ris">${esc(p.risultato || (p.celle.some((r) => r?.esito === "void") ? "rinv." : "–"))}</td><td class="num ar-n">${suTot(p.conto)}</td>${p.celle.map((r) => cella(r, p)).join("")}</tr>${su ? `<tr class="ar-det"><td colspan="${cols.length + 3}">${dettaglio(p)}</td></tr>` : ""}`; }).join("")}</tbody></table></div>
+      <td class="num ar-ris">${esc(p.risultato || (p.celle.some((r) => r?.esito === "void") ? "rinv." : "–"))}</td><td class="num ar-n">${suTot(p.conto)}</td>${cols.map(([, , k]) => cella(p.celle[k], p)).join("")}</tr>${su ? `<tr class="ar-det"><td colspan="${cols.length + 3}">${dettaglio(p)}</td></tr>` : ""}`; }).join("")}</tbody></table></div>
     ${altre(tutte.length, righe.length)}
     <p class="aiuto">Per ogni tipo vale il pronostico più probabile, quello che l'app mostrava prima della partita. Il segno 1X2 è ricavato dalle tre doppie chance. Un clic sulla partita apre quote, multi esiti e giocate.${vista.sport === "Basket" ? " Nell'handicap i punti si sommano al risultato della squadra: con +9.5 è centrato se vince o perde di 9 al massimo, con −9.5 se vince di almeno 10." : ""}</p>`;
 }

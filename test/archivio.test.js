@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { archivio, conMesi, daMese, inFila, perTipologia, perEsito, giorni, giornoIniziale, tipoDi, conta, cellaBasket } from "../js/archivio.js";
 
 const mk = (chiave, mercato, selezione, prob, esito, risultato = "2-0", extra = {}) => ({ id: `mk-${chiave}`, progetto: "mercati", tipo: "singola", sport: "Calcio", quando: "2026-12-26T13:30", giorno: "2026-12-26",
@@ -52,6 +53,17 @@ test("bollette e segnali live stanno solo per tipo", () => {
     mista: { pronostici: [{ tipo: "bolletta", sport: "Misto", giorno: "2026-12-26", evento: "Mista", scelte: [{ mercato: "Multipla", selezione: "1 + X", prob: 60, quota: 1.6, esito: "lost" }] }] } }));
   assert.equal(a.partite.length, 1);
   assert.deepEqual(perTipologia(inFila(a)).map((t) => t.k), ["Calcio|1X2", "Calcio|Doppia chance", "Calcio|Live · Over/Under", "Misto|Bollette"]);
+});
+
+test("squadra, combo, rimborso, scarto e cartellini hanno la loro colonna", () => {
+  const { partite: [p] } = archivio(doc([mk("segna_c", "Squadra segna", "Casa segna", 84, "won"), mk("segna2_c", "Squadra segna", "Casa over 1.5", 52, "won"), mk("combo_dc", "Combo", "1X + Over 1.5", 60, "won"),
+    mk("combo_fav", "Combo", "1 + Over 1.5", 45, "won"), mk("rimborso", "Rimborso se pari", "1 rimborso se pari", 66, "won"), mk("handicap_gol", "Handicap gol", "1 vince di 2+", 28, "won"), mk("cart_o25", "Cartellini", "Over 2.5 cartellini", 81, "won", "4 cartellini")]));
+  assert.deepEqual(p.celle.filter(Boolean).map((r) => r.selezione), ["Casa segna", "1X + Over 1.5", "1 rimborso se pari", "1 vince di 2+", "Over 2.5 cartellini"]);
+});
+
+test("le celle dell'Archivio restano celle: nessuna regola generale cambia .ar-c", () => {
+  const css = readFileSync(new URL("../css/app.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /(^|[},])\s*\.ar-c\s*[,{]/m);
 });
 
 test("conti, esiti e giorni", () => {

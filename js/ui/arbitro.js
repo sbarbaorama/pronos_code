@@ -9,7 +9,7 @@ export const linkArbitro = (nome, partita) => (haScheda(sezione(), nome) ? `<but
 
 const giorno = (g) => `${g.slice(8, 10)}/${g.slice(5, 7)}/${g.slice(2, 4)}`;
 const n1 = (v, d = 1) => (v === null || v === undefined ? "–" : fmtN(v, d));
-const cartellini = (g) => `<span class="ar-c" role="img" aria-label="${g[5]} gialli, ${g[6]} rossi"><i class="ar-g"></i>${g[5]}${g[6] ? ` <i class="ar-r"></i>${g[6]}` : ""}</span>`;
+const cartellini = (g) => `<span class="arb-c" role="img" aria-label="${g[5]} gialli, ${g[6]} rossi"><i class="ar-g"></i>${g[5]}${g[6] ? ` <i class="ar-r"></i>${g[6]}` : ""}</span>`;
 const tabGare = (l) => `<table class="stat gare"><thead><tr><th scope="col">Partita</th><th scope="col">Cartellini</th><th scope="col">Totale</th></tr></thead><tbody>${l.map((g) =>
   `<tr><th scope="row">${esc(g[2])} - ${esc(g[3])} ${esc(g[4])}<small>${giorno(g[0])} · ${esc(nomeLega(g[1]))}</small></th><td>${cartellini(g)}</td><td>${g[7] + g[8]}</td></tr>`).join("")}</tbody></table>`;
 
