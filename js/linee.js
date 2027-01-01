@@ -76,7 +76,7 @@ export function sezioneVoce(sec, dati, nome) {
   }
   out.sort((a, b) => b[5] - a[5]);
   return { ...sec, titolo: v.sel, linea: v.sel, mercato: v.mercato, html: null, righe: out,
-    colonne: ["Date", "League", "Home", "Away", "Scelta", "Prob %", "Quota", "Quota equa", ...def.altre.map(([c]) => c), ...pos], ...(base.giorniInCorso ? { giorniInCorso: base.giorniInCorso } : {}) };
+    colonne: ["Date", "League", "Home", "Away", "Scelta", "Prob %", "Quota", "Quota equa", ...def.altre.map(([c]) => c), ...pos] };
 }
 
 // La probabilita' minima per l'etichetta TOP: il quinto piu' alto, mai sotto il 50%; null = nessun TOP. Dove sulle 357 partite chiuse di

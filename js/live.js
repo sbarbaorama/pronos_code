@@ -29,17 +29,6 @@ export function leggiLive(doc, adesso = new Date()) {
 const chiudibile = (p) => p?.stato === "FIN" && !!p.gol && !p.oltre;
 export const livePartita = (live, quando, partita) => live?.per.get(chiave(quando, partita)) || null;
 
-export const punteggio = (p) => (p.gol ? `${p.gol[0]}-${p.gol[1]}` : "");
-// "67'", "int.", "finita"...: a che punto e' la partita.
-export function momento(p) {
-  if (p.stato === "1T" || p.stato === "2T" || p.stato === "SUPP") {
-    const lim = { "1T": 45, "2T": 90, SUPP: 120 }[p.stato];
-    if (!p.minuto) return { "1T": "1° tempo", "2T": "2° tempo", SUPP: "suppl." }[p.stato];
-    return p.minuto > lim ? `${lim}+'` : `${p.minuto}'`;
-  }
-  return { INT: "intervallo", RIG: "rigori", FIN: "finita", RINV: "rinviata", SOSP: "sospesa" }[p.stato] || "";
-}
-
 // Prima quelle in gioco (le piu' avanti in alto), poi le sospese, le finite dall'ultima iniziata e le rinviate.
 export function ordinaLive(live) {
   const peso = (p) => (p.gioca ? 0 : p.stato === "SOSP" ? 1 : p.stato === "FIN" ? 2 : 3);

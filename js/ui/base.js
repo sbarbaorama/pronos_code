@@ -6,7 +6,7 @@ import { sameLeg } from "../slip.js";
 import { bollini } from "../strategia.js";
 import { fasciaDi } from "../storico.js";
 import { formatCell, inCorso, nomeLega, quanteCoppe } from "../model.js";
-import { livePartita, punteggio, momento } from "../live.js";
+import { vivaDi, liveHtml, vaHtml } from "./segui.js";
 import { imposta, regole, limita } from "../larghezze.js";
 import { loghi, nomiPartita } from "./squadre.js";
 
@@ -18,7 +18,7 @@ export const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v))
 const filtri = load("pronos.filtri", {});
 export const state = {
   cfg: load("pronos.cfg", { owner: "", repo: "", token: "", branch: "main" }),
-  feed: null, pron: null, storico: null, storicoErrore: "", grezze: [], sections: [], pool: [], indice: new Map(), partite: [], indiceEsiti: new Map(), reg: new Map(), leghe: new Map(), live: null,
+  feed: null, pron: null, storico: null, storicoErrore: "", grezze: [], sections: [], iniziate: [], partiteGia: [], poolGia: [], fase: "", pool: [], indice: new Map(), partite: [], indiceEsiti: new Map(), reg: new Map(), leghe: new Map(), live: null, liveDoc: null,
   alias: new Map(), luoghi: new Map(), dati: new Map(), class: { leghe: [], mappa: new Map() },
   class2: { basket: { leghe: [], mappa: new Map() }, volley: { leghe: [], mappa: new Map() } },
   vista: load("pronos.vista", "oggi"), sec: load("pronos.sezione", null), secSport: load("pronos.secSport", {}), day: "", q: "", senzaCoppe: load("pronos.senzaCoppe", false), senzaInCorso: load("pronos.senzaInCorso", true), legheSel: load("pronos.leghe", []), elencoLeghe: [], poolTutto: [], partiteTutte: [], caricamento: true, offline: false,
@@ -57,11 +57,8 @@ export const fmtEuro = (v) => (v === null || v === undefined ? "–" : `${fmtN(v
 export const fmtQuando = (q) => (q ? formatCell("Data", q).text : "");
 // Data e ora di una partita, con l'etichetta "in corso" nelle 2 ore dopo l'inizio.
 export const quandoHtml = (q) => `${esc(fmtQuando(q))}${inCorso(q) ? ' <span class="in-corso">in corso</span>' : ""}`;
-// Risultato in corso del calcio: punteggio e minuto. Un dato fermo da piu' di 15 minuti dice a che ora e' stato letto.
-export const liveHtml = (p) => `<span class="live ${p.gioca ? "gioca" : ""}${p.vecchia ? " vecchia" : ""}"${p.vecchia ? ` title="Ultimo dato delle ${esc(p.letta)}"` : ""}>${p.gol ? `<b>${esc(punteggio(p))}</b> ` : ""}<i>${esc(p.vecchia ? `alle ${p.letta}` : momento(p))}</i></span>`;
-export const liveDi = (x) => (x.sport && !/^calcio$/i.test(x.sport) ? null : livePartita(state.live, x.quando, x.partita));
-// Data e ora di una partita di calcio con il risultato, se c'e'; altrimenti come quandoHtml.
-export const quandoLive = (x) => { const p = liveDi(x); return p ? `${esc(fmtQuando(x.quando))} ${liveHtml(p)}` : quandoHtml(x.quando); };
+// Data e ora di una partita con il risultato, se c'e'; altrimenti come quandoHtml.
+export const quandoLive = (x) => { const p = vivaDi(x); return p ? `${esc(fmtQuando(x.quando))} ${liveHtml(p)}` : quandoHtml(x.quando); };
 export const clsV = (v) => (v === null || v === undefined ? "" : v >= 0 ? "pos" : "neg");
 // Nome del campionato senza la bandiera iniziale (le emoji delle bandiere su Windows diventano lettere): resta "Serie A (IT)".
 export { nomeLega };
@@ -110,7 +107,7 @@ export function cardScelta(r, extra = "", spiega = false, pos = 0) {
   return `<article class="sc riga-p ${inMultipla(r) ? "sel" : ""}"><label class="sc-chk">${spunta(r)}</label>${pos ? `<span class="sc-pos" title="Posizione ${pos}">${pos}</span>` : ""}${loghi(r)}<div class="sc-c">
     <div class="sc-m"><span>${quandoLive(r)}</span><span class="tronca">${esc(nomeLega(r.lega))}</span></div>
     <div class="sc-p">${r.ref ? linkPartita(r.ref, r.partita) : esc(r.partita)}</div>
-    <div class="sc-s"><span class="sc-pk"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b>${r.top ? BOLLO_TOP : ""} <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><b>${fmtPct(r.prob)}</b><span class="q">${quotaOEqua(r)}</span></span></div>${extra}</div></article>`;
+    <div class="sc-s"><span class="sc-pk"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b>${r.top ? BOLLO_TOP : ""} <small>${esc(r.mercato)}</small>${segni(r)}</span><span class="sc-n"><b>${fmtPct(r.prob)}</b><span class="q">${quotaOEqua(r)}</span></span></div>${vaHtml(r)}${extra}</div></article>`;
 }
 
 // Riga della classifica dei consigli (Oggi su schermo largo): una riga per scelta, cifre in colonna.
@@ -118,7 +115,7 @@ export function rigaConsiglio(r, pos) {
   const b = bollini(r);
   return `<tr class="${inMultipla(r) ? "sel" : ""}"><td class="chk">${spunta(r)}</td><td class="pos-c"><span class="sc-pos">${pos}</span></td><td class="date">${quandoLive(r)}</td>
     <td class="due">${nomiPartita(r, `<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}${b.map(([k, t]) => ` <span class="bol ${k}">${esc(t)}</span>`).join("")}${fiducia(r)}</small>`)}</td>
-    <td class="due"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b>${segni(r)}<small>${esc(r.mercato)}</small></td>
+    <td class="due"><b class="pick">${esc(r.selezione || "Scelta da inserire")}</b>${segni(r)}<small>${esc(r.mercato)}</small>${vaHtml(r)}</td>
     <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td><td class="num quota">${quotaOEqua(r)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td></tr>`;
 }
 export const tabellaConsigli = (righe) => `<div class="tabella-box auto oggi-tab"><table class="griglia"><thead><tr><th class="chk"><span class="sr">Multipla</span></th><th>#</th><th>Ora</th><th>Partita</th><th>Scelta</th><th class="num">Prob.</th><th class="num">Quota</th><th class="num">Valore</th></tr></thead><tbody>${righe.map((r, i) => rigaConsiglio(r, i + 1)).join("")}</tbody></table></div>`;
@@ -132,7 +129,7 @@ export const chipCoppe = (sec) => {
   return `<button type="button" class="chip chip-coppe ${state.senzaCoppe ? "on" : ""}" aria-pressed="${state.senzaCoppe}" data-az="coppe" title="Nasconde le ${n} partite di coppa (competizioni con «cup», «coppa», «copa», «pokal» o «taça» nel nome)">Senza coppe <small>−${n}</small></button>`;
 };
 // Bottone "Senza in corso": nasconde ovunque le partite gia' iniziate. Si vede solo se ce ne sono (n).
-export const chipInCorso = (n) => (!n ? "" : `<button type="button" class="chip chip-coppe ${state.senzaInCorso ? "on" : ""}" aria-pressed="${state.senzaInCorso}" data-az="in-corso" title="Nasconde le partite già iniziate in Oggi, nei Pronostici e in Crea bolletta">Senza in corso <small>−${n}</small></button>`);
+export const chipInCorso = (n) => (!n ? "" : `<button type="button" class="chip chip-coppe ${state.senzaInCorso ? "on" : ""}" aria-pressed="${state.senzaInCorso}" data-az="in-corso" title="Nasconde le partite già iniziate in Oggi e in Crea bolletta">Senza in corso <small>−${n}</small></button>`);
 export const soloInCorso = 'Ci sono solo partite già iniziate. <button type="button" class="lk" data-az="in-corso">Mostra le partite in corso</button>';
 export const scheletro = (n = 6) => `<div class="scheletro" aria-label="Caricamento">${"<i></i>".repeat(n)}</div>`;
 

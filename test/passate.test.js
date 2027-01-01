@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nascondiFinite, separaInCorso, quanteInCorso, iniziata, finita, inCorso } from "../js/model.js";
+import { nascondiFinite, soloDaGiocare, soloIniziate, iniziata, finita, inCorso } from "../js/model.js";
 
 const ADESSO = new Date(2026, 10, 28, 17, 15);
 const sec = (colonne, righe, extra = {}) => ({ id: "calcio_favorita", sport: "calcio", colonne, righe, gambe: null, ...extra });
@@ -36,13 +36,15 @@ test("in corso: dall'inizio a 2 ore dopo, anche oltre la mezzanotte; senza ora n
   assert.equal(iniziata("2026-11-28 16:00", ADESSO), true); // per la multipla conta l'inizio
 });
 
-test("separaInCorso conta le partite in corso e le toglie solo se richiesto, anche da Tutte le partite", () => {
-  const righe = [["2026-11-28 17:30", "Futura"], ["2026-11-28 16:00", "In corso"], ["2026-11-29 15:00", "Domani"]];
-  const s = sec(["Date", "Home"], righe, { tutte: ["f", "c", "d"] });
-  const via = separaInCorso(s, true, ADESSO), tutte = separaInCorso(s, false, ADESSO);
-  assert.deepEqual([via.righe.map((r) => r[1]), via.tutte], [["Futura", "Domani"], ["f", "d"]]);
-  assert.equal(tutte.righe.length, 3);
-  assert.deepEqual([quanteInCorso(via), quanteInCorso(tutte), quanteInCorso(via, "2026-11-28"), quanteInCorso(via, "2026-11-29")], [1, 1, 1, 0]);
+test("le righe si dividono fra da giocare e gia' iniziate, anche in Tutte le partite; bollette e classifiche no", () => {
+  const righe = [["2026-11-28 17:30", "Futura"], ["2026-11-28 16:00", "In corso"], ["2026-11-29 15:00", "Domani"], ["2026-11-28 12:00", "Finita"], ["2026-11-27 20:45", "Ieri"]];
+  const s = sec(["Date", "Home"], righe, { tutte: ["f", "c", "d", "x", "i"] });
+  const prima = soloDaGiocare(s, ADESSO), dopo = soloIniziate(s, ADESSO);
+  assert.deepEqual([prima.righe.map((r) => r[1]), prima.tutte], [["Futura", "Domani"], ["f", "d"]]);
+  assert.deepEqual([dopo.righe.map((r) => r[1]), dopo.tutte], [["In corso", "Finita"], ["c", "x"]]);
+  // dopo mezzanotte valgono ancora le partite della sera
+  assert.deepEqual(soloIniziate(s, new Date(2026, 10, 28, 1, 0)).righe.map((r) => r[1]), ["Ieri"]);
   const bol = sec(["Data", "x"], [["2026-11-28 16:00", "a"]], { gambe: [[]] });
-  assert.equal(separaInCorso(bol, true, ADESSO), bol);
+  assert.equal(soloDaGiocare(bol, ADESSO), bol);
+  assert.equal(soloIniziate(bol, ADESSO), null);
 });

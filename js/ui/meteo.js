@@ -1,7 +1,7 @@
 // Sezione «Meteo» del calcio: la previsione di ogni partita e la citta' da cui viene. Dove la VM non trova la citta' (o ne
 // prende una sbagliata) si sceglie qui; l'abbinamento resta nel repo dati e la VM lo usa dal suo aggiornamento successivo.
-import { $, esc, state, repo, azioni, scritture, warn, toast, disegna, linkPartita, vuoto, quandoHtml, plur, chipCoppe, chipInCorso } from "./base.js";
-import { filterRows, nomeGiorno, nomeLega, quanteInCorso } from "../model.js";
+import { $, esc, state, repo, azioni, scritture, warn, toast, disegna, linkPartita, vuoto, quandoHtml, plur, chipCoppe } from "./base.js";
+import { filterRows, nomeGiorno, nomeLega } from "../model.js";
 import { cercaLuoghi, salvaLuogo, corto, luogoTesto } from "../meteo.js";
 import { messaggioErrore } from "../repo.js";
 import { chiaveTutte, icoMeteo } from "./tutte.js";
@@ -56,7 +56,7 @@ export function renderMeteo(sec) {
   box.dataset.sec = sec.id;
   box.className = "vista calcio";
   box.innerHTML = `<div class="intestazione"><h2>Meteo</h2><span class="conteggio">${plur(rows.length, "partita", "partite")}</span>
-    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}${chipInCorso(quanteInCorso(sec, state.day))}</div>
+    <div class="chips">${[["", "Tutti"], ...giorni.map((g) => [g, nomeGiorno(g)])].map(([g, x]) => `<button type="button" class="chip ${state.day === g ? "on" : ""}" data-az="giorno" data-g="${g}">${x}</button>`).join("")}</div>${chipCoppe(sec)}</div>
     ${daFare ? `<div class="card alias mt-fare"><h3>Città da abbinare (${mancanti.length})</h3><p class="aiuto">Scegli dove gioca in casa la squadra: vale per tutte le sue partite in casa, su ogni dispositivo.</p><ul>${daFare}</ul></div>` : ""}
     ${lista ? `<ul class="mt-lista">${lista}</ul>` : vuoto(state.q ? `Nessuna partita con «${esc(state.q)}».` : "Nessuna partita in questo giorno.")}
     ${fatti ? `<details class="card alias" id="mt-fatti" ${aperti ? "open" : ""}><summary>Città scelte a mano (${state.luoghi.size})</summary><ul>${fatti}</ul></details>` : ""}

@@ -1,5 +1,6 @@
 // Pannello: multipla in costruzione, bollette salvate e richieste di analisi.
-import { $, esc, ico, state, save, load, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, telefono } from "./base.js";
+import { $, esc, ico, state, save, load, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, telefono, quandoLive } from "./base.js";
+import { vaHtml } from "./segui.js";
 import { riepilogo, toggleLeg, num } from "../slip.js";
 import { gambaDa } from "../builder.js";
 import { contrasta } from "../consenso.js";
@@ -26,6 +27,10 @@ const badgeBolletta = (e) => badgeEsito(e, { won: ESITI.won[0], lost: ESITI.lost
 
 export const totaleTesto = () => { const q = riepilogo(state.legs).quota; return q === null ? "n.d." : fmtN(q); };
 
+// Una gamba come scelta, per il risultato e per come va.
+const comeScelta = (l) => ({ sport: l.sp || "", quando: l.q || "", partita: l.e, mercato: l.m, selezione: l.s });
+const quandoGamba = (l) => (iniziata(l.q) ? quandoLive(comeScelta(l)) : esc(fmtQuando(l.q)));
+
 function avvisi(legs, r) {
   const a = [];
   if (r.senzaQuota) a.push(`${r.senzaQuota === 1 ? "Un evento è" : `${r.senzaQuota} eventi sono`} senza quota: scrivila qui o in BankBet.`);
@@ -33,9 +38,9 @@ function avvisi(legs, r) {
   if (inizio.length) a.push(`Già iniziate: ${inizio.map((l) => l.e).join(", ")}.`);
   const vuote = legs.filter((l) => !l.s);
   if (vuote.length) a.push(`Senza scelta precisa: ${vuote.map((l) => l.e).join(", ")}. La inserisci in BankBet.`);
-  const comeScelta = (l) => ({ ref: `${l.e}|${String(l.q || "").slice(0, 10)}`, partita: l.e, mercato: l.m, selezione: l.s });
+  const conRef = (l) => ({ ref: `${l.e}|${String(l.q || "").slice(0, 10)}`, partita: l.e, mercato: l.m, selezione: l.s });
   const contro = [];
-  legs.forEach((x, i) => legs.slice(i + 1).forEach((y) => { if (contrasta(comeScelta(x), comeScelta(y))) contro.push(`${x.e}: ${x.s} e ${y.s}`); }));
+  legs.forEach((x, i) => legs.slice(i + 1).forEach((y) => { if (contrasta(conRef(x), conRef(y))) contro.push(`${x.e}: ${x.s} e ${y.s}`); }));
   if (contro.length) a.push(`Scelte che si contraddicono: ${contro.join("; ")}.`);
   else if (r.doppie) a.push("Più scelte sulla stessa partita: sono legate tra loro, quindi la probabilità non si può moltiplicare. Controlla che il bookmaker le accetti insieme.");
   if (legs.length > MAX_GAMBE) a.push(`BankBet legge al massimo ${MAX_GAMBE} eventi: gli altri andrebbero persi.`);
@@ -58,7 +63,7 @@ function htmlMultipla() {
   if (!legs.length) return '<div class="vuoto">La multipla è vuota.<br>Spunta un pronostico per aggiungerlo.</div>';
   return `<div class="gambe">${legs.map((l, i) => `<div class="gamba ${iniziata(l.q) ? "passata" : ""}"><div class="t"><b>${esc(l.e)}</b>
       <div class="s">${l.s ? `<b class="pick">${esc(l.s)}</b> · ` : ""}${esc(l.m)}</div>
-      <div class="s">${[l.q ? esc(fmtQuando(l.q)) : "", l.p ? `prob. ${fmtPct(l.p)}` : "", iniziata(l.q) ? "già iniziata" : ""].filter(Boolean).join(" · ")}</div></div>
+      <div class="s">${[l.q ? quandoGamba(l) : "", l.p ? `prob. ${fmtPct(l.p)}` : "", iniziata(l.q) ? "già iniziata" : ""].filter(Boolean).join(" · ")}</div>${vaHtml(comeScelta(l))}</div>
       <input class="quota-in" inputmode="decimal" data-cambia="quota" data-i="${i}" value="${l.o > 1 ? fmtN(l.o) : ""}" placeholder="quota" aria-label="Quota di ${esc(l.e)}">
       <button type="button" class="icona" data-az="togli-gamba" data-i="${i}" aria-label="Togli ${esc(l.e)}">${ico("chiudi")}</button></div>`).join("")}</div>
     <label class="puntata">Puntata <span><input inputmode="decimal" id="puntata" data-scrivi="puntata" value="${esc(state.puntata)}" placeholder="0,00"> €</span></label>
@@ -85,7 +90,7 @@ function htmlSalvata(b) {
   return `<div class="salvata"><div class="riga"><b>${esc(nomeBolletta(b))}</b>${b.esito || (b.stato === "aperta" && partite) ? badgeBolletta(b.esito) : ""}</div>
     <div class="s">${plur(b.gambe.length, "evento", "eventi")} · quota ${b.quota ? fmtN(b.quota) : "da inserire"}${b.puntata ? ` · ${fmtEuro(b.puntata)}` : ""} · salvata ${esc(fmtQuando(b.creata))}</div>
     ${b.inviata ? `<div class="s pos">Inviata ${esc(fmtQuando(b.inviata))}</div>` : ""}${b.stato === "aperta" && !b.inviata && partite ? `<div class="giallo">${plur(partite, "evento già iniziato", "eventi già iniziati")}</div>` : ""}
-    <details data-g="salv-${esc(b.id)}"><summary>Eventi ed esiti</summary>${b.gambe.map((g, i) => `<div class="gamba"><div class="t"><b>${esc(g.e)}</b><div class="s">${g.s ? `${esc(g.s)} · ` : ""}${esc(g.m)} · ${g.o > 1 ? fmtN(g.o) : "n.d."}${g.q ? ` · ${esc(fmtQuando(g.q))}` : ""}</div></div>
+    <details data-g="salv-${esc(b.id)}"><summary>Eventi ed esiti</summary>${b.gambe.map((g, i) => `<div class="gamba"><div class="t"><b>${esc(g.e)}</b><div class="s">${g.s ? `${esc(g.s)} · ` : ""}${esc(g.m)} · ${g.o > 1 ? fmtN(g.o) : "n.d."}${g.q ? ` · ${quandoGamba(g)}` : ""}</div>${b.esito || b.esiti[i] ? "" : vaHtml(comeScelta(g))}</div>
       <select data-cambia="esito" data-id="${esc(b.id)}" data-i="${i}" aria-label="Esito di ${esc(g.e)}">${[["", `Automatico${!g.x && b.esiti[i] ? `: ${ESITI_M[b.esiti[i]]?.toLowerCase()}` : ""}`], ["won", "Vinto"], ["lost", "Perso"], ["void", "Rimborsato"]].map(([v, t]) => `<option value="${v}"${(g.x || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div>`).join("")}</details>
     <div class="azioni">${b.stato === "aperta" ? `<button type="button" class="piccolo ${b.inviata || partite ? "" : "primario"}" data-az="salvata-invia" data-id="${esc(b.id)}">${b.inviata ? "Rinvia" : "Invia a BankBet"}</button>` : b.stato === "daSegnare" ? `<button type="button" class="piccolo primario" data-az="salvata-esito" data-id="${esc(b.id)}">Segna l'esito</button>` : ""}
     <button type="button" class="piccolo" data-az="salvata-apri" data-id="${esc(b.id)}">Riapri</button>

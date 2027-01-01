@@ -1,6 +1,6 @@
 // Avvio dell'app: lettura dei dati, navigazione, ricerca, impostazioni e smistamento degli eventi.
 import { $, esc, ico, load, save, state, repo, nuovoRepo, azioni, cambi, scritture, disegna, warn, toast, chiedi, ICONE, quandoHtml, plur, telefono } from "./ui/base.js";
-import { buildSections, nascondiFinite, separaInCorso, inCorso as giocaOra, statoDati, leghePartite, nomeLega } from "./model.js";
+import { buildSections, nascondiFinite, soloDaGiocare, soloIniziate, inCorso as giocaOra, statoDati, leghePartite, nomeLega } from "./model.js";
 import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
 import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaPosizione } from "./classifiche.js";
@@ -12,6 +12,7 @@ import { sezioneFavorite } from "./favorite.js";
 import { sezioneTutte } from "./ui/tutte.js";
 import { METEO, sezioneMeteo } from "./ui/meteo.js";
 import { FILE_LIVE, leggiLive, conLive } from "./live.js";
+import { leggiRisultati, improntaRisultati } from "./ui/segui.js";
 import { caricaLuoghi } from "./meteo.js";
 import { caricaSalvate } from "./salvate.js";
 import { caricaAlias } from "./alias.js";
@@ -82,9 +83,17 @@ function ricalcola() {
   // "Tutte le partite" di ogni sport, prima voce del suo gruppo nel menu
   const cl = { calcio: state.class, basket: state.class2.basket, volley: state.class2.volley, alias: state.aliasEff };
   const tutte = ["calcio", "basket", "volley"].map((sp) => sezioneTutte(sp, tuttePartite(sp, state.sections, state.partite, cl))).filter((x) => x.tutte.length);
+  // le partite di oggi gia' iniziate, con le stesse sezioni: servono a vedere come vanno i pronostici
+  const gia = intere.map((s) => soloIniziate(s, adesso)).filter((s) => s?.righe.length).map((s) => aggiungiPosizioni(s, state.class.mappa, extra, state.aliasEff));
+  const poolGia = annota(buildPool(gia, state.class.mappa, extra, state.aliasEff, state.dati));
+  for (const r of poolGia) { r.pref = inPreferiti(state.pref, r); if (!state.indice.has(chiaveScelta(r))) state.indice.set(chiaveScelta(r), r); }
+  state.poolGia = filtraPerLega(poolGia, scelti);
+  state.partiteGia = filtraPerLega(partite(poolGia), scelti);
+  const sezGia = gia.map((s) => filtraSezione(s, scelti));
+  state.iniziate = [...["calcio", "basket", "volley"].map((sp) => sezioneTutte(sp, tuttePartite(sp, sezGia, state.partiteGia, cl))).filter((x) => x.tutte.length), ...sezGia];
   const meteo = sezioneMeteo(tutte.find((x) => x.sport === "calcio")?.tutte || []);
-  // partite in corso: contate sempre, tolte da sezioni, scelte e partite se il filtro e' acceso (scheda e multipla no)
-  state.sections = [...tutte, ...(meteo ? [meteo] : []), ...state.sections].map((s) => separaInCorso(s, state.senzaInCorso, adesso));
+  // nelle sezioni le partite iniziate stanno a parte («Già iniziate»); da scelte e partite si tolgono se il filtro e' acceso (scheda e multipla no)
+  state.sections = [...tutte, ...(meteo ? [meteo] : []), ...state.sections].map((s) => soloDaGiocare(s, adesso));
   state.nInCorsoViste = state.partite.filter((p) => giocaOra(p.quando, adesso)).length;
   if (state.senzaInCorso) [state.pool, state.partite] = [state.pool, state.partite].map((l) => l.filter((x) => !giocaOra(x.quando, adesso)));
   state.indiceEsiti = tuttiGliEsiti();
@@ -126,7 +135,9 @@ async function caricaMiei() {
   if (doc && r === repo() && usa(doc)) scriviCache("loghi-miei", doc);
 }
 
-let ultimi = {}, inCorso = false, ultimaLettura = 0;
+let ultimi = {}, inCorso = false, ultimaLettura = 0, vistoDa = "";
+// Un risultato nuovo non ridisegna la pagina sotto le dita di chi sta scrivendo in un campo.
+const scrivendo = () => /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "") && document.activeElement.type !== "checkbox";
 async function refresh(aMano = false) {
   if (inCorso) return;
   const r = repo();
@@ -168,12 +179,20 @@ async function refresh(aMano = false) {
   // un risultato nuovo ridisegna solo dove si vede: Crea bolletta e gli altri strumenti restano fermi
   const live = leggiLive(ultimi.lv?.data), fermi = state.live?.vecchio !== live.vecchio || state.live?.per.size !== live.per.size;
   state.live = live;
+  state.liveDoc = ultimi.lv?.data || null;
   ricalcola();
   if ((liveNuovo || fermi) && ["oggi", "sezione", "archivio", "masaniello"].includes(state.vista)) cambiato = true;
   if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
   annotaMasaniello();
   caricaLoghi();
   caricaMiei();
+  await leggiRisultati();
+  const impronta = improntaRisultati();
+  if (impronta === vistoDa || scrivendo()) return;
+  vistoDa = impronta;
+  if (["oggi", "sezione", "masaniello"].includes(state.vista)) renderVista();
+  renderPannello();
+  renderPartita();
 }
 
 // Il file completo (diversi MB: tutte le scelte dei mercati calcolati) si legge solo quando serve: nello Storico, e in

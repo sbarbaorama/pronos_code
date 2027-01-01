@@ -74,17 +74,18 @@ export function nascondiFinite(sec, adesso = new Date()) {
   return { ...sec, righe: sec.righe.filter((r) => !finita(r[di], adesso)) };
 }
 
-// Partite in corso di una sezione (di solito nascoste): conta quelle del giorno scelto e, se nascondi, le toglie.
-// Le bollette (piu' partite in una riga), le classifiche e le sezioni senza data restano come sono.
-export function separaInCorso(sec, nascondi, adesso = new Date()) {
+// Le righe di una sezione secondo l'inizio: solo quelle ancora da giocare, oppure solo quelle di oggi gia' iniziate, in corso e finite.
+// Le bollette (piu' partite in una riga), le classifiche e le sezioni senza data restano come sono; soloIniziate le lascia fuori (null).
+const filtraRighe = (sec, resta) => { const ok = sec.righe.map(resta); return ok.every(Boolean) ? sec : { ...sec, righe: sec.righe.filter((_, i) => ok[i]), ...(sec.tutte ? { tutte: sec.tutte.filter((_, i) => ok[i]) } : {}) }; };
+const senzaInizio = (sec) => dateColumn(sec.colonne || []) < 0 || sec.gambe || String(sec.id).startsWith("classifiche");
+export function soloDaGiocare(sec, adesso = new Date()) {
   const di = dateColumn(sec.colonne || []);
-  if (di < 0 || sec.gambe || String(sec.id).startsWith("classifiche")) return sec;
-  const via = sec.righe.map((r) => inCorso(r[di], adesso)), giorniInCorso = sec.righe.filter((_, i) => via[i]).map((r) => String(r[di]).slice(0, 10));
-  if (!nascondi || !giorniInCorso.length) return { ...sec, giorniInCorso };
-  const resta = (_, i) => !via[i];
-  return { ...sec, giorniInCorso, righe: sec.righe.filter(resta), ...(sec.tutte ? { tutte: sec.tutte.filter(resta) } : {}) };
+  return senzaInizio(sec) ? sec : filtraRighe(sec, (r) => !iniziata(r[di], adesso));
 }
-export const quanteInCorso = (sec, day = "") => (sec.giorniInCorso || []).filter((g) => !day || g === day).length;
+export function soloIniziate(sec, adesso = new Date()) {
+  const di = dateColumn(sec.colonne || []), da = isoGiorno(new Date(adesso.getTime() - 6 * 3600e3)); // fino alle 6 valgono ancora le partite della sera
+  return senzaInizio(sec) ? null : filtraRighe(sec, (r) => iniziata(r[di], adesso) && String(r[di]).slice(0, 10) >= da);
+}
 
 const spostato = (d, n) => isoGiorno(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
 
