@@ -2,7 +2,7 @@
 // Si mostra e basta: non cambia probabilita', quote o scelte.
 const num = (v) => { const s = String(v ?? "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) ? n : null; };
 
-// Il tempo in parole e la sua icona, dai codici WMO di Open-Meteo.
+// Il tempo in parole e la sua icona (simbolo i-m-... in index.html), dai codici WMO di Open-Meteo.
 export function cielo(codice) {
   const c = num(codice);
   if (c === null) return null;
@@ -12,7 +12,8 @@ export function cielo(codice) {
   if (c >= 61) return { icona: "pioggia", testo: "Pioggia" };
   if (c >= 51) return { icona: "pioggia", testo: "Pioviggine" };
   if (c >= 45) return { icona: "nebbia", testo: "Nebbia" };
-  return c >= 2 ? { icona: "nuvole", testo: c === 2 ? "Poco nuvoloso" : "Nuvoloso" } : { icona: "sole", testo: "Sereno" };
+  if (c > 2) return { icona: "nuvole", testo: "Nuvoloso" };
+  return c === 2 ? { icona: "poco", testo: "Poco nuvoloso" } : { icona: "sole", testo: "Sereno" };
 }
 
 // d = riga di calcio_dati come oggetto. undefined se la VM non manda ancora il meteo, null se per questa

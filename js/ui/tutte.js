@@ -41,7 +41,7 @@ export function sezioneTutte(sport, righe) {
 }
 
 // Meteo previsto (solo calcio): riga corta sotto la partita, con l'avviso se le condizioni sono pesanti; per esteso nella scheda.
-const icoMeteo = (m) => (m.cielo ? ico(m.cielo.icona, m.cielo.testo) : "");
+export const icoMeteo = (m) => (m.cielo ? ico(`m-${m.cielo.icona}`, m.cielo.testo) : "");
 const avvisoMeteo = (m) => (m.avviso ? ` <span class="meteo-avv">${esc(m.avviso)}</span>` : "");
 const meteoRiga = (m) => (m && !m.manca ? `<small class="meteo" title="${esc(`${m.citta}: ${esteso(m)}${m.avviso ? ` (${m.avviso})` : ""}`)}">${icoMeteo(m)} ${esc(corto(m))}${avvisoMeteo(m)}</small>` : "");
 const meteoScheda = (m) => (m === undefined ? "" : m === null ? '<p class="nota">Non ancora disponibile: arriva con il prossimo aggiornamento della VM.</p>'

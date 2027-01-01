@@ -1,10 +1,10 @@
 // Sezione «Meteo» del calcio: la previsione di ogni partita e la citta' da cui viene. Dove la VM non trova la citta' (o ne
 // prende una sbagliata) si sceglie qui; l'abbinamento resta nel repo dati e la VM lo usa dal suo aggiornamento successivo.
-import { $, esc, state, repo, azioni, scritture, warn, toast, disegna, linkPartita, vuoto, quandoHtml, plur, chipCoppe, chipInCorso, ico } from "./base.js";
+import { $, esc, state, repo, azioni, scritture, warn, toast, disegna, linkPartita, vuoto, quandoHtml, plur, chipCoppe, chipInCorso } from "./base.js";
 import { filterRows, nomeGiorno, nomeLega, quanteInCorso } from "../model.js";
 import { cercaLuoghi, salvaLuogo, corto, luogoTesto } from "../meteo.js";
 import { messaggioErrore } from "../repo.js";
-import { chiaveTutte } from "./tutte.js";
+import { chiaveTutte, icoMeteo } from "./tutte.js";
 
 export const METEO = "meteo_calcio";
 const ORARI = "alle 7:20 e poi ogni ora dalle 11:20 alle 20:20";
@@ -42,7 +42,7 @@ export function renderMeteo(sec) {
   const tempo = (r) => {
     const m = r.meteo;
     if (!m || m.manca) return `<span class="muted">${m && scelto(r) ? "Arriva al prossimo aggiornamento" : m ? "Città da scegliere" : "Non ancora disponibile"}</span>`;
-    return `${m.cielo ? ico(m.cielo.icona, m.cielo.testo) : ""} ${esc(corto(m))}${m.avviso ? ` <span class="meteo-avv">${esc(m.avviso)}</span>` : ""}`;
+    return `${icoMeteo(m)} ${esc(corto(m))}${m.avviso ? ` <span class="meteo-avv">${esc(m.avviso)}</span>` : ""}`;
   };
   const citta = (r) => {
     const s = scelto(r), ora = r.meteo && !r.meteo.manca ? r.meteo.citta : "";

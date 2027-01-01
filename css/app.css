@@ -901,7 +901,7 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 /* telefoni stretti: spazio per la parola «Cerca» */
 @media (max-width:379px){.top{gap:4px;padding:0 8px}.stato{left:8px}.top .marchio h1{font-size:16px}.top .icona,.top .leghe-btn{padding-inline:7px;min-width:0}.cerca-box input{padding:6px 6px}}
 /* Meteo previsto delle partite di calcio */
-.meteo .ico{width:14px;height:14px}.meteo-avv{color:var(--med);background:var(--med-bg);border-radius:3px;padding:0 5px;font-weight:600}
+.meteo .ico{width:20px;height:20px;vertical-align:-.35em}.meteo-sc .ico{width:28px;height:28px;vertical-align:-.5em}.meteo-avv{color:var(--med);background:var(--med-bg);border-radius:3px;padding:0 5px;font-weight:600}
 .tutte-tab td.due small.meteo{white-space:normal;overflow:visible}
 .tutte-sc small.meteo{display:block}.meteo-sc{margin:2px 0}.nota a{color:inherit}
 .mt-lista{display:grid;border:1px solid var(--line);border-radius:3px;background:var(--card);margin:12px 0}
