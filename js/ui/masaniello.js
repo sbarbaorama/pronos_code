@@ -8,7 +8,7 @@ import { messaggioErrore } from "../repo.js";
 import { iniziata } from "../model.js";
 import { scriviCache } from "../cache.js";
 import * as M from "../masaniello.js";
-import { CICLI, quoteCiclo, perQuota, finaliCiclo, sePerdiSempre, puntataCiclo, gradini } from "../cicli.js";
+import { CICLI, quoteCiclo, perQuota, finaliCiclo, sePerdiSempre, puntataCiclo, gradini, gradiniPersi } from "../cicli.js";
 import { pct, euro, barra } from "./sistema.js";
 
 // I conti di BankBet, dal saldo piu' alto; senza movimenti, i bookmaker delle sue impostazioni.
@@ -142,6 +142,16 @@ function tabellaGradini(y) {
     <p class="muted">«Riesce» è la probabilità di vincere tutti gli step fino a quella riga, secondo la quota. Per arrivare in fondo: <b>${pct(u.riesce)}</b>. Le puntate vere si arrotondano per difetto ai 5 centesimi.</p>`;
 }
 
+// Gli altri cicli: la puntata cambia con l'esito, quindi si mostra la strada in cui si perde sempre.
+function tabellaPersi(y) {
+  const g = gradiniPersi(y);
+  if (!g) return "";
+  const ferma = !g.fine ? "" : ` Poi servirebbero ${euro(g.fine.mancata)}, più ${g.fine.motivo === "tetto" ? "della puntata massima" : "di quanto resta in cassa"}: il ciclo si ferma.`;
+  return `<table class="ma-tq ma-pe"><caption>Il ciclo, step per step, se continui a perdere</caption><thead><tr><th>Step</th><th>Punti €</th><th>Quota</th><th>Incassi €</th><th>Utile €</th><th>Ci arrivi</th></tr></thead><tbody>${g.righe.map((x) => `<tr><th>${x.n}</th><td>${fmtN(x.punti)}</td><td>${fmtN(y.quota)}</td><td>${fmtN(x.incassi)}</td><td class="${tinta(Math.round(x.utile * 100))}">${segno(x.utile).replace(" €", "")}</td><td>${pct(x.arrivi)}</td></tr>`).join("")}</tbody></table>
+    <p class="muted">«Incassi» e «Utile» valgono se vinci proprio a quello step dopo aver perso tutti quelli prima; l'utile conta anche le puntate perse. «Ci arrivi» è la probabilità di perdere tutti gli step prima di quello, secondo la quota.</p>
+    <p class="muted">Con ${plur(g.righe.length, "perdita", "perdite")} di fila perdi <b>${euro(g.spesi)}</b>.${ferma} Se vinci prima, le puntate cambiano: il ciclo riesce nel <b>${pct(finaliCiclo(y).preso)}</b> dei casi.</p>`;
+}
+
 const ORDINE = [23, 0, 1, 2, 3]; // le scelte di «Ogni giocata»
 // --- piano nuovo -------------------------------------------------------------------------------
 function htmlNuovo() {
@@ -165,7 +175,7 @@ function htmlNuovo() {
     c && `${barra(`In utile, fino a ${euro(c.obiettivo)}`, c.utile)}${barra(`Sotto ${euro(p.cassa)}, ma non a zero`, c.sotto)}${barra("Cassa persa", c.zero)}${righe(c)}`)}
     ${tipo("ciclo", "Ciclo progressivo", esc(CICLI[y.ciclo][1]),
     `<label class="ma-c"><small>Tipo di ciclo</small>${sel("ciclo", Object.entries(CICLI).map(([k, [t]]) => [k, t]), y.ciclo)}</label>${campo(y.ciclo === "ladder" ? "Puntata base €" : "Un'unità €", "base", fmtN(y.base))}${y.ciclo === "ladder" ? campo("Vincite di fila", "passi", y.passi) : campo("Puntata massima €", "tetto", y.tetto ? fmtN(y.tetto) : "", 'placeholder="nessuna"')}${y.ciclo === "labouchere" ? campo("Sequenza", "seq", esc(y.seq)) : y.ciclo === "ladder" ? "" : campo("Utile da raggiungere €", "target", fmtN(y.target))}${ogni("cq-partite", y.partite)}${campo("Quota minima", "cq-qMin", fmtN(y.qMin))}${campo("Quota massima", "cq-qMax", fmtN(y.qMax))}${campo("Quota media prevista", "cq-quota", fmtN(y.quota))}`,
-    `${y.ciclo === "ladder" ? tabellaGradini(y) : ""}${z ? `<p class="muted">Le giocate da 2 o 3 partite seguono le regole delle bollette del mattino: quote simili fra loro, ognuna da 1,08 a 1,45.</p>${barra(`Ciclo riuscito, a quota ${fmtN(y.quota)}`, z.preso)}${barra("Ciclo perso", z.perso)}${voce("Se riesce guadagni in media", euro(z.utile))}${voce("Se va male perdi in media", euro(z.perdita))}${voce("Prima puntata", euro(z.prima))}${y.ciclo === "ladder" ? "" : `${voce("Perdite di fila che regge", z.perdite.length)}<small class="muted">Puntate se perdi sempre: ${serie(z.perdite)}, in tutto ${euro(z.rischio)}.</small>`}${tabellaQuote(y)}` : `<p class="muted">${M.controlla(y)}</p>`}`)}</div>
+    `${y.ciclo === "ladder" ? tabellaGradini(y) : tabellaPersi(y)}${z ? `<p class="muted">Le giocate da 2 o 3 partite seguono le regole delle bollette del mattino: quote simili fra loro, ognuna da 1,08 a 1,45.</p>${barra(`Ciclo riuscito, a quota ${fmtN(y.quota)}`, z.preso)}${barra("Ciclo perso", z.perso)}${voce("Se riesce guadagni in media", euro(z.utile))}${voce("Se va male perdi in media", euro(z.perdita))}${voce("Prima puntata", euro(z.prima))}${y.ciclo === "ladder" ? "" : voce("Perdite di fila che regge", z.perdite.length)}${tabellaQuote(y)}` : `<p class="muted">${M.controlla(y)}</p>`}`)}</div>
     ${e ? `<div class="giallo">${e}</div>` : ""}${pochi ? `<div class="giallo">Su ${esc(p.conto)} hai disponibili ${euro(Math.max(0, pochi.disponibile))}, meno della cassa del piano: abbassa la cassa o cambia conto.</div>` : ""}
     <div class="ma-az"><span class="muted">Le probabilità partono dalla quota media, non dalle percentuali dei pronostici: è un conto prudente. Masaniello e cicli spostano il rischio, non creano guadagno. Fibonacci, D'Alembert e Labouchère vincono spesso poco e ogni tanto perdono molto.</span><button type="button" class="primario" data-az="ma-crea" ${e || occupato ? "disabled" : ""}>Crea il piano</button></div>`;
 }
