@@ -40,7 +40,7 @@ export const VOCI = {
   calcio_corner: { scelte: "Over e under", perLato: true, top: 75, filtri: [], sotto: "Corner attesi", accese: ["Corner attesi", "Corner fatti casa", "Corner fatti ospite"],
     voci: Object.entries(LINEE_CORNER).flatMap(([lato, ll]) => ll.map((l) => voce(`${lato} ${l}`, "Corner", `${lato} ${l} corner`, (d) => complementare(lato, overDaVm(d, l)), (d) => quoteAltre(d["Q.altre"])[`${lato} ${l} corner`] ?? null))),
     altre: ["Corner attesi", "Linea book", "Corner fatti casa", "Corner subiti casa", "Corner fatti ospite", "Corner subiti ospite"].map((c) => [c, dato(c)]) },
-  [CARTELLINI]: { scelte: "Over e under", filtri: [], sotto: "Cartellini attesi", accese: ["Quota equa", "Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro"],
+  [CARTELLINI]: { scelte: "Over e under", top: 75, filtri: [], sotto: "Cartellini attesi", accese: ["Quota equa", "Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro"],
     voci: LINEE_CARTELLINI.map(([lato, l]) => voce(`${lato} ${l}`, "Cartellini", `${lato} ${l} cartellini`, (d) => complementare(lato, num(d[`Prob. O${l} %`])), (d) => num(d[`Quota ${lato[0]}${l}`]))),
     altre: ["Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro", "Presi casa", "Provocati casa", "Presi ospite", "Provocati ospite", "Media campionato", "Altre quote"].map((c) => [c, dato(c)]) },
   [SQUADRA]: { scelte: "La più probabile", filtri: [], sotto: "Gol attesi", accese: ["Quota equa", "Gol attesi", "xG casa", "xG ospite"],
@@ -82,7 +82,7 @@ export function sezioneVoce(sec, dati, nome) {
 // La probabilita' minima per l'etichetta TOP: il quinto piu' alto, mai sotto il 50%; null = nessun TOP. Dove sulle 357 partite chiuse di
 // dicembre 2026 il quinto piu' alto non usciva piu' delle altre (Over 1.5: 80% contro 82; Multigol 2-4: 58 contro 61) l'etichetta non c'e'.
 export const SENZA_TOP = ["Over 1.5", "Multigol 2-4"];
-// Una sezione con "top" (corner) ha la stessa soglia in ogni linea, quella di partenza finche' non la si cambia a mano: quasi tutte le partite nell'Over 4.5, sempre meno salendo.
+// Una sezione con "top" (corner e cartellini) ha la stessa soglia in ogni linea, quella di partenza finche' non la si cambia a mano: quasi tutte le partite nell'Over 4.5, sempre meno salendo.
 // La soglia scritta a mano: un numero da 1 a 99 (anche con la virgola), altrimenti quella di partenza.
 export function sogliaScritta(testo, partenza) {
   const n = num(String(testo ?? "").replace("%", "").replace(",", ".").trim());
