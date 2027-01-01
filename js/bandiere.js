@@ -5,7 +5,7 @@ import { norm, pulisciLega } from "./alias.js";
 
 // Paese (come lo scrivono le fonti, in inglese) -> sigla. Inghilterra, Scozia e Galles hanno bandiere a parte.
 const SIGLE = {
-  england: "ENG", scotland: "SCO", wales: "WAL", "northern ireland": "NIR", italy: "IT", spain: "ES", france: "FR", germany: "DE",
+  england: "ENG", scotland: "SCO", wales: "WAL", "northern ireland": "NIR", "northern-ireland": "NIR", italy: "IT", spain: "ES", france: "FR", germany: "DE",
   portugal: "PT", netherlands: "NL", belgium: "BE", austria: "AT", switzerland: "CH", denmark: "DK", sweden: "SE", norway: "NO",
   finland: "FI", iceland: "IS", ireland: "IE", poland: "PL", "czech republic": "CZ", czechia: "CZ", slovakia: "SK", hungary: "HU",
   romania: "RO", bulgaria: "BG", greece: "GR", turkey: "TR", cyprus: "CY", croatia: "HR", serbia: "RS", slovenia: "SI",
@@ -20,6 +20,7 @@ const SOTTO = { ENG: "eng", SCO: "sct", WAL: "wls" };
 // Sigla -> emoji della bandiera ("" se non c'e').
 export function bandiera(sigla) {
   if (SOTTO[sigla]) return `\u{1F3F4}${[...`gb${SOTTO[sigla]}`].map((c) => String.fromCodePoint(0xE0000 + c.charCodeAt(0))).join("")}\u{E007F}`;
+  if (sigla === "NIR") return bandiera("GB"); // non ha una bandiera sua: quella del Regno Unito, come fa la VM
   if (!/^[A-Z]{2}$/.test(sigla)) return "";
   return [...sigla].map((c) => String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65)).join("");
 }
