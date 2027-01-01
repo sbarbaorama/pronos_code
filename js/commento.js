@@ -39,7 +39,7 @@ export function trovaForma(sec, sport, quando, casa, osp) {
   const profilo = (x) => { const v = String(r[i[`Profilo ${x}`]] || "").split(";").filter(Boolean).map(Number); return v.length === 8 ? v : null; };
   const ieri = minuscolo(r[i.Ieri]).split(", ");
   return { casa: { ...lato("casa"), ieri: ieri.includes(minuscolo(r[i.Casa])) }, osp: { ...lato("ospite"), ieri: ieri.includes(minuscolo(r[i.Ospite])) },
-    precedenti: leggiPrecedenti(r[i.Precedenti]), valore: valore && [Number(valore[1]), Number(valore[2])], campionato: String(r[i.Campionato] || "").split(";").map(Number), profili: { casa: profilo("casa"), osp: profilo("ospite") } };
+    precedenti: leggiPrecedenti(r[i.Precedenti]), valore: valore && [Number(valore[1]), Number(valore[2])], campionato: String(r[i.Campionato] || "").split(";").map(Number), profili: { casa: profilo("casa"), osp: profilo("ospite"), totCasa: profilo("totale casa"), totOsp: profilo("totale ospite") } };
 }
 
 // Le righe di classifica dei tre sport nella stessa forma: {pos, g, v, n, p, casa, fuori: {g, v, n, p[, gf, gs]}, gf, gs (a partita)}.

@@ -27,4 +27,8 @@ test("profilo: valori in casa e fuori con la posizione nel campionato", () => {
   assert.deepEqual([p[7].pCasa, p[7].pOsp], [76, 57]);
   assert.equal(profilo({ ...f, profili: { casa: null, osp: null } }), null);
   assert.equal(profilo(f), null);
+  // con tutte le partite insieme: valori e posizioni proprie; senza la colonna nuova della VM niente grafico
+  const q = { ...f, profili: { casa: null, osp: null, totCasa: [1, 2, 3, 4, 5, 6, 7, 8], totOsp: [8, 7, 6, 5, 4, 3, 2, 1] } }, t = profilo(q, true), fatti = f.casa.ultime.reduce((s, x) => s + x.fatti, 0) / f.casa.ultime.length;
+  assert.deepEqual([t[1].casa, t[1].pCasa, t[1].pOsp], [fatti.toFixed(2).replace(".", ","), 2, 7]);
+  assert.equal(profilo(q), null);
 });
