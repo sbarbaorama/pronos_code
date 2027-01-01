@@ -5,6 +5,7 @@ import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { MIN_BOLLETTA } from "../girevole.js";
 import { buildUrl, slipParams, MAX_GAMBE } from "../bankbet.js";
+import { apriBankbet } from "../apri.js";
 import { PARTITE, BOLLETTE, QUOTA_AUTO, favorite, conQuote, buone, componi, aMano, sposta, gambeDi, testoCombinate, FILTRI, FILTRO, filtroPronto, inClassifica, segnalata } from "../combinate.js";
 import { pct, euro, barra, combinateAttivo } from "./sistema.js";
 import { htmlCassa, usaIn, conConto } from "./cassa.js";
@@ -186,7 +187,7 @@ azioni["com-invia"] = (d, el) => {
   const l = bollette(), b = l.find((x) => x.n === Number(d.n));
   if (!b || b.gambe.length < 2 || firma(l) !== prima) { toast("Una partita è già iniziata: controlla le bollette aggiornate"); ridisegna(el); return; }
   const g = b.gambe[0].giorno, ev = `Favorite pallavolo ${g.slice(8, 10)}/${g.slice(5, 7)}${l.length > 1 ? `, bolletta ${b.n + 1} di ${st.quante}` : ` (${b.gambe.length} partite)`}`;
-  window.open(buildUrl(conConto("combinate", { ...slipParams(gambeDi(b), new Date(), st.euro), ev, tags: "favorite volley app" })), "_blank", "noopener");
+  apriBankbet(buildUrl(conConto("combinate", { ...slipParams(gambeDi(b), new Date(), st.euro), ev, tags: "favorite volley app" })), toast);
 };
 azioni["com-piano"] = (d) => { leggi(); const b = bollette().find((x) => x.n === Number(d.n)); if (b) disegna.versoMultipla(gambeDi(b)); };
 azioni["com-copia"] = async () => {

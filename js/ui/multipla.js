@@ -7,6 +7,7 @@ import { iniziata, safeHtml } from "../model.js";
 import { nomeDefault, nomeBolletta, statoBolletta, stessaBolletta, nuovaBolletta, salvaBolletta, eliminaBolletta, segnaInviata, segnaEsito } from "../salvate.js";
 import { conEsiti, serveCompleto } from "../storico.js";
 import { buildUrl, slipParams, MAX_GAMBE } from "../bankbet.js";
+import { apriBankbet } from "../apri.js";
 import { messaggioErrore, etaRichiesta } from "../repo.js";
 import { htmlRiepilogo, sistemaAttivo, sistemaPannello, girevoleAttivo, multiAttivo, pareggiAttivo, setAttivo, combinateAttivo } from "./sistema.js";
 import { htmlRiepilogoGirevole } from "./girevole.js";
@@ -183,7 +184,7 @@ azioni.invia = async () => {
   const passate = legs.filter((l) => iniziata(l.q)).length;
   if (passate && !(await chiedi({ titolo: "Ci sono eventi già iniziati", testo: `${plur(passate, "evento è già iniziato", "eventi sono già iniziati")}. Inviare lo stesso?`, ok: "Invia lo stesso" }))) return;
   if (legs.length > MAX_GAMBE && !(await chiedi({ titolo: "Troppi eventi", testo: `BankBet terrà solo i primi ${MAX_GAMBE} eventi su ${legs.length}.`, ok: "Invia lo stesso" }))) return;
-  window.open(buildUrl(conConto("multipla", slipParams(legs, new Date(), state.puntata))), "_blank", "noopener");
+  apriBankbet(buildUrl(conConto("multipla", slipParams(legs, new Date(), state.puntata))), toast);
   // se la multipla e' gia' salvata, la si segna come inviata
   const b = stessaBolletta(state.salvate, legs);
   if (b && !b.inviata) await scrivi(() => segnaInviata(repo(), b.id), `«${nomeBolletta(b)}» segnata come inviata`, "Aperta in BankBet, ma non segnata come inviata");
@@ -206,7 +207,7 @@ const trova = (id) => state.salvate.find((x) => x.id === id);
 azioni["salvata-invia"] = async (d) => {
   const b = trova(d.id);
   if (!b) return;
-  window.open(buildUrl({ ...slipParams(b.gambe, new Date(), b.puntata), ...(b.gambe.length > 1 ? { ev: nomeBolletta(b) } : {}) }), "_blank", "noopener");
+  apriBankbet(buildUrl({ ...slipParams(b.gambe, new Date(), b.puntata), ...(b.gambe.length > 1 ? { ev: nomeBolletta(b) } : {}) }), toast);
   await scrivi(() => segnaInviata(repo(), d.id), "", "Aperta in BankBet, ma non segnata come inviata");
 };
 // Apre gli eventi e mette il fuoco sul primo senza esito.

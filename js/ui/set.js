@@ -6,6 +6,7 @@ import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { MIN_BOLLETTA } from "../girevole.js";
 import { buildUrl, setParams } from "../bankbet.js";
+import { apriBankbet } from "../apri.js";
 import { MIN_SISTEMA } from "../sistema.js";
 import { nomeGruppi, contiPareggi } from "../pareggi.js";
 import { QUANTI, PER_COLONNA, P_MIN, partiteSet, perSet, adattaSet, quotaMinima, giocata, testoSet } from "../set.js";
@@ -165,7 +166,7 @@ azioni["set-invia"] = (d, el) => {
   const g = gambe();
   if (g.length < 2 || g.map((x) => x.m.ref).join() !== prima) { toast("Una partita è già iniziata: controlla le colonne aggiornate"); ridisegna(el); return; }
   const k = perColonna(g.length);
-  window.open(buildUrl(conConto("set", setParams(g, st.euro, contiPareggi(g, st.euro, k).vincere, k))), "_blank", "noopener");
+  apriBankbet(buildUrl(conConto("set", setParams(g, st.euro, contiPareggi(g, st.euro, k).vincere, k))), toast);
 };
 // Solo quando i risultati stanno tutti in una colonna: un Masaniello o un ciclo giocano una bolletta, non un sistema.
 azioni["set-piano"] = () => { leggi(); disegna.versoMultipla(gambe().map(({ m, id, quota, stimata }) => ({ e: m.partita, m: "Risultato esatto", s: id, o: stimata ? 0 : quota, q: m.quando, sp: "Pallavolo", l: m.lega }))); };

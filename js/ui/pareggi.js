@@ -6,6 +6,7 @@ import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { MIN_BOLLETTA } from "../girevole.js";
 import { buildUrl, pareggiParams } from "../bankbet.js";
+import { apriBankbet } from "../apri.js";
 import { partiteSistema, MIN_SISTEMA } from "../sistema.js";
 import { QUANTI, PER_COLONNA, X_MIN, pX, perX, adattaX, nomeGruppi, contiPareggi, testoPareggi } from "../pareggi.js";
 import { pct, euro, barra, pareggiAttivo } from "./sistema.js";
@@ -157,7 +158,7 @@ azioni["par-invia"] = (d, el) => {
   const g = gambe();
   if (g.length < 2 || g.map((x) => x.m.ref).join() !== prima) { toast("Una partita è già iniziata: controlla le colonne aggiornate"); ridisegna(el); return; }
   const k = perColonna(g.length);
-  window.open(buildUrl(conConto("pareggi", pareggiParams(g, st.euro, contiPareggi(g, st.euro, k).vincere, k))), "_blank", "noopener");
+  apriBankbet(buildUrl(conConto("pareggi", pareggiParams(g, st.euro, contiPareggi(g, st.euro, k).vincere, k))), toast);
 };
 azioni["par-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoPareggi(gambe(), perColonna())); toast("Partite copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }

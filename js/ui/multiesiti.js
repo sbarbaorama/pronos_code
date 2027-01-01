@@ -5,6 +5,7 @@ import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { num } from "../slip.js";
 import { buildUrl, multiParams } from "../bankbet.js";
+import { apriBankbet } from "../apri.js";
 import { partiteSistema, analisi, mercatoEsito, testoGiocata, MIN_SISTEMA, MAX_COLONNA } from "../sistema.js";
 import { MIN_BOLLETTA } from "../girevole.js";
 import { QUANTE, punteggi, gruppi, seconda, inComune, direzione, centro, adatteMulti, contiMulti } from "../multiesiti.js";
@@ -181,7 +182,7 @@ azioni["mul-invia"] = (d, el) => {
   leggi(); // la pagina puo' essere aperta da ore
   const g = gambe();
   if (g.length < 2 || g.map((x) => x.m.ref).join() !== prima) { toast("Una partita è già iniziata: controlla la bolletta aggiornata"); ridisegna(el); return; }
-  window.open(buildUrl(conConto("multiesiti", multiParams(g, puntata(g), { stimata: (m, id) => !mia(m, id), vincere: contiMulti(g, puntata(g)).vincere }))), "_blank", "noopener");
+  apriBankbet(buildUrl(conConto("multiesiti", multiParams(g, puntata(g), { stimata: (m, id) => !mia(m, id), vincere: contiMulti(g, puntata(g)).vincere }))), toast);
 };
 azioni["mul-copia"] = async () => {
   try { await navigator.clipboard.writeText(testoGiocata(gambe()).replaceAll(" (fissa)", "")); toast("Giocate copiate"); } catch { toast("Copia non riuscita: il browser non lo permette"); }
