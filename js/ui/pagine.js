@@ -175,7 +175,7 @@ function commentoHtml(p, tt) {
   const c = commento({ sport, partita: p.partita, cl: { c: rigaClassifica(p, casa), o: osp ? rigaClassifica(p, osp) : null }, v: r?.v, scarto: r?.extra?.["Scarto previsto"], meteo: r?.meteo,
     forma: trovaForma(state.feed?.sezioni?.forma, sport, p.quando, casa, osp), scelte: p.scelte.length ? p.scelte : [(r?.vinc || r?.pron)?.scelta].filter(Boolean), strategia: attiva() });
   if (!c) return "";
-  const k = c.consiglio, dati = (s) => `${fmtPct(s.prob)}${s.quota > 1 ? `, quota ${fmtN(s.quota)}` : ""}`;
+  const k = c.consiglio, dati = (s) => `${fmtPct(s.prob)}, quota ${quotaOEqua(s)}`;
   const voce = (et, x, cls = "") => `<label class="cm-voce ${cls}">${spunta(x.scelta)}<span><span class="et">${et}</span><b class="pick">${esc(x.nome)}</b> <span class="cm-q">${dati(x.scelta)}</span>${x.nota ? `<small>${esc(x.nota)}${x.tipo === "strategia" ? ` Rispetta la tua strategia «${esc(attiva().nome)}».` : ""}</small>` : ""}</span></label>`;
   return `<h4>Il commento</h4><div class="commento">${c.gruppi.map((g) => `<p>${esc(g.join(" "))}</p>`).join("")}
     ${!k ? "" : k.tipo === "debole" ? `<p class="cm-no"><b>Nessun consiglio:</b> la scelta più probabile, ${esc(k.nome)}, arriva solo al ${fmtPct(k.scelta.prob)}.</p>` : voce("Consiglio", k, "primo")}${c.rischiosa ? voce("Più rischioso", c.rischiosa) : ""}</div>`;
