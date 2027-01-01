@@ -18,6 +18,10 @@ export const COLONNE = {
   Pallavolo: [["Testa a testa", "Testa a testa"]],
   Basket: [["Testa a testa", "Testa a testa"], ["Handicap", "Handicap"], ["Punti squadra", "Punti squadra"]],
 };
+// Le colonne da mostrare, [tipo, intestazione, posizione in celle]: senza quelle tolte dal menu «Colonne» e senza quelle
+// vuote in tutte le partite (tipi nati dopo, o quel giorno assenti), che lasciano il posto alle altre.
+export const colonneViste = (sport, partite, tolte = []) => (COLONNE[sport] || []).map(([t, n], k) => [t, n, k])
+  .filter(([t, , k]) => !tolte.includes(t) && partite.some((p) => p.celle[k]));
 const LIVE = "Live · ";
 
 // --- mesi passati --------------------------------------------------------------------------------
