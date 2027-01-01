@@ -68,6 +68,8 @@
 <link rel="modulepreload" href="js/oggi.js">
 <link rel="modulepreload" href="js/menu.js">
 <link rel="modulepreload" href="js/loghi.js">
+<link rel="modulepreload" href="js/maglia.js">
+<link rel="modulepreload" href="js/ui/logo.js">
 <link rel="modulepreload" href="js/ui/squadre.js">
 <link rel="modulepreload" href="js/leghe.js">
 <link rel="modulepreload" href="js/ui/leghe.js">
@@ -193,6 +195,14 @@
 <dialog id="dlg-classifica" class="largo" aria-labelledby="cla-titolo">
   <form method="dialog" class="chiudi"><button class="icona" aria-label="Chiudi la classifica e torna alla partita"><svg class="ico" aria-hidden="true"><use href="#i-chiudi"/></svg></button></form>
   <div id="cla-corpo" class="par-corpo"></div>
+</dialog>
+
+<dialog id="dlg-logo" aria-labelledby="lm-titolo">
+  <div class="lm-testa"><div><h2 id="lm-titolo"></h2><p id="lm-sotto" class="aiuto"></p></div><form method="dialog"><button class="icona" aria-label="Chiudi"><svg class="ico" aria-hidden="true"><use href="#i-chiudi"/></svg></button></form></div>
+  <div class="lm-corpo"><div id="lm-prova" class="lm-prova"></div><div class="lm-dx"><div class="lm-modi" role="tablist" aria-label="Come fare il logo"><button type="button" role="tab" data-lm="modo" data-v="img">Carica un'immagine</button><button type="button" role="tab" data-lm="modo" data-v="maglia">Crea la maglia</button></div><div id="lm-ctrl"></div></div></div>
+  <p id="lm-errore" class="lm-errore" role="alert" hidden></p>
+  <div class="lm-piede"><button type="button" id="lm-togli" data-lm="togli"></button><span class="grow"></span><form method="dialog"><button>Annulla</button></form><button type="button" class="primario" id="lm-salva" data-lm="salva">Salva</button></div>
+  <input type="file" id="lm-file" accept="image/*" hidden>
 </dialog>
 
 <dialog id="dlg-arbitro" class="largo" aria-labelledby="arb-titolo">

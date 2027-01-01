@@ -4,7 +4,8 @@ import { tabella, squadreSenzaPosizione, ordinaLeghe } from "../classifiche.js";
 import { salvaAlias, chiaveAlias, norm, pulisciLega } from "../alias.js";
 import { messaggioErrore } from "../repo.js";
 import { legaClassifica } from "../bandiere.js";
-import { nomeConLogo } from "./squadre.js";
+import { nomeApriLogo } from "./squadre.js";
+import { scegliLogo } from "../loghi.js";
 
 const VISTE = [["tutto", "Tutto"], ["totale", "Totale"], ["casa", "Casa"], ["fuori", "Trasferta"]];
 const SPORT = [["calcio", "Calcio"], ["basket", "NBA"], ["volley", "Pallavolo"]];
@@ -15,7 +16,7 @@ const zona = (pos, n) => (pos <= 4 ? " alta" : n >= 10 && pos > n - 3 ? " bassa"
 const formaBox = (v) => `<span class="forma-box">${[...String(v).toUpperCase().replace(/[^WDL]/g, "")].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span>`;
 const forma = (v) => `<td class="cl-f">${formaBox(v)}</td>`;
 // Sul telefono una tabella corta che sta nello schermo: Pos, Squadra (con campionato e forma sotto) e poche cifre.
-const squadraTel = (sport, nome, campionato, lega, f) => `<td class="cl-sq">${nomeConLogo(sport, nome, campionato, `${lega ? `<small>${esc(lega)}</small>` : ""}${f ? `<span class="cl-ftel">${formaBox(f)}</span>` : ""}`)}</td>`;
+const squadraTel = (sport, nome, campionato, lega, f) => `<td class="cl-sq">${nomeApriLogo(sport, nome, campionato, `${lega ? `<small>${esc(lega)}</small>` : ""}${f ? `<span class="cl-ftel">${formaBox(f)}</span>` : ""}`)}</td>`;
 function compatta(intest, righe) {
   return { html: `<thead><tr>${intest.map(([t, c]) => `<th class="${c}">${esc(t)}</th>`).join("")}</tr></thead><tbody>${righe.join("")}</tbody>` };
 }
@@ -43,7 +44,7 @@ function calcio(leghe, q) {
   }
   const blocco = (b) => ["g", "v", "n", "p", "gf", "gs"].map((k) => `<td class="cl-n">${b[k]}</td>`).join("");
   const tot = (r) => ({ g: r.g, v: r.v, n: r.n_, p: r.p, gf: r.gf, gs: r.gs });
-  const prime = (r) => `<td class="cl-n cl-pos${zona(r.pos, r.n)}">${r.pos}</td><td class="cl-sq">${nomeConLogo("calcio", r.squadra, r.campionato)}</td>${q ? `<td class="cl-l">${esc(r.lega)}</td>` : ""}<td class="cl-n pt">${r.pt}</td>`;
+  const prime = (r) => `<td class="cl-n cl-pos${zona(r.pos, r.n)}">${r.pos}</td><td class="cl-sq">${nomeApriLogo("calcio", r.squadra, r.campionato)}</td>${q ? `<td class="cl-l">${esc(r.lega)}</td>` : ""}<td class="cl-n pt">${r.pt}</td>`;
   const sub = ["G", "V", "N", "P", "GF", "GS"].map((x) => `<th class="cl-n">${x}</th>`).join("");
   const lega = (rs) => (q ? `<th class="cl-l"${rs}>Lega</th>` : "");
   const head = vista === "tutto"
@@ -57,7 +58,7 @@ function generica(leghe, sport, q) {
   const scelte = q ? leghe : leghe.filter((l) => l.id === state.cl[`cl_${sport}`]), colonne = leghe[0].colonne;
   const classe = (c) => (c === "Squadra" ? "cl-sq" : c === "Forma" ? "cl-f" : "cl-n");
   const righe = scelte.flatMap((l) => { const si = l.colonne.indexOf("Squadra"); return l.righe.filter((r) => !q || String(r[si]).toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ lega: legaClassifica(l), campionato: l.lega, r, cols: l.colonne, n: l.righe.length })); });
-  const cella = (c, v, n, campionato) => (c === "Forma" ? forma(v) : c === "Squadra" ? `<td class="cl-sq">${nomeConLogo(sport, v, campionato)}</td>` : `<td class="${classe(c)}${c === "Pos" ? ` cl-pos${zona(Number(v), n)}` : ""}">${esc(v)}</td>`);
+  const cella = (c, v, n, campionato) => (c === "Forma" ? forma(v) : c === "Squadra" ? `<td class="cl-sq">${nomeApriLogo(sport, v, campionato)}</td>` : `<td class="${classe(c)}${c === "Pos" ? ` cl-pos${zona(Number(v), n)}` : ""}">${esc(v)}</td>`);
   const head = `<tr>${colonne.map((c) => `<th class="${classe(c)}">${esc(c)}</th>${q && c === "Squadra" ? '<th class="cl-l">Lega</th>' : ""}`).join("")}</tr>`;
   const body = righe.map(({ lega, campionato, r, cols, n }) => `<tr>${cols.map((c, i) => cella(c, r[i], n, campionato) + (q && c === "Squadra" ? `<td class="cl-l">${esc(lega)}</td>` : "")).join("")}</tr>`).join("");
   if (telefono()) {
@@ -78,8 +79,10 @@ export function renderClassifiche() {
   if (!box.firstChild) box.innerHTML = '<div id="cl-corpo"></div><div id="cl-alias"></div>';
   if (leghe.length && !leghe.some((l) => l.id === state.cl[k])) state.cl[k] = leghe[0].id;
   const t = leghe.length ? (sport === "calcio" ? calcio(leghe, q) : generica(leghe, sport, q)) : null;
+  const lega = q ? null : leghe.find((l) => l.id === state.cl[k]);
+  const senzaLogo = (lega?.righe || []).map((r) => (sport === "calcio" ? r.squadra : String(r[lega.colonne.indexOf("Squadra")]))).filter((t) => !scegliLogo(sport, t, lega.lega));
   $("cl-corpo").innerHTML = `<div class="intestazione"><h2>Classifiche</h2><div class="chips">${SPORT.map(([v, l]) => `<button type="button" class="chip ${sport === v ? "on" : ""}" data-az="cl-sport" data-v="${v}">${l}</button>`).join("")}</div>
-    ${leghe.length && !q ? `<select data-cambia="cl-lega" aria-label="Campionato">${opzioni(leghe, state.cl[k])}</select>` : ""}${t ? `<span class="conteggio">${plur(t.n, "squadra", "squadre")}</span>` : ""}<span class="grow"></span>
+    ${leghe.length && !q ? `<select data-cambia="cl-lega" aria-label="Campionato">${opzioni(leghe, state.cl[k])}</select>` : ""}${t ? `<span class="conteggio">${plur(t.n, "squadra", "squadre")}</span>` : ""}${senzaLogo.length ? `<button type="button" class="chip" data-az="logo" data-s="${sport}" data-n="${esc(senzaLogo[0])}" data-l="${esc(lega.lega)}" title="Apre la prima squadra senza logo">Senza logo: ${senzaLogo.length}</button>` : ""}<span class="grow"></span>
     ${sport === "calcio" ? `<div class="chips">${VISTE.filter(([v]) => !telefono() || v !== "tutto").map(([v, l]) => `<button type="button" class="chip ${state.cl.vista === v || (telefono() && v === "totale" && state.cl.vista === "tutto") ? "on" : ""}" data-az="cl-vista" data-v="${v}">${l}</button>`).join("")}</div>` : ""}</div>
     ${!t ? (state.caricamento ? scheletro() : vuoto("Nessuna classifica: la VM la pubblica con i report del mattino.")) : !t.n ? vuoto(`Nessuna squadra con «${esc(state.q)}».`) : `<div class="tabella-box"><table class="classifica">${t.html}</table></div><p class="nota">${t.nota}</p>`}`;
   renderAlias();
