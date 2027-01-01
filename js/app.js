@@ -22,7 +22,8 @@ import { indiceEsiti, fasce, serveCompleto } from "./storico.js";
 import "./ui/strategia.js";
 import { inPreferiti } from "./preferiti.js";
 import { Repo, messaggioErrore } from "./repo.js";
-import { FILE_LOGHI, impostaLoghi } from "./loghi.js";
+import { FILE_LOGHI, impostaLoghi, impostaMiei, leggiMiei } from "./loghi.js";
+import "./ui/logo.js";
 import { scriviCache, leggiCache, svuotaCache } from "./cache.js";
 import { renderPannello, pannello, pannelloAperto, controllaRichieste, richiesteAperte, richiesteNuove, totaleTesto } from "./ui/multipla.js";
 import { renderSezione, lista, sezione } from "./ui/sezione.js";
@@ -115,6 +116,16 @@ async function caricaLoghi() {
   scriviCache("loghi", doc);
 }
 
+// Quelli fatti a mano si rileggono ogni volta: se il file non e' cambiato GitHub risponde senza rimandarlo.
+let mieiLetti = null;
+async function caricaMiei() {
+  const r = repo();
+  const usa = (doc) => { const t = JSON.stringify(doc); if (t === mieiLetti) return false; mieiLetti = t; impostaMiei(doc); renderVista(); return true; };
+  if (mieiLetti === null) { const nota = await leggiCache("loghi-miei"); if (nota && r === repo()) usa(nota); }
+  const doc = await leggiMiei(r).catch(() => null);
+  if (doc && r === repo() && usa(doc)) scriviCache("loghi-miei", doc);
+}
+
 let ultimi = {}, inCorso = false, ultimaLettura = 0;
 async function refresh(aMano = false) {
   if (inCorso) return;
@@ -162,6 +173,7 @@ async function refresh(aMano = false) {
   if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else renderNav();
   annotaMasaniello();
   caricaLoghi();
+  caricaMiei();
 }
 
 // Il file completo (diversi MB: tutte le scelte dei mercati calcolati) si legge solo quando serve: nello Storico, e in
@@ -370,6 +382,8 @@ form.addEventListener("submit", async (e) => {
     provato = 0;
     loghiLetti = loghiDel = "";
     impostaLoghi(null);
+    impostaMiei(null);
+    mieiLetti = null;
   }
   state.cfg = nuovo;
   save("pronos.cfg", nuovo);

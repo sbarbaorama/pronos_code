@@ -29,3 +29,50 @@ export function logoDi(sport, squadra, lega = "", dati = LOGHI) {
   const d = dati[sport] || {}, k = chiaveLogo(squadra), l = chiaveLogo(pulisciLega(lega));
   return d[`${k}|${l}`] ?? d[k] ?? d[senzaSesso(k)] ?? null;
 }
+
+// --- loghi fatti a mano ------------------------------------------------------------------------
+// File loghi_miei.json nel repo dati, a parte perche' loghi.json si rifa' ogni stagione:
+// {"sport|squadra|campionato": {squadra, lega, img: "data:image/..."} oppure {squadra, lega, maglia: {ricetta di js/maglia.js}}}.
+export const FILE_MIEI = "loghi_miei.json";
+let MIEI = new Map(), perNome = new Map(), scritture = 0;
+export const chiaveMio = (sport, squadra, lega) => `${sport}|${chiaveLogo(squadra)}|${chiaveLogo(pulisciLega(lega))}`;
+const IMMAGINE = /^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/;
+const buono = (v) => Boolean(v && typeof v === "object" && (typeof v.img === "string" ? IMMAGINE.test(v.img) : v.maglia && typeof v.maglia === "object"));
+
+export function impostaMiei(doc) {
+  MIEI = new Map(Object.entries(doc && typeof doc === "object" ? doc : {}).filter(([, v]) => buono(v)));
+  perNome = new Map([...MIEI].map(([k, v]) => [k.split("|").slice(0, 2).join("|"), v]));
+}
+// Quello salvato proprio per questa squadra in questo campionato.
+export const mioEsatto = (sport, squadra, lega) => MIEI.get(chiaveMio(sport, squadra, lega)) ?? null;
+
+// Cosa mostrare: {mio} o {club: numero nel foglio} o null. Nello stesso campionato vince quello fatto a mano; con un altro
+// campionato (una coppa) vale lo stesso nome, a meno che il foglio non abbia un logo apposta per quel campionato.
+export function scegliLogo(sport, squadra, lega = "", dati = LOGHI) {
+  const esatto = mioEsatto(sport, squadra, lega);
+  if (esatto) return { mio: esatto };
+  const d = dati[sport] || {}, k = chiaveLogo(squadra), apposta = d[`${k}|${chiaveLogo(pulisciLega(lega))}`];
+  if (apposta !== undefined) return { club: apposta };
+  const mio = perNome.get(`${sport}|${k}`) ?? (d[k] === undefined ? perNome.get(`${sport}|${senzaSesso(k)}`) : undefined);
+  if (mio) return { mio };
+  const club = logoDi(sport, squadra, lega, dati);
+  return club === null ? null : { club };
+}
+
+// Il file dal repository; null se nel frattempo si e' salvato qualcosa da qui (la lettura sarebbe gia' vecchia).
+export async function leggiMiei(repo) {
+  const prima = scritture, doc = (await repo.getJson(FILE_MIEI))?.data ?? {};
+  return prima === scritture ? doc : null;
+}
+// Imposta o toglie (undefined) il logo di una squadra; rilegge il file prima di scrivere, come gli abbinamenti.
+export async function salvaMio(repo, chiave, valore) {
+  scritture++;
+  try {
+    const doc = await repo.modificaJson(FILE_MIEI, (d) => {
+      const { [chiave]: _, ...resto } = d && typeof d === "object" ? d : {};
+      return valore === undefined ? resto : { ...resto, [chiave]: valore };
+    }, `loghi: ${valore === undefined ? "tolto" : "salvato"} ${chiave}`);
+    impostaMiei(doc);
+    return doc;
+  } finally { scritture++; }
+}

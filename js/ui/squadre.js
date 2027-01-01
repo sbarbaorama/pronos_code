@@ -1,7 +1,8 @@
 // Le squadre di una partita: i loghi accanto ai nomi, l'immagine del loro sport, la riga di classifica.
 import { esc, ico, state, linkPartita } from "./base.js";
-import { logoDi, postoLogo } from "../loghi.js";
-import { SPORT } from "../alias.js";
+import { scegliLogo, postoLogo } from "../loghi.js";
+import { magliaSvg } from "../maglia.js";
+import { SPORT, trovaAlias } from "../alias.js";
 import { rigaClassifica as rigaCalcio } from "../tutte.js";
 import { rigaSquadraGen } from "../classifiche.js";
 import { formatCell } from "../model.js";
@@ -13,12 +14,19 @@ export const pallone = (sport, px = 40) => (sport === "misto" ? `<span class="to
 const SAGOMA = { calcio: "M8.2 3 3 5.8l1.8 5.4L7 10.4V21h10V10.4l2.2.8L21 5.8 15.8 3c-1.4 1.9-6.2 1.9-7.6 0Z",
   basket: "M7.2 3c.3 3.8-.5 5.8-2.2 7.8V21h14V10.8C17.3 8.8 16.5 6.8 16.8 3h-2.6c0 4.4-4.4 4.4-4.4 0Z" };
 const neutra = (sport) => `<svg class="logo" viewBox="2 2 20 20" aria-hidden="true"><path d="${SAGOMA[sport === "basket" ? "basket" : "calcio"]}"/></svg>`;
-function logo(sport, squadra, lega) {
-  const n = logoDi(sport, squadra, lega);
-  if (n === null) return neutra(sport);
-  const [x, y] = postoLogo(n);
-  return `<i class="logo vero" style="--x:${x};--y:${y}" aria-hidden="true"></i>`;
+// Il disegno di un logo scelto: quello fatto a mano (immagine o maglia), quello del club o la maglia neutra.
+export function disegnoLogo(x, sport) {
+  if (!x) return neutra(sport);
+  if (x.mio) return x.mio.img ? `<i class="logo mio" aria-hidden="true"><img src="${esc(x.mio.img)}" alt=""></i>` : magliaSvg(x.mio.maglia);
+  const [c, r] = postoLogo(x.club);
+  return `<i class="logo vero" style="--x:${c};--y:${r}" aria-hidden="true"></i>`;
 }
+// Se nei pronostici la squadra ha un nome diverso, vale il logo di quella abbinata in classifica.
+function trova(sport, squadra, lega) {
+  const x = scegliLogo(sport, squadra, lega), a = x || !state.aliasEff ? null : trovaAlias(state.aliasEff, sport, lega, squadra);
+  return x || (a ? scegliLogo(sport, a.squadra, a.lega) : null);
+}
+const logo = (sport, squadra, lega) => disegnoLogo(trova(sport, squadra, lega), sport);
 export const squadreDi = (partita) => String(partita ?? "").split(" - ").map((x) => x.trim());
 export function loghi(r) {
   const sport = codice(r.sport), [c, o] = squadreDi(r.partita);
@@ -27,6 +35,11 @@ export function loghi(r) {
 export const logoSquadra = (sport, squadra, lega) => logo(codice(sport), squadra, lega);
 // Il nome di una squadra in classifica con il suo logo; "sotto" = campionato e forma, sul telefono.
 export const nomeConLogo = (sport, squadra, lega, sotto = "") => `<span class="cl-logo">${logo(sport, squadra, lega)}<span>${esc(squadra)}${sotto}</span></span>`;
+// Lo stesso nella pagina Classifiche, dove il nome apre la finestra del logo (js/ui/logo.js).
+export function nomeApriLogo(sport, squadra, lega, sotto = "") {
+  const c = scegliLogo(sport, squadra, lega);
+  return `<button type="button" class="cl-logo cl-apri${c ? "" : " manca"}" data-az="logo" data-s="${sport}" data-n="${esc(squadra)}" data-l="${esc(lega)}" title="${esc(`${squadra}: ${c ? "cambia" : "aggiungi"} il logo o la maglia`)}">${disegnoLogo(c, sport)}<span>${esc(squadra)}${sotto}</span></button>`;
+}
 // Loghi, nomi (aprono la scheda) e sotto il resto.
 export const nomiPartita = (r, sotto, chiave = r.ref) => `<div class="pt">${loghi(r)}<div class="pt-t">${chiave ? linkPartita(chiave, r.partita, r.partita) : esc(r.partita)}${sotto}</div></div>`;
 
