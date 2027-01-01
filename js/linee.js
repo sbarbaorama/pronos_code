@@ -22,6 +22,7 @@ function overDaVm(d, l) {
   const vicina = l < 9 ? "8.5" : "10.5", p = num(d[`Prob. O${vicina} %`]);
   return p === null ? null : cornerDa(Number(vicina), p)(Number(l));
 }
+const LINEE_CARTELLINI = [...["2.5", "3.5", "4.5", "5.5"].map((l) => ["Over", l]), ...["3.5", "4.5", "5.5", "6.5"].map((l) => ["Under", l])];
 const LINEE_CORNER = { Over: ["4.5", "5.5", "6.5", "7.5", "8.5", "9.5", "10.5", "11.5"], Under: ["7.5", "8.5", "9.5", "10.5", "11.5", "12.5", "13.5"] };
 
 // Per sezione: il nome del pulsante con le scelte dell'app, gli eventuali filtri su un lato, le voci, le altre colonne (accese di partenza
@@ -40,7 +41,7 @@ export const VOCI = {
     voci: Object.entries(LINEE_CORNER).flatMap(([lato, ll]) => ll.map((l) => voce(`${lato} ${l}`, "Corner", `${lato} ${l} corner`, (d) => complementare(lato, overDaVm(d, l)), (d) => quoteAltre(d["Q.altre"])[`${lato} ${l} corner`] ?? null))),
     altre: ["Corner attesi", "Linea book", "Corner fatti casa", "Corner subiti casa", "Corner fatti ospite", "Corner subiti ospite"].map((c) => [c, dato(c)]) },
   [CARTELLINI]: { scelte: "Over e under", filtri: [], sotto: "Cartellini attesi", accese: ["Quota equa", "Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro"],
-    voci: lati(["3.5", "4.5", "5.5"], (lato, l) => voce(`${lato} ${l}`, "Cartellini", `${lato} ${l} cartellini`, (d) => complementare(lato, num(d[`Prob. O${l} %`])), (d) => num(d[`Quota ${lato[0]}${l}`]))),
+    voci: LINEE_CARTELLINI.map(([lato, l]) => voce(`${lato} ${l}`, "Cartellini", `${lato} ${l} cartellini`, (d) => complementare(lato, num(d[`Prob. O${l} %`])), (d) => num(d[`Quota ${lato[0]}${l}`]))),
     altre: ["Cartellini attesi", "Arbitro", "Media arbitro", "Gare arbitro", "Presi casa", "Provocati casa", "Presi ospite", "Provocati ospite", "Media campionato"].map((c) => [c, dato(c)]) },
   [SQUADRA]: { scelte: "La più probabile", filtri: [], sotto: "Gol attesi", accese: ["Quota equa", "Gol attesi", "xG casa", "xG ospite"],
     voci: ["Casa segna", "Ospite segna", "Casa over 1.5", "Ospite over 1.5"].map((s, i) => voce(s, "Squadra segna", s, (d) => num(d[COLONNE_SQUADRA[i]]), (d) => quoteAltre(d["Q.altre"])[s] ?? null)),

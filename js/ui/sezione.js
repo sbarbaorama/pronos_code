@@ -15,6 +15,7 @@ import { messaggioErrore } from "../repo.js";
 import { badgeEsito, inviaRichiesta } from "./multipla.js";
 import { renderTutte, chiaveTutte } from "./tutte.js";
 import { METEO, renderMeteo } from "./meteo.js";
+import { linkArbitro } from "./arbitro.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra, cambiaExtra, nessunaExtra } from "./colonne.js";
 
 // Tolte dal menu: i loro dati sono colonne di "Tutte le partite" e restano nella scheda della partita, nel pool e nei consigli.
@@ -99,9 +100,10 @@ function tabellaGruppi(sec, riga) {
     `<tr><td class="num">${i + 1}</td><td${g === v("Scelta") ? ' class="forte pick"' : ""}>${esc(g)}</td><td class="num">${esc(p)}</td><td class="num">${esc(q || "–")}</td></tr>`).join("")}</tbody></table>`;
 }
 
+const partitaRiga = (sec, riga) => `${riga[sec.colonne.indexOf("Home")]} - ${riga[sec.colonne.indexOf("Away")]}`;
 function dettaglioRiga(sec, riga) {
   return `<div class="numeri">${sec.colonne.map((c, i) => [c, i]).filter(([c, i]) => String(riga[i] ?? "") !== "" && !(sec.id === MULTI && COLONNE_GRUPPI.includes(c)))
-    .map(([c, i]) => `<div><span>${esc(label(c))}</span><b>${cellaHtml(formatCell(c, riga[i]))}</b></div>`).join("")}</div>${tabellaGruppi(sec, riga)}`;
+    .map(([c, i]) => `<div><span>${esc(label(c))}</span><b>${c === "Arbitro" ? linkArbitro(riga[i], partitaRiga(sec, riga)) : cellaHtml(formatCell(c, riga[i]))}</b></div>`).join("")}</div>${tabellaGruppi(sec, riga)}`;
 }
 
 function tabella(sec, rows, sort) {
@@ -121,7 +123,7 @@ function tabella(sec, rows, sort) {
       <td class="num${r.prob !== null && r.prob !== undefined ? " barra" : ""}"${r.prob !== null && r.prob !== undefined ? ` style="--b:${r.prob}%"` : ""}>${fmtPct(r.prob)}</td>
       <td class="num quota">${quotaOEqua(r)}</td><td class="num ${clsV(r.valore)}">${fmtV(r.valore)}</td>
       <td class="num">${r.consenso > 1 ? `<span class="cons" title="${esc(r.fonti.join(", "))}">${r.consenso}</span>` : "–"}</td>
-      ${pos ? `<td class="num">${r.posC === null && r.posO === null ? "–" : `${posN(r.posC)} ${posN(r.posO)}`}</td>` : ""}${extra.map((c) => tdExtra(sec, riga, c)).join("")}
+      ${pos ? `<td class="num">${r.posC === null && r.posO === null ? "–" : `${posN(r.posC)} ${posN(r.posO)}`}</td>` : ""}${extra.map((c) => (c === "Arbitro" && riga[sec.colonne.indexOf(c)] ? `<td class="extra">${linkArbitro(riga[sec.colonne.indexOf(c)], partitaRiga(sec, riga))}</td>` : tdExtra(sec, riga, c))).join("")}
       <td class="act"><button type="button" class="icona freccia" data-az="dettaglio" data-k="${esc(k)}" aria-expanded="${aperta}" aria-label="${esc(`${aperta ? "Chiudi i dettagli" : "Dettagli"}: ${r.partita}`)}" title="Classifica delle due squadre e tutti i dati della riga">${ico("giu")}</button></td></tr>
       ${aperta ? `<tr class="riga-dett"><td></td><td colspan="${ncol - 1}">${classificaPartita(r)}${dettaglioRiga(sec, riga)}<div class="azioni"><button type="button" class="piccolo" data-az="analisi" data-sport="${esc(sec.sport)}" data-t="${esc(r.partita)}">Chiedi una nuova analisi alla VM</button></div></td></tr>` : ""}`;
   }).join("");
@@ -130,8 +132,9 @@ function tabella(sec, rows, sort) {
 
 // Sul telefono: una riga corta per scelta; i dati della riga sono nella scheda della partita.
 const golAttesi = (sec, riga) => { const c = sec.linea ? VOCI[sec.id].sotto : "", v = c ? riga[sec.colonne.indexOf(c)] : ""; return v === "" ? "" : `<small class="gol-att">${c} ${fmtN(v, 1)}</small>`; };
+const rigaArbitro = (sec, riga) => { const n = sec.id === CARTELLINI ? riga[sec.colonne.indexOf("Arbitro")] : ""; return n ? `<small class="gol-att">Arbitro ${linkArbitro(n, partitaRiga(sec, riga))}</small>` : ""; };
 const schede = (sec, rows, sort) => {
-  const elenco = (l) => `<div class="schede">${l.map(({ r, riga }) => cardScelta(r, golAttesi(sec, riga))).join("")}</div>`;
+  const elenco = (l) => `<div class="schede">${l.map(({ r, riga }) => cardScelta(r, golAttesi(sec, riga) + rigaArbitro(sec, riga))).join("")}</div>`;
   return aFasce(sec, sort) ? inFasce(rows).map(([f, l]) => `<h3 class="fascia">${titoloFascia(sec, f, l)}</h3>${elenco(l)}`).join("") : elenco(rows);
 };
 
@@ -219,7 +222,7 @@ function tutteLeProb(id) {
 function notaVoce(sec) {
   const top = sogliaDi(sec.id) ? `TOP segna le partite con almeno il ${fmtN(sogliaDi(sec.id), sogliaDi(sec.id) % 1 ? 1 : 0)}% di probabilità, la stessa soglia in ogni linea: la cambi nel campo «TOP dal».` : SENZA_TOP.includes(sec.linea) ? `In «${sec.linea}» non c'è l'etichetta TOP: finora le partite più alte non sono uscite più spesso delle altre.` : "TOP è il 20% di partite con la probabilità più alta fra tutte quelle del report, solo se almeno al 50%: non cambia scegliendo il giorno.";
   if (sec.id === "calcio_corner") return `Tutte le partite con i dati dei corner, dalla più probabile. ${top} Quante volte sono uscite si ricava dai corner finali e dalle probabilità che la VM ha salvato per ogni partita. La probabilità viene dalla linea del bookmaker su TotalCorner (75%) e dalle ultime partite delle squadre (25%); la quota è Bet365 dove Betwin l'ha scaricata.`;
-  if (sec.id === CARTELLINI) return `Tutte le partite di Inghilterra e Scozia, dalla più probabile. ${top} Il giallo vale 1 e il rosso 2, come nella regola di Bet365. La quota è Bet365 dove Betwin l'ha scaricata, di solito una linea sola per partita. Dove manca c'è quella calcolata (100 / probabilità), con ≈ e «calc.»: è il minimo che Bet365 dovrebbe pagare perché convenga, non un prezzo che paga.`;
+  if (sec.id === CARTELLINI) return `Tutte le partite dei 18 campionati con i dati dei cartellini, dalla più probabile. ${top} Il giallo vale 1 e il rosso 2, come nella regola di Bet365. La quota è Bet365 dove Betwin l'ha scaricata, di solito una linea sola per partita. Dove manca c'è quella calcolata (100 / probabilità), con ≈ e «calc.»: è il minimo che Bet365 dovrebbe pagare perché convenga, non un prezzo che paga.`;
   const quota = sec.id === "calcio_multigol" ? " La quota è equa (100 / probabilità), non del bookmaker. Per 1-4 e 2-5 quante volte sono uscite si ricava dalle altre fasce salvate."
     : [SQUADRA, COMBO].includes(sec.id) ? " La quota è Bet365 dove Betwin l'ha scaricata; sotto la quota equa (100 / probabilità) non conviene." : "";
   return `Tutte le partite con dati, dalla più probabile. ${top} La probabilità è la media fra i modelli della VM e le quote Bet365 senza margine; i gol attesi sono quelli dei modelli.${quota}${sec.id === "calcio_multigol" ? "" : " Dove la quota Bet365 manca c'è quella calcolata (100 / probabilità), con ≈ e «calc.»."} Gol casa e ospite: la media dei gol totali nelle partite di quella squadra.`;

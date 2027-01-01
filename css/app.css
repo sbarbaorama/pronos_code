@@ -645,6 +645,8 @@ td.pt{display:table-cell}
 .pf-casa{fill:var(--sq1);stroke:var(--sq1)}.pf-osp{fill:var(--sq2);stroke:var(--sq2)}.profilo g>polygon{fill-opacity:.14;stroke-width:2;stroke-linejoin:round}.pf-p>:last-child{stroke:var(--card);stroke-width:2;paint-order:stroke}.pf-tocco{fill:transparent;stroke:none}
 .stat{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}.stat th,.stat td{padding:7px 4px;border-bottom:1px solid var(--line2);text-align:right;vertical-align:middle}.stat th{white-space:normal;overflow-wrap:anywhere}.stat th:first-child{width:32%;text-align:left;font-weight:400}.stat tbody :is(th,td),.stat tbody tr:nth-child(even) :is(th,td){background:none}.stat tbody tr:last-child :is(th,td){border-bottom:0}.stat td{white-space:nowrap}
 .stat thead th{font-weight:700}.stat small{display:block;font-weight:400;color:var(--muted)}.stat td{font:700 15px var(--stretto)}.stat td.muted{font-weight:400}
+.arb-titolo{font:800 24px/1.05 var(--testo);letter-spacing:-.02em;font-stretch:110%;margin-top:-8px;padding-bottom:6px;border-bottom:3px solid var(--filo)}.ar-sintesi{margin:0;line-height:1.5}
+.stat.ou th:first-child{width:15%}.stat.gare th:first-child{width:62%;font-weight:600}.ar-c{display:inline-flex;align-items:center;gap:4px}.stat .ar-c i{display:block;flex:none;width:9px;height:13px;padding:0;margin:0;border-radius:2px;border:1px solid var(--muted)}.stat .ar-c .ar-g{background:#f2c200}.stat .ar-c .ar-r{background:#d3202e;margin-left:4px}
 .commento{display:flex;flex-direction:column;gap:10px}.commento p{margin:0;line-height:1.5;max-width:70ch}
 .cm-voce{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;cursor:pointer}
 .cm-voce.primo{border-color:var(--filo);border-width:2px}.cm-voce input{margin-top:3px}.cm-voce .et{display:block}.cm-voce small{display:block;margin-top:2px}.cm-q{white-space:nowrap}
@@ -981,7 +983,7 @@ td.date .live{display:table}
 /* Over / Under, una linea: fasce di probabilita' e etichetta TOP */
 tr.fascia th{position:static;background:var(--velo);padding:8px 10px;text-align:left;font:800 14px var(--testo);color:var(--ink);text-transform:none;letter-spacing:0}
 h3.fascia{background:var(--velo);padding:8px 10px;font-size:15px;margin:0}.fascia small{margin-left:6px;font-weight:500}
-.bol.bol-top{background:var(--vinto);border-color:var(--vinto);color:var(--card);margin-left:4px}td small>.bol.bol-top{margin-left:0}.gol-att{display:block;margin-top:2px}
+.bol.bol-top{background:var(--vinto);border-color:var(--vinto);color:var(--card);margin-left:4px}td small>.bol.bol-top{margin-left:0}.gol-att{display:block;margin-top:2px}.gol-att .lk{position:relative;z-index:2;text-decoration:underline;padding:10px 8px;margin:-10px -8px}
 .una-riga{white-space:nowrap}
 /* Puntata consigliata per conto, e scheda Favorite */
 .ca{border:1px solid var(--line);border-radius:4px}.ca-r{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px}.ca-r+.ca-r{border-top:1px solid var(--line2)}.ca-r.on{box-shadow:inset 3px 0 0 var(--ink)}
