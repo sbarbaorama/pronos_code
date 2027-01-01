@@ -17,7 +17,7 @@ const tabGare = (l) => `<table class="stat gare"><thead><tr><th scope="col">Part
 const sito = (u) => /^https:\/\/([a-z]+\.)?(wikipedia|wikidata|wikimedia)\.org\//.test(u || "");
 export function bioHtml(b, oggi) {
   if (!b) return "";
-  const voci = vociBio(b, oggi), f = b.foto && /^https:\/\/upload\.wikimedia\.org\//.test(b.foto.url) ? b.foto : null;
+  const voci = vociBio(b, oggi), f = b.foto && /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(b.foto.url) ? b.foto : null;
   if (!voci.length && !f) return `<p class="aiuto">Nessuna biografia trovata su Wikipedia: ci sono solo le statistiche delle sue gare.</p>`;
   const link = (u, t) => (sito(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t));
   return `<div class="bio${f ? "" : " senza"}">${f ? `<img src="${esc(f.url)}" alt="" width="96" loading="lazy">` : ""}
