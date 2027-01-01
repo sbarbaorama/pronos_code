@@ -1,6 +1,6 @@
 // Le squadre di una partita: i loghi accanto ai nomi, l'immagine del loro sport, la riga di classifica.
 import { esc, ico, state, linkPartita } from "./base.js";
-import { scegliLogo, postoLogo } from "../loghi.js";
+import { scegliLogo, postoLogo, divisaDi } from "../loghi.js";
 import { magliaSvg } from "../maglia.js";
 import { SPORT, trovaAlias } from "../alias.js";
 import { rigaClassifica as rigaCalcio } from "../tutte.js";
@@ -33,6 +33,8 @@ export function loghi(r) {
   return sport && o ? `<span class="loghi">${logo(sport, c, r.lega)}${logo(sport, o, r.lega)}</span>` : "";
 }
 export const logoSquadra = (sport, squadra, lega) => logo(codice(sport), squadra, lega);
+// La divisa di una squadra NBA, per le tabelle dei giocatori; senza immagine la canotta neutra.
+export const divisaNba = (squadra) => { const x = divisaDi(squadra); return x ? `<i class="logo divisa" aria-hidden="true"><img src="${esc(x)}" alt=""></i>` : neutra("basket"); };
 // Il nome di una squadra in classifica con il suo logo; "sotto" = campionato e forma, sul telefono.
 export const nomeConLogo = (sport, squadra, lega, sotto = "") => `<span class="cl-logo">${logo(sport, squadra, lega)}<span>${esc(squadra)}${sotto}</span></span>`;
 // Lo stesso nella pagina Classifiche, dove il nome apre la finestra del logo (js/ui/logo.js).

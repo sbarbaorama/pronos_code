@@ -12,7 +12,7 @@ import { barra, attiva } from "./strategia.js";
 import { vivaDi, liveHtml, vaHtml, contoHtml } from "./segui.js";
 import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
-import { loghi, logoSquadra, nomeConLogo, rigaClassifica, formaHtml, pallone } from "./squadre.js";
+import { loghi, logoSquadra, divisaNba, nomeConLogo, rigaClassifica, formaHtml, pallone } from "./squadre.js";
 import { SPORT_MENU } from "../menu.js";
 import { SPORT as CODICI } from "../alias.js";
 import { dellaVm } from "../tutte.js";
@@ -175,18 +175,18 @@ function partitaAperta() {
 // NBA: tutta la squadra, prima del commento, con i dati delle cartoline Telegram: medie della stagione e punti nelle ultime 5, colorati da
 // 2 punti di scarto dalla media. Chi gioca, chi e' in dubbio e chi e' fuori lo ricontrolla la VM ogni 10 minuti (giocatori_nba.json).
 const RUOLI = { Q: "Quintetto", P: "Panchina", F: "Fuori" }, SCARTO_U5 = 2;
-function tabellaGiocatori(squadra, l, p) {
+function tabellaGiocatori(squadra, l) {
   const n = (v) => (v === null ? "–" : fmtN(v, 1)), breve = (x) => x.replace(/^(\p{L})\S* (?=\S)/u, "$1. ");
   const u5 = (g) => { const d = g.u5 === null ? 0 : Math.round(10 * (g.u5 - g.punti)) / 10, su = d >= SCARTO_U5, giu = d <= -SCARTO_U5; return `<td class="${su ? "pos" : giu ? "neg" : ""}">${su ? '<i aria-hidden="true">▲</i>' : giu ? '<i aria-hidden="true">▼</i>' : ""}${n(g.u5)}</td>`; };
   const riga = (g) => `<tr><th scope="row" title="${esc(g.nome)}">${esc(breve(g.nome))}${g.ruolo !== "F" && g.stato ? " <small>in dubbio</small>" : ""}</th><td>${n(g.punti)}</td><td>${n(g.rimbalzi)}</td><td>${n(g.assist)}</td>${u5(g)}</tr>`;
-  return `<table class="stat gioc"><caption>${logoSquadra(p.sport, squadra, p.lega)}<span>${esc(squadra)}</span></caption><thead><tr><th><span class="sr">Giocatore</span></th><th scope="col">Punti</th><th scope="col">Rimb.</th><th scope="col">Assist</th><th scope="col">Ult. 5</th></tr></thead>
+  return `<table class="stat gioc"><caption>${divisaNba(squadra)}<span>${esc(squadra)}</span></caption><thead><tr><th><span class="sr">Giocatore</span></th><th scope="col">Punti</th><th scope="col">Rimb.</th><th scope="col">Assist</th><th scope="col">Ult. 5</th></tr></thead>
     ${Object.entries(RUOLI).map(([k, t]) => [k, t, l.filter((g) => g.ruolo === k)]).filter((x) => x[2].length).map(([k, t, g]) => `<tbody class="g-${k}"><tr class="g-tit"><th colspan="5" scope="rowgroup">${t}</th></tr>${g.map(riga).join("")}</tbody>`).join("")}</table>`;
 }
 function giocatoriHtml(p) {
   if (CODICI[String(p.sport).toLowerCase()] !== "basket") return "";
   const [casa, osp] = p.partita.split(" - ").map((x) => x.trim()), f = trovaForma(state.nba, "basket", p.quando, casa, osp);
   const lati = [[casa, f?.casa.giocatori], [osp, f?.osp.giocatori]].filter(([, l]) => l?.length);
-  return !lati.length ? "" : `<h4>I giocatori</h4><div class="giocatori">${lati.map(([s, l]) => tabellaGiocatori(s, l, p)).join("")}</div>
+  return !lati.length ? "" : `<h4>I giocatori</h4><div class="giocatori">${lati.map(([s, l]) => tabellaGiocatori(s, l)).join("")}</div>
     <p class="aiuto"><b>Presenze controllate ${esc(fmtQuando(state.nba.aggiornato))}.</b> La VM le ricontrolla ogni 10 minuti fino all'inizio della partita. Medie a partita di questa stagione. «Ult. 5» sono i punti nelle ultime 5 partite giocate: ▲ almeno 2 sopra la media, ▼ almeno 2 sotto. Il quintetto è quello più usato nelle ultime 5 fra chi è disponibile, non quello ufficiale.</p>`;
 }
 

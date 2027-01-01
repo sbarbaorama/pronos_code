@@ -24,7 +24,7 @@ import { indiceEsiti, fasce, serveCompleto } from "./storico.js";
 import "./ui/strategia.js";
 import { inPreferiti } from "./preferiti.js";
 import { Repo, messaggioErrore } from "./repo.js";
-import { FILE_LOGHI, impostaLoghi, impostaMiei, leggiMiei } from "./loghi.js";
+import { FILE_LOGHI, FILE_DIVISE, impostaDivise, impostaLoghi, impostaMiei, leggiMiei } from "./loghi.js";
 import "./ui/logo.js";
 import { scriviCache, leggiCache, svuotaCache } from "./cache.js";
 import { renderPannello, pannello, pannelloAperto, controllaRichieste, richiesteAperte, richiesteNuove, totaleTesto } from "./ui/multipla.js";
@@ -126,6 +126,20 @@ async function caricaLoghi() {
   scriviCache("loghi", doc);
 }
 
+// Le divise della NBA, come i loghi: una lettura al giorno, prima la copia nel browser.
+let diviseDel = "";
+async function caricaDivise() {
+  const oggi = new Date().toDateString(), r = repo();
+  if (diviseDel === oggi || !r.ready) return;
+  const prima = diviseDel, usa = (doc) => { impostaDivise(doc); renderPartita(); };
+  diviseDel = oggi;
+  if (!prima) { const nota = await leggiCache("divise"); if (nota?.basket) usa(nota); }
+  const doc = await r.getJson(FILE_DIVISE).then((x) => x?.data).catch(() => { diviseDel = "errore"; return null; });
+  if (r !== repo() || !doc?.basket) return;
+  usa(doc);
+  scriviCache("divise", doc);
+}
+
 // Quelli fatti a mano si rileggono ogni volta: se il file non e' cambiato GitHub risponde senza rimandarlo.
 let mieiLetti = null;
 async function caricaMiei() {
@@ -188,6 +202,7 @@ async function refresh(aMano = false) {
   if (cambiato || `${state.pool.length}|${state.nInCorso}` !== prima) render(); else { renderNav(); if (nbaNuova) renderPartita(); }
   annotaMasaniello();
   caricaLoghi();
+  caricaDivise();
   caricaMiei();
   await leggiRisultati();
   const impronta = improntaRisultati();
