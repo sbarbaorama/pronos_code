@@ -652,7 +652,7 @@ td.pt{display:table-cell}
 .bio dl{margin:0}.bio dl>div{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;padding:5px 0;border-bottom:1px solid var(--line2)}.bio dt{color:var(--muted)}.bio dd{margin:0;font-weight:600}.bio dd span{display:block;overflow-wrap:anywhere}.bio dd small{font-weight:500;color:var(--muted);margin-left:4px}
 @media (max-width:480px){.bio{grid-template-columns:72px minmax(0,1fr);gap:12px}.bio img{width:72px}.bio:not(.senza) dl>div{grid-template-columns:minmax(0,1fr);gap:0}}
 #dlg-arbitro .aiuto a{color:inherit}
-.stat.ou th:first-child{width:15%}.stat.gare th:first-child{width:62%;font-weight:600}.ar-c{display:inline-flex;align-items:center;gap:4px}.stat .ar-c i{display:block;flex:none;width:9px;height:13px;padding:0;margin:0;border-radius:2px;border:1px solid var(--muted)}.stat .ar-c .ar-g{background:#f2c200}.stat .ar-c .ar-r{background:#d3202e;margin-left:4px}
+.stat.ou th:first-child{width:15%}.stat.gare th:first-child{width:62%;font-weight:600}.arb-c{display:inline-flex;align-items:center;gap:4px}.stat .arb-c i{display:block;flex:none;width:9px;height:13px;padding:0;margin:0;border-radius:2px;border:1px solid var(--muted)}.stat .arb-c .ar-g{background:#f2c200}.stat .arb-c .ar-r{background:#d3202e;margin-left:4px}
 .cm-tit{display:block;margin-bottom:2px}
 .commento{display:flex;flex-direction:column;gap:10px}.commento p{margin:0;line-height:1.5;max-width:70ch}
 .cm-voce{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;cursor:pointer}
@@ -939,6 +939,8 @@ td.date .live{display:table}td.date .live b{margin-right:5px}.live b small{font-
 .ar-giorno{display:flex;gap:4px}
 .ar-tab td,.ar-tab th{padding:6px 5px}
 .ar-tab td.ar-p{white-space:normal;min-width:150px;padding-left:9px}
+/* se la tabella non ci sta tutta si scorre di lato: la partita resta ferma a sinistra */
+.ar-tab th:first-child,.ar-tab td.ar-p{position:sticky;left:0;box-shadow:1px 0 0 var(--line)}.ar-tab th:first-child{z-index:3}.ar-tab td.ar-p{z-index:1}
 .ar-tab .ar-p small,.ar-tab th small{display:block;font-weight:500}
 .ar-tab th small{text-transform:none;letter-spacing:0;color:inherit;opacity:.8}
 .ar-tab .ar-th{text-align:center}

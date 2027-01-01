@@ -13,7 +13,8 @@ const chiuso = (p) => p.esito === "won" || p.esito === "lost";
 // Colonne della tabella per partita: [tipo, intestazione]. Gli altri tipi (multi esiti) stanno nel dettaglio.
 export const COLONNE = {
   Calcio: [["1X2", "1X2"], ["Doppia chance", "Doppia"], ["Over/Under 1.5", "O/U 1.5"], ["Over/Under 2.5", "O/U 2.5"], ["Over/Under 3.5", "O/U 3.5"],
-    ["Goal/No Goal", "Goal"], ["Multigol", "Multigol"], ["Primo tempo", "1° tempo"], ["Risultato esatto", "Esatto"], ["Corner", "Corner"]],
+    ["Goal/No Goal", "Goal"], ["Multigol", "Multigol"], ["Squadra segna", "Segna"], ["Combo", "Combo"], ["Rimborso se pari", "Rimb. pari"], ["Handicap gol", "Vince di 2+"],
+    ["Primo tempo", "1° tempo"], ["Risultato esatto", "Esatto"], ["Corner", "Corner"], ["Cartellini", "Cartellini"]],
   Pallavolo: [["Testa a testa", "Testa a testa"]],
   Basket: [["Testa a testa", "Testa a testa"], ["Handicap", "Handicap"], ["Punti squadra", "Punti squadra"]],
 };
