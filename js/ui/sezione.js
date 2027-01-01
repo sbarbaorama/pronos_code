@@ -190,6 +190,7 @@ function visibili(sec) {
   return sec.id === OVER_UNDER && !sec.linea ? rows.filter(({ riga }) => sceltaOu(riga[i], voceScelta(sec.id))) : rows;
 }
 // I pulsanti delle voci: le scelte dell'app (con i filtri Over e Under) oppure una voce sola, con tutte le partite.
+const campoTop = (id) => (sogliaDi(id) ? `<label class="soglia-top">TOP dal <input type="text" inputmode="decimal" data-cambia="soglia-top" value="${String(sogliaDi(id)).replace(".", ",")}" aria-label="Probabilità minima per l'etichetta TOP, in percento">%</label>` : "");
 function chipOu(sec) {
   const def = VOCI[sec.id];
   if (!def || !datiCalcio()) return "";
@@ -198,8 +199,8 @@ function chipOu(sec) {
   // corner: tante linee, una riga per lato con il solo numero (le partite sono le stesse in ogni linea)
   if (def.perLato) return `<div class="linee-lato" role="group" aria-label="Quale pronostico"><button type="button" class="chip ${voceScelta(sec.id) ? "" : "on"}" aria-pressed="${!voceScelta(sec.id)}" data-az="ou" data-v="">${def.scelte} <small>${quante("")}</small></button>${["Over", "Under"].map((lato) =>
     `<div class="chips"><b>${lato}</b>${def.voci.filter((v) => v.nome.startsWith(lato)).map(({ nome }) => `<button type="button" class="chip ${voceScelta(sec.id) === nome ? "on" : ""}" aria-label="${nome}" aria-pressed="${voceScelta(sec.id) === nome}" data-az="ou" data-v="${nome}">${nome.slice(lato.length + 1)}</button>`).join("")}</div>`).join("")}
-    <label class="soglia-top">TOP dal <input type="text" inputmode="decimal" data-cambia="soglia-top" value="${String(sogliaDi(sec.id)).replace(".", ",")}" aria-label="Probabilità minima per l'etichetta TOP, in percento">%</label></div>`;
-  return `<div class="chips chips-ou" role="group" aria-label="Quale pronostico">${["", ...def.filtri, ...def.voci.map((v) => v.nome)].map((v) => `<button type="button" class="chip ${voceScelta(sec.id) === v ? "on" : ""}" aria-pressed="${voceScelta(sec.id) === v}" data-az="ou" data-v="${v}">${v || def.scelte} <small>${quante(v)}</small></button>`).join("")}</div>`;
+    ${campoTop(sec.id)}</div>`;
+  return `<div class="chips chips-ou" role="group" aria-label="Quale pronostico">${["", ...def.filtri, ...def.voci.map((v) => v.nome)].map((v) => `<button type="button" class="chip ${voceScelta(sec.id) === v ? "on" : ""}" aria-pressed="${voceScelta(sec.id) === v}" data-az="ou" data-v="${v}">${v || def.scelte} <small>${quante(v)}</small></button>`).join("")}${campoTop(sec.id)}</div>`;
 }
 
 // Favorite convenienti: com'e' andata la regola, prima sui dati con cui e' stata scelta e poi sulle partite nuove, che sono la vera prova.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { haScheda, schedaArbitro, giudizio } from "../js/arbitri.js";
+import { haScheda, schedaArbitro, giudizio, vociBio, squadrePartita, eta } from "../js/arbitri.js";
 import { buildSections } from "../js/model.js";
 import { VOCI, sezioneVoce } from "../js/linee.js";
 import { CARTELLINI } from "../js/mercati.js";
@@ -34,4 +34,18 @@ test("cartellini: le linee dall'Over 2.5 all'Under 6.5, con la probabilita' gius
   const sec = { id: CARTELLINI, sport: "calcio", colonne: ["Date", "League", "Home", "Away", "Arbitro", "Prob. O2.5 %", "Prob. O6.5 %", "Quota O2.5", "Quota U6.5"], righe: [["2026-12-30 18:00", "Serie A", "Inter", "Roma", "D. Doveri", 80, 15, 1.3, 1.1]] };
   const uno = (v) => { const s = sezioneVoce(sec, { colonne: ["Date", "Home", "Away"], righe: [] }, v); return ["Prob %", "Quota"].map((c) => s.righe[0][s.colonne.indexOf(c)]); };
   assert.deepEqual([uno("Over 2.5"), uno("Under 6.5")], [[80, 1.3], [85, 1.1]]);
+});
+
+test("arbitro: le voci della biografia, solo quelle che ci sono", () => {
+  const b = { letta: "2027-01-01", nato: "1981-06-07", luogo: "Pompei", professione: "Consulente", carriera: [[2009, 2010, "Serie A e B", "arbitro"], [2011, null, "Serie A", "arbitro"]], internazionale: [[2014, null, "FIFA", "arbitro"], [2021, null, "FIFA", "VAR"]], premi: [["2026", "Premio Farina"]] };
+  assert.deepEqual(vociBio(b, "2027-01-01"), [["Età", [["45 anni", "7/6/1981"]]], ["Luogo di nascita", [["Pompei"]]], ["Professione", [["Consulente"]]], ["Campionati", [["Serie A", "dal 2011"], ["Serie A e B", "2009-2010"]]], ["Internazionale", [["Arbitro", "dal 2014"], ["VAR", "dal 2021"]]], ["Premi", [["Premio Farina", "2026"]]]]);
+  assert.deepEqual(vociBio({ nato: "1993" }, "2027-01-01"), [["Anno di nascita", [["1993"]]]]);
+  assert.deepEqual([vociBio(undefined, "2027-01-01"), vociBio({ letta: "2027-01-01" }, "2027-01-01")], [[], []]);
+  assert.deepEqual([eta("1981-06-07", "2027-06-06"), eta("1981-06-07", "2027-06-07"), eta("1993", "2027-01-01")], [45, 46, null]);
+});
+
+test("arbitro: i cartellini medi delle due squadre da dirigere", () => {
+  const sez = { colonne: ["home", "away", "Presi casa", "Provocati casa", "Presi ospite", "Provocati ospite", "Media campionato", "Cartellini attesi"], righe: [["Inter", "Roma", "1.5", "2.1", "2.4", "", "4.2", "4.6"], ["Como", "Pisa", "", "", "", "", "4.2", "4"]] };
+  assert.deepEqual(squadrePartita(sez, "Inter - Roma"), { squadre: [["Inter", 1.5, 2.1], ["Roma", 2.4, null]], media: 2.1, attesi: 4.6 });
+  assert.deepEqual([squadrePartita(sez, "Como - Pisa"), squadrePartita(sez, "Lecce - Bari"), squadrePartita(undefined, "")], [null, null, null]);
 });
