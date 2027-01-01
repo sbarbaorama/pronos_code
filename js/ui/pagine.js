@@ -11,7 +11,7 @@ import { daSeguireOggi } from "./live.js";
 import { barra, attiva } from "./strategia.js";
 import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
-import { loghi, logoSquadra, rigaClassifica, formaHtml, pallone } from "./squadre.js";
+import { loghi, logoSquadra, nomeConLogo, rigaClassifica, formaHtml, pallone } from "./squadre.js";
 import { SPORT_MENU } from "../menu.js";
 import { SPORT as CODICI } from "../alias.js";
 import { dellaVm } from "../tutte.js";
@@ -134,7 +134,8 @@ function tabellaLega({ lega, sport }, evidenzia) {
     const v = cella(r, c) ?? "";
     if (c === "Forma") return `<td>${formaHtml(v)}</td>`;
     if (c === "Pos") return `<td class="num"><b class="pos-n">${esc(v)}</b></td>`;
-    return `<td class="${num(c) ? "num" : ""}${c === "Squadra" ? " sq" : ""}${c === "Pt" ? " pt" : ""}">${esc(v)}</td>`;
+    if (c === "Squadra") return `<td class="sq">${nomeConLogo(sport, v, lega.lega)}</td>`;
+    return `<td class="${num(c) ? "num" : ""}${c === "Pt" ? " pt" : ""}">${esc(v)}</td>`;
   };
   return `<div class="tabella-box"><table class="griglia cla-tab"><thead><tr>${cols.map((c) => `<th class="${num(c) ? "num" : ""}">${esc(c)}</th>`).join("")}</tr></thead>
     <tbody>${lega.righe.map((r) => `<tr class="${evidenzia.includes(r) ? "evid" : ""}">${cols.map((c) => td(r, c)).join("")}</tr>`).join("")}</tbody></table></div>`;

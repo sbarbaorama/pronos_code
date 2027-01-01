@@ -25,6 +25,8 @@ export function loghi(r) {
   return sport && o ? `<span class="loghi">${logo(sport, c, r.lega)}${logo(sport, o, r.lega)}</span>` : "";
 }
 export const logoSquadra = (sport, squadra, lega) => logo(codice(sport), squadra, lega);
+// Il nome di una squadra in classifica con il suo logo; "sotto" = campionato e forma, sul telefono.
+export const nomeConLogo = (sport, squadra, lega, sotto = "") => `<span class="cl-logo">${logo(sport, squadra, lega)}<span>${esc(squadra)}${sotto}</span></span>`;
 // Loghi, nomi (aprono la scheda) e sotto il resto.
 export const nomiPartita = (r, sotto, chiave = r.ref) => `<div class="pt">${loghi(r)}<div class="pt-t">${chiave ? linkPartita(chiave, r.partita, r.partita) : esc(r.partita)}${sotto}</div></div>`;
 
