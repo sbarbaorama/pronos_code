@@ -25,3 +25,16 @@ export function statistiche(f, corner = null) {
   if (corner) righe.push({ voce: "Corner fatti / subiti", casa: corner.casa.map(un).join(" / "), osp: corner.osp.map(un).join(" / "), lega: "" });
   return { casa: c.length, osp: o.length, righe };
 }
+
+// Il profilo delle due squadre, per il grafico: 8 voci in senso orario dall'alto, con il valore e la posizione fra le squadre del campionato
+// (0 = ultima, 100 = prima, 50 = a meta'), in casa per la squadra di casa e fuori per l'ospite. null se manca una delle due.
+const VOCI = [["Punti a partita", punti, it], ["Attacco", (p) => p.fatti, it], ["Segna", (p) => p.fatti > 0, pct], ["Vince", (p) => p.fatti > p.subiti, pct], ["Ultime 8", punti, it],
+  ["Non perde", (p) => p.fatti >= p.subiti, pct], ["Porta inviolata", (p) => !p.subiti, pct], ["Difesa", (p) => p.subiti, it]];
+export function profilo(f) {
+  const a = f?.profili?.casa, b = f?.profili?.osp;
+  if (!a || !b) return null;
+  const dati = { casa: f.casa.ultime.filter((p) => p.dove === "C"), osp: f.osp.ultime.filter((p) => p.dove === "F") };
+  if (!dati.casa.length || !dati.osp.length) return null;
+  const val = (l, [nome, fn, come]) => { const x = nome === "Ultime 8" ? l.slice(0, RECENTI) : l; return come(come === pct ? quota(x, fn) : media(x, fn)); };
+  return VOCI.map((v, i) => ({ voce: v[0], casa: val(dati.casa, v), osp: val(dati.osp, v), pCasa: a[i], pOsp: b[i] }));
+}
