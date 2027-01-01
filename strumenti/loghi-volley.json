@@ -1,0 +1,45 @@
+{
+ "calcio": {
+  "fenerbahce": "fenerbahce",
+  "galatasaray hdi sigorta": "galatasaray",
+  "galatasaray": "galatasaray",
+  "besiktas": "besiktas",
+  "benfica": "benfica",
+  "sporting cp": "sporting cp",
+  "sporting": "sporting cp",
+  "fc porto": "fc porto",
+  "braga": "sc braga",
+  "vitoria": "vitoria sc",
+  "vitoria guimaraes": "vitoria sc",
+  "leixoes": "leixoes",
+  "leixoes sc": "leixoes"
+ },
+ "stemmi": {
+  "UVC Graz Women": "UVC Graz",
+  "HAOK Mladost": "HAOK Mladost Zagreb",
+  "Thira Women": "AO Thiras Women",
+  "St. Nazaire": "Saint-Nazaire VBA",
+  "Trentino Women": "Trentino Volley",
+  "Sliedrecht": "Sliedrecht Sport Women",
+  "Gislaved Women": "Gislaveds VBK Women",
+  "Asterix Avo Women": "Asterix AVO Beveren Women",
+  "Karlovarsko B": "VK Karlovarsko",
+  "Khilasedichi Baku": "Xi̇lasedi̇cİ VK",
+  "Ok Stip": "OK Štip",
+  "BIGBANK Tartu": "BIGBANK Tartu",
+  "H. Mate Asher": "Hapoel Mate-Asher",
+  "OK Budvanska Rivijera Budva": "OK Budva",
+  "Epitsentr Podoliani": "Epicentr-Podolyany",
+  "MOK Mursa Osijek": "MOK Mursa",
+  "Nordenskov UIF": "Nordenskov UIF",
+  "MAV Elore SC Women": "MÁV Előre SC"
+ },
+ "fondo_scuro": [
+  "Lindemans Aalst",
+  "VK Karlovarsko",
+  "Cisneros La Laguna",
+  "Kalamata",
+  "RIG Falköping",
+  "CAV Esquimo Dos Hermanas Women"
+ ]
+}
