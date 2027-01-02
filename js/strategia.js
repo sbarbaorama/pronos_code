@@ -1,5 +1,6 @@
 // Strategia: i criteri con cui l'app sceglie i pronostici, gli stessi in Oggi, nelle sezioni, in Crea bolletta e nella
 // Bolletta automatica. Si salvano con un nome; una e' attiva.
+import { scriviQuota } from "./slip.js";
 import { ok as tipoOk, inProva, descrivi as descriviTipi, esitoOk, descriviEsiti } from "./tipi.js";
 
 export const SENZA_MAX = 10; // quota massima "nessun limite"
@@ -59,7 +60,7 @@ export function consigli(pool, s) {
   return [...per.values()].sort(c);
 }
 
-const pct = (v) => `${String(v).replace(".", ",")}%`, quota = (v) => Number(v).toFixed(2).replace(".", ",");
+const pct = (v) => `${String(v).replace(".", ",")}%`, quota = scriviQuota;
 // Criteri in parole, per la barra della strategia.
 export function descrivi(s) {
   const d = [];

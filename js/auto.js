@@ -1,4 +1,5 @@
 // Bolletta automatica: cerca le combinazioni piu' probabili vicine alla quota obiettivo, una scelta per partita.
+import { arrotondaQuota } from "./slip.js";
 
 const TOLL = [0.9, 1.15]; // quota accettata: da -10% a +15% dell'obiettivo
 const FASCIO = 200;
@@ -75,7 +76,7 @@ function migliore(gruppi, T, obiettivo, gambe) {
   }
   if (!best) return null;
   const { s, vicina } = best, quota = Math.exp(s.q), prob = Math.exp(s.p);
-  return { scelte: s.scelte, quota: Math.round(quota * 100) / 100, prob: Math.round(prob * 1000) / 10, valore: Math.round((quota * prob - 1) * 1000) / 10, vicina };
+  return { scelte: s.scelte, quota: arrotondaQuota(quota), prob: Math.round(prob * 1000) / 10, valore: Math.round((quota * prob - 1) * 1000) / 10, vicina };
 }
 
 // {obiettivo, gambe (0 = da 2 a 8), probMin, valoreMin, quotaMin, evitaContrasti} -> al massimo `quante` proposte

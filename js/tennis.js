@@ -1,4 +1,5 @@
 // Il tennis nell'app: i file che la VM scrive nella cartella tennis/ tradotti nelle scelte della multipla e nei pronostici dell'archivio.
+import { arrotondaQuota } from "./slip.js";
 import { quotaOra, giocabili, ordina } from "./tennis/calc.js";
 import { torneoDi } from "./tennis/tornei.js";
 
@@ -18,7 +19,7 @@ const fabbrica = (p) => {
 };
 export function scelteDi(p) {
   const una = fabbrica(p);
-  return [una("vince", p.gioca.nome, p.p, Math.round(quotaOra(p) * 100) / 100), ...["set", "game"].flatMap((che) => { const s = p.tot?.scelte?.[che]; return s ? [una(che, totale(che, s), s[2])] : []; })];
+  return [una("vince", p.gioca.nome, p.p, arrotondaQuota(quotaOra(p))), ...["set", "game"].flatMap((che) => { const s = p.tot?.scelte?.[che]; return s ? [una(che, totale(che, s), s[2])] : []; })];
 }
 // Tutte le linee che si possono giocare su set o game, da un lato («o» over, «u» under).
 export function lineeDi(p, che, lato) {

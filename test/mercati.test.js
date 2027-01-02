@@ -267,7 +267,7 @@ test("over / under: Over 3.5 in piu' dal 50%, una volta sola per partita e senza
     ["2026-12-12 15:00", "Serie A", "Roma", "Pisa", "95", "84", "66", "2.9", "1.4", "1.6"]]);
   const prima = [dati, ...sezioniCalcio([dati])], dopo = conOverUnder(prima), s = dopo.find((x) => x.id === OVER_UNDER);
   const r35 = s.righe.filter((r) => r[s.colonne.indexOf("Scelta")] === "Over 3.5").map((r) => ["Home", "League", "Prob %", "Quota", "Quota equa"].map((c) => r[s.colonne.indexOf(c)]));
-  assert.deepEqual(r35, [["Milan", "Serie A", 50, 2.1, 2], ["Roma", "Serie A", 66, 1.6, 1.52]]);
+  assert.deepEqual(r35, [["Milan", "Serie A", 50, 2.1, 2], ["Roma", "Serie A", 66, 1.6, 1.515]]);
   assert.deepEqual(s.righe.filter((r) => r[2] === "Milan").map((r) => r[s.colonne.indexOf("Scelta")]), ["Over 2.5", "Over 3.5", "Under 3.5"]);
   assert.ok(s.righe.every((r) => r.length === s.colonne.length));
   assert.deepEqual(buildPool(dopo), buildPool(prima));

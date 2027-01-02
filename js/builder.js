@@ -8,7 +8,7 @@ const num = (v) => {
 };
 
 import { posizioniSquadre } from "./classifiche.js";
-import { sameLeg, legFromRow } from "./slip.js";
+import { sameLeg, legFromRow, arrotondaQuota, scriviQuota } from "./slip.js";
 import { dateColumn } from "./model.js";
 import { FAVORITE } from "./favorite.js";
 import { OVER_UNDER, MULTI, SQUADRA, COMBO, CARTELLINI, altraQuota, COLONNE_SQUADRA, COLONNE_COMBO, mercatoMulti } from "./mercati.js";
@@ -144,13 +144,13 @@ export function stessaPartita(legs) {
 
 // --- Tutte le scelte dell'app: ogni sezione dei pronostici diventa una lista di scelte uniformi ----------------
 const pct = (v) => { const n = num(v); return n === null ? null : n <= 1 ? Math.round(n * 10000) / 100 : n; };
-const due = (v) => { const n = num(v); return n === null ? null : Math.round(n * 100) / 100; };
+const tre = (v) => { const n = num(v); return n === null ? null : arrotondaQuota(n); };
 const coppia = (a, b) => `${a} - ${b}`;
 
 // Data, campionato e squadre di una riga, con i nomi di colonna della VM o di mercati.js.
 const luogo = (g, r) => ({ data: g(r, "Date") || g(r, "date"), lega: g(r, "League") || g(r, "league"), casa: g(r, "Home") || g(r, "home") || g(r, "home_team"),
   osp: g(r, "Away") || g(r, "away") || g(r, "away_team") });
-const equaDi = (p) => { const n = num(p); return n > 0 ? Math.round(10000 / n) / 100 : null; };
+const equaDi = (p) => { const n = num(p); return n > 0 ? arrotondaQuota(100 / n) : null; };
 const calcolata = (g, r, mercato) => {
   const prob = num(g(r, "Prob %")), quota = num(g(r, "Quota"));
   return { ...luogo(g, r), mercato, selezione: g(r, "Scelta"), prob, equa: num(g(r, "Quota equa")) ?? equaDi(g(r, "Prob %")),
@@ -187,7 +187,7 @@ const ADATTATORI = {
     return [];
   }],
   basket_favorite: ["Basket: favorite", "Basket", (g, r) => [{ data: g(r, "date"), lega: g(r, "league"), casa: g(r, "home_team"), osp: g(r, "away_team"), mercato: "Testa a testa",
-    selezione: g(r, "favorite_team"), prob: pct(g(r, "favorite_prob")), equa: due(g(r, g(r, "favorite") === "1" ? "fair_home" : "fair_away")),
+    selezione: g(r, "favorite_team"), prob: pct(g(r, "favorite_prob")), equa: tre(g(r, g(r, "favorite") === "1" ? "fair_home" : "fair_away")),
     quota: num(g(r, g(r, "favorite") === "1" ? "mkt_ml_home" : "mkt_ml_away")) }]],
   basket_linee_alt: ["Basket: linee alternative", "Basket", (g, r) => [["over", "Over"], ["under", "Under"]]
     .filter(([k]) => num(g(r, `alt_${k}_line`)) !== null)
@@ -325,7 +325,7 @@ export function buildPool(sections, mappa = new Map(), extra = {}, alias = new M
 
 // Elenco dei filtri attivi, in parole, con cosa azzerare per toglierne uno: serve a mostrarli sopra i risultati.
 export function descrizioneFiltri(f) {
-  const d = [], q = (n) => num(n), v2 = (n) => q(n).toFixed(2).replace(".", ",");
+  const d = [], q = (n) => num(n), v2 = (n) => scriviQuota(q(n));
   const nz = (x) => x !== "" && x !== null && x !== undefined && q(x) !== null;
   const add = (testo, togli) => d.push({ testo, togli });
   if (f.sports?.length) add(`Sport: ${f.sports.join(", ")}`, { sports: [] });

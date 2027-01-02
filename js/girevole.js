@@ -4,6 +4,7 @@
 // gol, multigol e X: da 4 a 16 bollette, la X solo in alcune. "Da zero" (codice "zero") fa girare i 4, 5 o 6 tipi di pronostico scelti dall'utente. Non sono un sistema: si giocano come multiple separate.
 // I codici dei pronostici sono quelli di js/sistema.js, piu' "P" = pari (somma dei gol pari).
 import { vince as vinceSistema, nomeEsito, conEsatto } from "./sistema.js";
+import { scriviQuota } from "./slip.js";
 import { somma } from "./mercati.js";
 
 export const VERSIONI = ["multigol", "zero", "originale"];
@@ -138,5 +139,5 @@ export function schedineConsigliate(partite, o, quota) {
 }
 
 // Testo da copiare di una bolletta.
-const it = (x) => x.toFixed(2).replace(".", ",");
+const it = scriviQuota;
 export const testoBolletta = (partite, x, n) => `Bolletta ${n + 1} (quota ${it(x.quota)})\n${partite.map(({ m }, k) => `${m.partita}: ${x.ids[k][0] === "M" ? `Multi esiti ${x.ids[k][1]} ` : ""}${nome(m, x.ids[k]).replaceAll(" / ", "/")}`).join("\n")}`;

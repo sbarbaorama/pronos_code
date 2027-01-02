@@ -1,9 +1,9 @@
 // Crea bolletta, scheda «Set»: il 3-0 della favorita nelle partite di pallavolo, a gruppi di 2, 3 o 4. Stessa struttura di js/ui/pareggi.js; le quote
 // dei set si scrivono a mano, accanto a quella minima da accettare.
-import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, plur } from "./base.js";
+import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, fmtQuota, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
-import { num } from "../slip.js";
+import { num, arrotondaQuota } from "../slip.js";
 import { MIN_BOLLETTA } from "../girevole.js";
 import { buildUrl, setParams } from "../bankbet.js";
 import { apriBankbet } from "../apri.js";
@@ -55,13 +55,13 @@ const spunta = (m, dentro) => `<input type="checkbox" data-cambia="set-partita" 
 const ora = (m) => `<time title="${esc(nomeGiorno(m.giorno))}">${giornoAttivo() || giorni().length < 2 ? "" : `<small>${m.giorno.slice(8, 10)}/${m.giorno.slice(5, 7)}</small>`}${m.quando.slice(11, 16)}</time>`;
 const perc = (p) => `${Math.round(p * 100)}%`;
 const casella = (m, quale) => { const x = m[quale], q = mie(m)[quale];
-  return `<label class="pa-q"><small>Quota ${x.id}</small><input inputmode="decimal" autocomplete="off" data-cambia="set-quota" data-ref="${esc(m.ref)}" data-k="${quale}" value="${q ? fmtN(q) : ""}" placeholder="min ${fmtN(quotaMinima(x.p))}" aria-label="${esc(`Quota ${x.id}, minima ${fmtN(quotaMinima(x.p))}, ${m.partita}`)}"></label>`; };
+  return `<label class="pa-q"><small>Quota ${x.id}</small><input inputmode="decimal" autocomplete="off" data-cambia="set-quota" data-ref="${esc(m.ref)}" data-k="${quale}" value="${q ? fmtQuota(q) : ""}" placeholder="min ${fmtQuota(quotaMinima(x.p))}" aria-label="${esc(`Quota ${x.id}, minima ${fmtQuota(quotaMinima(x.p))}, ${m.partita}`)}"></label>`; };
 function riga(m) {
   const g = giocata(m, mie(m)), cella = (quale) => `<span class="${g.quale === quale ? "pa-x" : "pa-a"}"><small>${m[quale].id}</small>${perc(m[quale].p)}</span>`;
-  return `<div class="pa-r se-r">${spunta(m, true)}${ora(m)}<div class="gi-n">${nomePartita(m)}<small>${esc(nomeLega(m.lega))}</small><small>Favorita ${esc(m.fav)}${m.q ? `, ${fmtN(m.q)}` : ", quota non disponibile"}</small>${g.conviene ? (g.quale === "uno" ? `<small class="se-no">Si gioca il ${g.id}: la sua quota conviene di più</small>` : "") : `<small class="se-no">${fmtN(g.quota)} è sotto la quota minima, ${fmtN(quotaMinima(g.p))}</small>`}</div>
+  return `<div class="pa-r se-r">${spunta(m, true)}${ora(m)}<div class="gi-n">${nomePartita(m)}<small>${esc(nomeLega(m.lega))}</small><small>Favorita ${esc(m.fav)}${m.q ? `, ${fmtQuota(m.q)}` : ", quota non disponibile"}</small>${g.conviene ? (g.quale === "uno" ? `<small class="se-no">Si gioca il ${g.id}: la sua quota conviene di più</small>` : "") : `<small class="se-no">${fmtQuota(g.quota)} è sotto la quota minima, ${fmtQuota(quotaMinima(g.p))}</small>`}</div>
     ${cella("tre")}${casella(m, "tre")}${cella("uno")}${casella(m, "uno")}</div>`;
 }
-const altra = (m) => `<label class="gi-al">${spunta(m, false)}${ora(m)}<span class="tronca"><b>${esc(m.partita)}</b> <small>${esc(nomeLega(m.lega))}</small></span><span class="${adattaSet(m) ? "" : "muted"}">${m.tre.id} ${perc(m.tre.p)} · fav. ${m.q ? fmtN(m.q) : "–"}</span></label>`;
+const altra = (m) => `<label class="gi-al">${spunta(m, false)}${ora(m)}<span class="tronca"><b>${esc(m.partita)}</b> <small>${esc(nomeLega(m.lega))}</small></span><span class="${adattaSet(m) ? "" : "muted"}">${m.tre.id} ${perc(m.tre.p)} · fav. ${m.q ? fmtQuota(m.q) : "–"}</span></label>`;
 function htmlAltre() {
   const q = cerca.trim().toLowerCase(), dentro = new Set(giocate().map((m) => m.ref));
   const l = delGiorno().filter((m) => !dentro.has(m.ref) && (!q || `${m.partita} ${m.lega}`.toLowerCase().includes(q)));
@@ -72,7 +72,7 @@ function htmlColonne() {
   const g = gambe(), k = perColonna(g.length), l = contiPareggi(g, st.euro, k).colonne;
   if (!l.length) return "";
   const una = (c, n) => { const q = c.reduce((a, i) => a * g[i].quota, 1), p = c.reduce((a, i) => a * g[i].p, 1);
-    return `<div class="pa-c"><span class="pa-n">${n + 1}</span><span class="pa-d">${c.map((i) => `<span>${esc(g[i].m.partita)} <b>${g[i].id}</b></span>`).join("")}</span><span class="pa-v"><b>${euro(q * st.euro)}</b><small>quota ${fmtN(q)} · ${pct(p)}</small></span></div>`; };
+    return `<div class="pa-c"><span class="pa-n">${n + 1}</span><span class="pa-d">${c.map((i) => `<span>${esc(g[i].m.partita)} <b>${g[i].id}</b></span>`).join("")}</span><span class="pa-v"><b>${euro(q * st.euro)}</b><small>quota ${fmtQuota(q)} · ${pct(p)}</small></span></div>`; };
   return `<div class="gi-tb pa-co"><div class="gi-tt"><b>Le colonne: ${l.length}</b>${l.length > POCHE ? `<button type="button" aria-expanded="${tutte}" data-az="set-tutte">${tutte ? "Mostra meno" : "Mostra tutte"}</button>` : ""}</div>${(tutte ? l : l.slice(0, POCHE)).map(una).join("")}</div>`;
 }
 export function htmlRiepilogoSet() {
@@ -150,7 +150,7 @@ const dopo = () => { salva(); setTimeout(() => ridisegna(document.activeElement)
 cambi["set-quota"] = (d, el) => {
   const q = num(el.value), { [d.ref]: vecchie = {}, ...resto } = st.quote, { [d.k]: _, ...altre } = vecchie;
   if (el.value.trim() && !(q > 1)) toast("La quota deve essere un numero maggiore di 1");
-  const nuove = q > 1 ? { ...altre, [d.k]: Math.round(q * 100) / 100 } : altre;
+  const nuove = q > 1 ? { ...altre, [d.k]: arrotondaQuota(q) } : altre;
   st.quote = Object.keys(nuove).length ? { ...resto, [d.ref]: nuove } : resto;
   dopo();
 };

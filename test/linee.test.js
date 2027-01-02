@@ -11,7 +11,7 @@ const OU = { id: "calcio_ou", titolo: "Over / Under", sport: "calcio", colonne: 
 test("una linea: tutte le partite con quella probabilita', dalla piu' alta", () => {
   const s = sezioneVoce(OU, DATI, "Over 2.5"), v = (x, c) => x.righe.map((r) => r[x.colonne.indexOf(c)]);
   assert.deepEqual(v(s, "Home"), ["Inter", "Bari"]);          // Roma non ha dati
-  assert.deepEqual([v(s, "Prob %"), v(s, "Quota"), v(s, "Quota equa"), v(s, "Gol attesi")], [[64, 45.2], [1.5, 2.1], [1.56, 2.21], [3.1, 2.2]]);
+  assert.deepEqual([v(s, "Prob %"), v(s, "Quota"), v(s, "Quota equa"), v(s, "Gol attesi")], [[64, 45.2], [1.5, 2.1], [1.563, 2.212], [3.1, 2.2]]);
   assert.deepEqual([s.id, s.linea, s.html], ["calcio_ou", "Over 2.5", null]);
   assert.ok(s.righe.every((r) => r.length === s.colonne.length));
   const u = sezioneVoce(OU, DATI, "Under 2.5");

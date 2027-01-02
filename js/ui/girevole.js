@@ -1,8 +1,8 @@
 // Crea bolletta, scheda «Girevole»: le partite con i loro pronostici, le bollette e il riepilogo dei conti.
-import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, plur } from "./base.js";
+import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, fmtQuota, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
-import { num } from "../slip.js";
+import { num, arrotondaQuota } from "../slip.js";
 import { buildUrl, girevoleParams } from "../bankbet.js";
 import { apriBankbet } from "../apri.js";
 import { partiteSistema } from "../sistema.js";
@@ -58,7 +58,7 @@ function giocate() {
 const mia = (x, id) => st.quote[x.m.ref]?.[id] ?? null;
 const quota = (x, id) => mia(x, id) ?? x.es[id].q;
 const stimata = (x, id) => /^[PTM]/.test(id) && !mia(x, id); // Bet365 non da' alla VM le quote di pari, multigol e multi esiti
-const testoQuota = (x, id) => `${stimata(x, id) ? "≈" : ""}${fmtN(quota(x, id))}`;
+const testoQuota = (x, id) => `${stimata(x, id) ? "≈" : ""}${fmtQuota(quota(x, id))}`;
 // Quante schedine conviene giocare con queste partite e queste quote: si ricalcola solo se cambiano.
 let consiglio = { chiave: "", n: 0 };
 function consigliate(g) {
@@ -81,9 +81,9 @@ const breve = (x, id) => ({ T: `${id.slice(1)} gol`, M: `Multi ${id[1]}`, C: `+$
 function riga(x, usati) {
   const base = ruoliDi({ ...st, tipi: tipi() }).map((r) => x.ruoli[r]), colonne = zero() ? [...base, ...new Set(usati.filter((id) => !base.includes(id)))] : [...new Set([...base, ...usati])];
   return `<div class="gi-p">${spunta(x, true)}${ora(x)}<div class="gi-n">${linkPartita(x.m.ref, x.m.partita)}<small>${esc(nomeLega(x.m.lega))}</small></div>
-    <div class="gi-q${zero() ? " gi-qz" : ""}"${zero() ? ` style="--c:${st.giri}"` : ""}>${colonne.map((id) => !id ? '<span class="gi-no">–</span>' : `<label title="${esc(nome(x.m, id))}"><b>${breve(x, id)}</b><small>${Math.round(x.es[id].p * 100)}%</small><input inputmode="decimal" autocomplete="off" data-cambia="gir-quota" data-ref="${esc(x.m.ref)}" data-id="${esc(id)}" value="${mia(x, id) ? fmtN(mia(x, id)) : ""}" placeholder="${testoQuota(x, id)}" aria-label="${esc(`Quota di Sisal per ${nome(x.m, id)}, ${x.m.partita}`)}"></label>`).join("")}</div></div>`;
+    <div class="gi-q${zero() ? " gi-qz" : ""}"${zero() ? ` style="--c:${st.giri}"` : ""}>${colonne.map((id) => !id ? '<span class="gi-no">–</span>' : `<label title="${esc(nome(x.m, id))}"><b>${breve(x, id)}</b><small>${Math.round(x.es[id].p * 100)}%</small><input inputmode="decimal" autocomplete="off" data-cambia="gir-quota" data-ref="${esc(x.m.ref)}" data-id="${esc(id)}" value="${mia(x, id) ? fmtQuota(mia(x, id)) : ""}" placeholder="${testoQuota(x, id)}" aria-label="${esc(`Quota di Sisal per ${nome(x.m, id)}, ${x.m.partita}`)}"></label>`).join("")}</div></div>`;
 }
-const altra = (x) => `<label class="gi-al">${spunta(x, false)}${ora(x)}<span class="tronca"><b>${esc(x.m.partita)}</b> <small>${esc(nomeLega(x.m.lega))}</small></span><span class="muted">${x.consigliata ? "<b>consigliata</b> · " : ""}${x.ruoli.F} a ${fmtN(quota(x, x.ruoli.F))}</span></label>`;
+const altra = (x) => `<label class="gi-al">${spunta(x, false)}${ora(x)}<span class="tronca"><b>${esc(x.m.partita)}</b> <small>${esc(nomeLega(x.m.lega))}</small></span><span class="muted">${x.consigliata ? "<b>consigliata</b> · " : ""}${x.ruoli.F} a ${fmtQuota(quota(x, x.ruoli.F))}</span></label>`;
 // I pronostici fra cui si sceglie: da zero tutti, altrimenti quelli delle altre due versioni.
 const voci = (x) => (zero() ? Object.keys(x.es) : [...new Set(["F", "D", "X", "O", "N", "P", "T", "U", "M", "C"].map((r) => x.ruoli[r]))]);
 // La riga sopra le partite, da zero: il tipo di pronostico di ogni colonna.
@@ -95,7 +95,7 @@ function casella(x, b, k, n, prima) {
 }
 function bolletta(g, b, n, prima) {
   const fatta = st.inviate.includes(firma(g, b));
-  return `<article class="gi-b"><header><b>${n + 1}</b><span>${{ zero: "Da zero", favorite: "Favorite", girevole: "Girevole", mista: "Mista", alta: st.alta === "M" ? "Mista con multi esiti" : "Mista con la X" }[b.tipo]}${b.mano.length ? ", modificata" : ""}</span><i>quota ${fmtN(b.quota)}</i></header>
+  return `<article class="gi-b"><header><b>${n + 1}</b><span>${{ zero: "Da zero", favorite: "Favorite", girevole: "Girevole", mista: "Mista", alta: st.alta === "M" ? "Mista con multi esiti" : "Mista con la X" }[b.tipo]}${b.mano.length ? ", modificata" : ""}</span><i>quota ${fmtQuota(b.quota)}</i></header>
     <ul>${g.map((x, k) => casella(x, b, k, n, prima[k])).join("")}</ul>
     <p>Vincita <b>${euro(b.vincita)}</b><span>${pct(b.p)}</span></p>
     <footer><button type="button" data-az="gir-invia" data-n="${n}">${fatta ? "✓ Inviata" : "Invia a BankBet"}</button><button type="button" data-az="gir-copia" data-n="${n}" aria-label="Copia la bolletta ${n + 1}">Copia</button></footer></article>`;
@@ -212,7 +212,7 @@ const dopo = () => { salva(); setTimeout(() => ridisegna(document.activeElement)
 cambi["gir-quota"] = (d, el) => {
   const q = num(el.value), { [d.id]: _, ...resto } = st.quote[d.ref] || {};
   if (el.value.trim() && !(q > 1)) toast("La quota deve essere un numero maggiore di 1");
-  st.quote = { ...st.quote, [d.ref]: q > 1 ? { ...resto, [d.id]: Math.round(q * 100) / 100 } : resto };
+  st.quote = { ...st.quote, [d.ref]: q > 1 ? { ...resto, [d.id]: arrotondaQuota(q) } : resto };
   dopo();
 };
 usaIn.girevole = (v) => { st.euro = v; salva(); };

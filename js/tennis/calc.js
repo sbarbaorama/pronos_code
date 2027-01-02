@@ -1,11 +1,12 @@
 // Conti del tennis, portati qui da tennisbet_app: commento, numeri dei tennisti, classifiche. Senza schermate: si provano con node --test.
+import { scriviQuota } from "../slip.js";
 export const VECCHIE = 3 * 3600;     // le quote arrivano ogni ora: oltre, i pronostici si nascondono
 
 export const perc = (x) => `${Math.round(x * 100)}%`;
 // «al 75%» ma «all'86%»: davanti a 1, 8, 11 e da 80 a 89 l'articolo si elide.
 export const conArticolo = (prep, n) => { const [s, e] = { il: ["il ", "l'"], al: ["al ", "all'"], del: ["del ", "dell'"] }[prep]; return `${n === 1 || n === 8 || n === 11 || (n >= 80 && n < 90) ? e : s}${n}%`; };
 export const segno = (x) => `${x < 0 ? "−" : "+"}${Math.abs(x * 100).toFixed(1).replace(".", ",")}%`;
-export const quota = (x) => x.toFixed(2).replace(".", ",");
+export const quota = (x) => scriviQuota(x);
 export const migliaia = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 export const euro = (x) => `${x < 0 ? "−" : x > 0 ? "+" : ""}${Math.abs(x).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+,)/g, ".")} €`;
 

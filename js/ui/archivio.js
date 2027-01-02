@@ -1,5 +1,5 @@
 // Archivio: i pronostici passati con il loro esito, partita per partita (tabella con una colonna per tipo) e tipo per tipo.
-import { $, esc, repo, toast, state, azioni, cambi, scritture, save, load, vuoto, scheletro, fmtN, fmtPct, fmtQuando, nomeLega, plur, ICONE } from "./base.js";
+import { $, esc, repo, toast, state, azioni, cambi, scritture, save, load, vuoto, scheletro, fmtN, fmtQuota, fmtPct, fmtQuando, nomeLega, plur, ICONE } from "./base.js";
 import { archivio, conMesi, inFila, perTipologia, perEsito, nomeEsito, giorni, giornoIniziale, conta, cellaBasket, colonneViste, COLONNE } from "../archivio.js";
 import { NOMI } from "../storico.js";
 import { isoGiorno } from "../model.js";
@@ -141,7 +141,7 @@ function listaPartite() {
   // i conti, sopra e riga per riga, sono quelli delle colonne che si vedono
   const cols = colonneViste(vista.sport, tutte, tolteDi()), visti = (p) => cols.map(([, , k]) => p.celle[k]).filter(Boolean);
   const cella = (r, p) => { if (r && p.sport === "Basket") { const b = cellaBasket(r, p); return cella0(r, b.testo, b.fatto); } return cella0(r, r && breve(r, p)); };
-  const cella0 = (r, testo, fatto = "") => (r ? `<td class="ar-c ${r.esito || ""}" title="${esc(`${r.tipo}: ${r.selezione}, ${fmtPct(r.prob)}${r.quota ? `, quota ${fmtN(r.quota)}` : ""}`)}">${segno(r.esito)}<b>${esc(testo)}</b><small>${fatto ? `${esc(fatto)} · ` : ""}${fmtPct(r.prob)}</small></td>` : '<td class="ar-c manca">–</td>');
+  const cella0 = (r, testo, fatto = "") => (r ? `<td class="ar-c ${r.esito || ""}" title="${esc(`${r.tipo}: ${r.selezione}, ${fmtPct(r.prob)}${r.quota ? `, quota ${fmtQuota(r.quota)}` : ""}`)}">${segno(r.esito)}<b>${esc(testo)}</b><small>${fatto ? `${esc(fatto)} · ` : ""}${fmtPct(r.prob)}</small></td>` : '<td class="ar-c manca">–</td>');
   const somma = conta(tutte.flatMap(visti));
   $("ar-lista").innerHTML = !tutte.length ? vuoto(cerca ? "Nessuna partita trovata." : "Nessuna partita in questo giorno.") : `
     <p class="sommario"><span><b>${tutte.length}</b> ${tutte.length === 1 ? "partita" : "partite"}</span><span><b>${somma.vinti}</b> pronostici centrati su ${somma.chiusi}</span>${somma.chiusi ? `<span><b>${fmtPct(somma.pct)}</b> centrati, previsti ${fmtPct(somma.previsti)}</span>` : ""}</p>
@@ -155,7 +155,7 @@ const altre = (tot, viste) => (tot > viste ? `<button type="button" class="ar-al
 
 function dettaglio(p) {
   const fatti = [p.primoTempo && `primo tempo ${p.primoTempo}`, p.corner !== null && `${p.corner} corner`, p.cartellini !== null && `${p.cartellini} cartellini`].filter(Boolean).join(" · ");
-  return `<div class="ar-dett">${fatti ? `<p class="s">${esc(fatti)}</p>` : ""}<ul>${p.pron.map((r) => `<li class="${r.esito || ""}"><span class="ar-t">${esc(r.tipo)}${r.giocata ? ' <span class="badge media" title="Giocata proposta dalla VM su Telegram">giocata</span>' : ""}</span>${segno(r.esito)}<b>${esc(r.selezione)}</b><span class="num">${fmtPct(r.prob)}</span><span class="num">${r.quota ? fmtN(r.quota) : "–"}</span></li>`).join("")}</ul></div>`;
+  return `<div class="ar-dett">${fatti ? `<p class="s">${esc(fatti)}</p>` : ""}<ul>${p.pron.map((r) => `<li class="${r.esito || ""}"><span class="ar-t">${esc(r.tipo)}${r.giocata ? ' <span class="badge media" title="Giocata proposta dalla VM su Telegram">giocata</span>' : ""}</span>${segno(r.esito)}<b>${esc(r.selezione)}</b><span class="num">${fmtPct(r.prob)}</span><span class="num">${r.quota ? fmtQuota(r.quota) : "–"}</span></li>`).join("")}</ul></div>`;
 }
 
 // --- per tipo ----------------------------------------------------------------------------------
@@ -197,7 +197,7 @@ function listaTipo(t = perTipologia(delPeriodo(dati().fila)).find((x) => x.k ===
       <div class="riquadro"><span>Differenza</span><b class="${diff === null ? "" : diff < 0 ? "neg" : "pos"}">${diff === null ? "–" : `${diff >= 0 ? "+" : ""}${fmtN(diff, 1)}`}</b><small>${diff === null ? "senza probabilità" : diff < 0 ? "punti, meno del previsto" : "punti, più del previsto"}</small></div></div>
     ${esiti.length > 1 ? `<div class="chips" role="group" aria-label="Pronostico">${chip("ar-sel", "", "Tutti", !vista.sel)}${esiti.slice(0, 10).map((e) => chip("ar-sel", e.esito, `${esc(e.esito)} <small>${e.pct === null ? "–" : fmtPct(e.pct)} di ${e.chiusi}</small>`, vista.sel === e.esito)).join("")}</div>` : ""}
     <div class="chips" role="group" aria-label="Esito">${ESITI.map(([k, nome]) => chip("ar-esito", k, `${nome} <small>${n[k]}</small>`, vista.esito === k)).join("")}</div>
-    ${viste.length ? `<div class="tabella-box auto"><table class="griglia ar-elenco"><thead><tr><th>Data</th><th>Partita</th><th>Pronostico</th><th class="num">Prob.</th><th class="num">Quota</th><th>Risultato</th><th>Esito</th></tr></thead><tbody>${viste.map((r) => `<tr><td class="date">${esc(fmtQuando(r.quando))}</td><td class="due"><b>${esc(r.partita)}</b><small>${esc(r.progetto && r.tipo === "Bollette" ? `${NOMI[r.progetto] || r.progetto} · ${r.lega}` : nomeLega(r.lega))}${r.riaccesi ? ` · riacceso alle ${r.riaccesi.map((q) => q.slice(11, 16)).join(" e ")}` : ""}</small></td><td class="ar-pk"><b class="pick">${esc(r.selezione)}</b></td><td class="num">${fmtPct(r.prob)}</td><td class="num">${r.quota ? fmtN(r.quota) : "–"}</td><td>${esc(String(r.risultato || "–").replace(/ \(\d+-\d+,.*$/, ""))}</td><td>${r.esito ? badgeEsito(r.esito) : '<span class="badge">Da finire</span>'}</td></tr>`).join("")}</tbody></table></div>${altre(righe.length, viste.length)}` : vuoto("Nessun pronostico con questi filtri.")}`;
+    ${viste.length ? `<div class="tabella-box auto"><table class="griglia ar-elenco"><thead><tr><th>Data</th><th>Partita</th><th>Pronostico</th><th class="num">Prob.</th><th class="num">Quota</th><th>Risultato</th><th>Esito</th></tr></thead><tbody>${viste.map((r) => `<tr><td class="date">${esc(fmtQuando(r.quando))}</td><td class="due"><b>${esc(r.partita)}</b><small>${esc(r.progetto && r.tipo === "Bollette" ? `${NOMI[r.progetto] || r.progetto} · ${r.lega}` : nomeLega(r.lega))}${r.riaccesi ? ` · riacceso alle ${r.riaccesi.map((q) => q.slice(11, 16)).join(" e ")}` : ""}</small></td><td class="ar-pk"><b class="pick">${esc(r.selezione)}</b></td><td class="num">${fmtPct(r.prob)}</td><td class="num">${r.quota ? fmtQuota(r.quota) : "–"}</td><td>${esc(String(r.risultato || "–").replace(/ \(\d+-\d+,.*$/, ""))}</td><td>${r.esito ? badgeEsito(r.esito) : '<span class="badge">Da finire</span>'}</td></tr>`).join("")}</tbody></table></div>${altre(righe.length, viste.length)}` : vuoto("Nessun pronostico con questi filtri.")}`;
 }
 
 // --- comandi -----------------------------------------------------------------------------------

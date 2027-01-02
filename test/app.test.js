@@ -4,8 +4,8 @@ import { totalOdds, legFromRow, toggleLeg } from "../js/slip.js";
 import { buildUrl, quote, slipParams } from "../js/bankbet.js";
 import { Repo, b64decode, b64encode } from "../js/repo.js";
 
-test("totalOdds moltiplica le quote e arrotonda a 2 decimali", () => {
-  assert.equal(totalOdds([{ o: 1.25 }, { o: "1,40" }, { o: 1.3 }]), 2.28);
+test("totalOdds moltiplica le quote e arrotonda a 3 decimali", () => {
+  assert.equal(totalOdds([{ o: 1.25 }, { o: "1,40" }, { o: 1.3 }]), 2.275);
 });
 
 test("totalOdds e' null se manca una quota o la lista e' vuota", () => {

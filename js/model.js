@@ -1,4 +1,5 @@
 // Dati dell'app: sezioni dal feed della VM (sezioni.json) + TotalCorner live e bollette (pronostici.json).
+import { quotaPunto, scriviQuota } from "./slip.js";
 import { bandiera } from "./bandiere.js";
 
 const HEAD = ["Data", "Partita", "Lega", "Pronostico", "Quota", "Prob. %"];
@@ -23,10 +24,10 @@ function fromItems(id, titolo, sport, items, giorni) {
     const s = (it.scelte || [])[0] || {};
     const quota = s.quota ? Number(s.quota) : 0;
     const when = String(it.quando || it.giorno || "").replace("T", " ");
-    righe.push([when, it.evento || "", it.comp || "", s.selezione || s.etichetta || "", quota ? quota.toFixed(2) : "",
+    righe.push([when, it.evento || "", it.comp || "", s.selezione || s.etichetta || "", quota ? quotaPunto(quota) : "",
       s.prob != null ? String(s.prob) : ""]);
     const sel = (it.selezioni || []).map((x) => ({ quando: String(x.quando || "").replace("T", " "), evento: x.evento || "",
-      mercato: x.mercato || "", selezione: x.selezione || "", quota: x.quota ? Number(x.quota).toFixed(2).replace(".", ",") : "", esito: x.esito || "", ...(x.ref ? { ref: x.ref } : {}) }));
+      mercato: x.mercato || "", selezione: x.selezione || "", quota: x.quota ? scriviQuota(x.quota) : "", esito: x.esito || "", ...(x.ref ? { ref: x.ref } : {}) }));
     dettagli.push(sel);
     gambe.push(it.selezioni?.length
       ? it.selezioni.map((x) => ({ e: x.evento || "", m: x.mercato || titolo, s: x.selezione || "", o: x.quota ? Number(x.quota) : 0 }))
@@ -196,7 +197,7 @@ export function formatCell(col, value) {
     const m = v.match(/^\d{4}-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}))?/);
     return { text: m ? `${m[2]}/${m[1]}${m[3] ? " " + m[3] : ""}` : v, cls: "date" };
   }
-  if (col === "Altre quote") return { text: v.split(";").map((x) => x.replace(/^([OU])([\d.]+)=([\d.]+) (.+)$/, (_, l, n, q, b) => `${l === "O" ? "Over" : "Under"} ${n}: ${Number(q).toFixed(2).replace(".", ",")} ${b}`)).join(" · "), cls: "testo" };
+  if (col === "Altre quote") return { text: v.split(";").map((x) => x.replace(/^([OU])([\d.]+)=([\d.]+) (.+)$/, (_, l, n, q, b) => `${l === "O" ? "Over" : "Under"} ${n}: ${scriviQuota(q)} ${b}`)).join(" · "), cls: "testo" };
   if (/(^|\s)rk$|^pos\. /i.test(col)) {
     const n = toNum(v);
     return { text: v, cls: `num rk${NUM.test(v) ? (n <= 4 ? " rk-alta" : n >= 11 ? " rk-bassa" : "") : ""}` };
@@ -208,8 +209,8 @@ export function formatCell(col, value) {
   }
   if (TEAM.test(col)) return { text: v, cls: "forte squadra" };
   if (PICK.test(col)) return { text: v, cls: `forte pick${/^goal$/i.test(v) ? " goal" : /^no goal$/i.test(v) ? " nogoal" : ""}` };
-  if (/equa$/i.test(col) && NUM.test(v)) return { text: toNum(v).toFixed(2).replace(".", ","), cls: "num" };
-  if (QUOTA.test(col) && (!v || NUM.test(v))) return { text: v ? toNum(v).toFixed(2).replace(".", ",") : "", cls: "num quota" };
+  if (/equa$/i.test(col) && NUM.test(v)) return { text: scriviQuota(toNum(v)), cls: "num" };
+  if (QUOTA.test(col) && (!v || NUM.test(v))) return { text: v ? scriviQuota(toNum(v)) : "", cls: "num quota" };
   if (/^(corner (fatti|subiti)|cartellini attesi|media arbitro|media campionato|(presi|provocati) (casa|ospite))/i.test(col) && NUM.test(v)) return { text: toNum(v).toFixed(1).replace(".", ","), cls: "num" };
   if (NUM.test(v)) {
     const n = toNum(v), p1 = Math.round(n * 10) / 10;

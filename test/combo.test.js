@@ -13,8 +13,8 @@ const DATI = { id: "calcio_dati", sport: "calcio", colonne: Object.keys(P), righ
 const trova = (id) => sezioniCalcio([DATI]).find((s) => s.id === id);
 
 test("squadra segna e combo: gli stessi numeri della VM", () => {
-  assert.deepEqual(trova(SQUADRA).righe[0].slice(4), [92.8, 42.3, 74.4, 10.9, "Casa segna", 92.8, 1.08]);
-  assert.deepEqual(trova(COMBO).righe[0].slice(4), ["1", 79.5, 71.4, 61.5, 93.8, "1X + Over 1.5", 79.5, 1.26]);
+  assert.deepEqual(trova(SQUADRA).righe[0].slice(4), [92.8, 42.3, 74.4, 10.9, "Casa segna", 92.8, 1.078]);
+  assert.deepEqual(trova(COMBO).righe[0].slice(4), ["1", 79.5, 71.4, 61.5, 93.8, "1X + Over 1.5", 79.5, 1.258]);
   assert.deepEqual(comboFavorita(griglia(0.8, 1.9)).map((x) => x[0]), ["X2 + Over 1.5", "2 + Over 1.5", "2 vince di 2+", "2 rimborso se pari"]);
 });
 

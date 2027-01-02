@@ -1,7 +1,7 @@
 // Pannello: multipla in costruzione, bollette salvate e richieste di analisi.
-import { $, esc, ico, state, save, load, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, telefono, quandoLive } from "./base.js";
+import { $, esc, ico, state, save, load, repo, azioni, cambi, scritture, disegna, warn, toast, chiedi, fmtN, fmtQuota, fmtPct, fmtV, fmtEuro, fmtQuando, clsV, plur, telefono, quandoLive } from "./base.js";
 import { vaHtml } from "./segui.js";
-import { riepilogo, toggleLeg, num } from "../slip.js";
+import { riepilogo, toggleLeg, num, arrotondaQuota } from "../slip.js";
 import { gambaDa } from "../builder.js";
 import { contrasta } from "../consenso.js";
 import { iniziata, safeHtml } from "../model.js";
@@ -25,7 +25,7 @@ const ESITI_M = { won: "Vinto", lost: "Perso", void: "Rimborsato" }; // di un ev
 export const badgeEsito = (e, nomi = ESITI_M) => `<span class="badge ${ESITI[e]?.[1] || ""}">${nomi[e] || "In corso"}</span>`;
 const badgeBolletta = (e) => badgeEsito(e, { won: ESITI.won[0], lost: ESITI.lost[0], void: ESITI.void[0] });
 
-export const totaleTesto = () => { const q = riepilogo(state.legs).quota; return q === null ? "n.d." : fmtN(q); };
+export const totaleTesto = () => { const q = riepilogo(state.legs).quota; return q === null ? "n.d." : fmtQuota(q); };
 
 // Una gamba come scelta, per il risultato e per come va.
 const comeScelta = (l) => ({ sport: l.sp || "", quando: l.q || "", partita: l.e, mercato: l.m, selezione: l.s });
@@ -50,7 +50,7 @@ function avvisi(legs, r) {
 const cella = (et, v, cls = "") => `<div><span>${et}</span><b class="${cls}">${v}</b></div>`;
 function numeri(legs) {
   const r = riepilogo(legs, state.puntata);
-  return `<div class="numeri">${cella("Quota", r.quota === null ? "–" : fmtN(r.quota), "grande")}${cella("Probabilità", r.prob === null ? "–" : fmtPct(r.prob, r.prob < 10 ? 1 : 0))}
+  return `<div class="numeri">${cella("Quota", r.quota === null ? "–" : fmtQuota(r.quota), "grande")}${cella("Probabilità", r.prob === null ? "–" : fmtPct(r.prob, r.prob < 10 ? 1 : 0))}
     ${cella("Valore", fmtV(r.valore), clsV(r.valore))}${cella("Vincita", fmtEuro(r.vincita))}</div>
     ${legs.length && r.prob === null && !r.doppie ? '<div class="aiuto">La probabilità compare quando si conosce per tutti gli eventi.</div>' : ""}
     ${avvisi(legs, r).map((t) => `<div class="giallo">${esc(t)}</div>`).join("")}`;
@@ -64,7 +64,7 @@ function htmlMultipla() {
   return `<div class="gambe">${legs.map((l, i) => `<div class="gamba ${iniziata(l.q) ? "passata" : ""}"><div class="t"><b>${esc(l.e)}</b>
       <div class="s">${l.s ? `<b class="pick">${esc(l.s)}</b> · ` : ""}${esc(l.m)}</div>
       <div class="s">${[l.q ? quandoGamba(l) : "", l.p ? `prob. ${fmtPct(l.p)}` : "", iniziata(l.q) ? "già iniziata" : ""].filter(Boolean).join(" · ")}</div>${vaHtml(comeScelta(l))}</div>
-      <input class="quota-in" inputmode="decimal" data-cambia="quota" data-i="${i}" value="${l.o > 1 ? fmtN(l.o) : ""}" placeholder="quota" aria-label="Quota di ${esc(l.e)}">
+      <input class="quota-in" inputmode="decimal" data-cambia="quota" data-i="${i}" value="${l.o > 1 ? fmtQuota(l.o) : ""}" placeholder="quota" aria-label="Quota di ${esc(l.e)}">
       <button type="button" class="icona" data-az="togli-gamba" data-i="${i}" aria-label="Togli ${esc(l.e)}">${ico("chiudi")}</button></div>`).join("")}</div>
     <label class="puntata">Puntata <span><input inputmode="decimal" id="puntata" data-scrivi="puntata" value="${esc(state.puntata)}" placeholder="0,00"> €</span></label>
     <div id="numeri">${numeri(legs)}</div>
@@ -88,9 +88,9 @@ const STATI_SALVATE = [["aperta", "Da giocare o in corso"], ["daSegnare", "Esito
 function htmlSalvata(b) {
   const partite = b.gambe.filter((g, i) => !b.esiti[i] && iniziata(g.q)).length;
   return `<div class="salvata"><div class="riga"><b>${esc(nomeBolletta(b))}</b>${b.esito || (b.stato === "aperta" && partite) ? badgeBolletta(b.esito) : ""}</div>
-    <div class="s">${plur(b.gambe.length, "evento", "eventi")} · quota ${b.quota ? fmtN(b.quota) : "da inserire"}${b.puntata ? ` · ${fmtEuro(b.puntata)}` : ""} · salvata ${esc(fmtQuando(b.creata))}</div>
+    <div class="s">${plur(b.gambe.length, "evento", "eventi")} · quota ${b.quota ? fmtQuota(b.quota) : "da inserire"}${b.puntata ? ` · ${fmtEuro(b.puntata)}` : ""} · salvata ${esc(fmtQuando(b.creata))}</div>
     ${b.inviata ? `<div class="s pos">Inviata ${esc(fmtQuando(b.inviata))}</div>` : ""}${b.stato === "aperta" && !b.inviata && partite ? `<div class="giallo">${plur(partite, "evento già iniziato", "eventi già iniziati")}</div>` : ""}
-    <details data-g="salv-${esc(b.id)}"><summary>Eventi ed esiti</summary>${b.gambe.map((g, i) => `<div class="gamba"><div class="t"><b>${esc(g.e)}</b><div class="s">${g.s ? `${esc(g.s)} · ` : ""}${esc(g.m)} · ${g.o > 1 ? fmtN(g.o) : "n.d."}${g.q ? ` · ${quandoGamba(g)}` : ""}</div>${b.esito || b.esiti[i] ? "" : vaHtml(comeScelta(g))}</div>
+    <details data-g="salv-${esc(b.id)}"><summary>Eventi ed esiti</summary>${b.gambe.map((g, i) => `<div class="gamba"><div class="t"><b>${esc(g.e)}</b><div class="s">${g.s ? `${esc(g.s)} · ` : ""}${esc(g.m)} · ${g.o > 1 ? fmtQuota(g.o) : "n.d."}${g.q ? ` · ${quandoGamba(g)}` : ""}</div>${b.esito || b.esiti[i] ? "" : vaHtml(comeScelta(g))}</div>
       <select data-cambia="esito" data-id="${esc(b.id)}" data-i="${i}" aria-label="Esito di ${esc(g.e)}">${[["", `Automatico${!g.x && b.esiti[i] ? `: ${ESITI_M[b.esiti[i]]?.toLowerCase()}` : ""}`], ["won", "Vinto"], ["lost", "Perso"], ["void", "Rimborsato"]].map(([v, t]) => `<option value="${v}"${(g.x || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></div>`).join("")}</details>
     <div class="azioni">${b.stato === "aperta" ? `<button type="button" class="piccolo ${b.inviata || partite ? "" : "primario"}" data-az="salvata-invia" data-id="${esc(b.id)}">${b.inviata ? "Rinvia" : "Invia a BankBet"}</button>` : b.stato === "daSegnare" ? `<button type="button" class="piccolo primario" data-az="salvata-esito" data-id="${esc(b.id)}">Segna l'esito</button>` : ""}
     <button type="button" class="piccolo" data-az="salvata-apri" data-id="${esc(b.id)}">Riapri</button>
@@ -250,12 +250,13 @@ cambi.gamba = (d) => {
 };
 cambi.quota = (d, el) => {
   const o = num(el.value);
-  state.legs = state.legs.map((l, i) => (i === Number(d.i) ? { ...l, o: o > 1 ? Math.round(o * 100) / 100 : 0 } : l));
+  state.legs = state.legs.map((l, i) => (i === Number(d.i) ? { ...l, o: o > 1 ? arrotondaQuota(o) : 0 } : l));
   if (el.value.trim() && !(o > 1)) toast("La quota deve essere un numero maggiore di 1");
   save("pronos.multipla", state.legs);
-  el.value = o > 1 ? fmtN(o) : "";
+  el.value = o > 1 ? fmtQuota(o) : "";
   $("numeri").innerHTML = numeri(state.legs);
   $("q-top").textContent = totaleTesto();
+  disegna.nav(); // sul telefono la quota totale e' anche nella barra in basso
   barraMultipla();
   $("piani-multipla").innerHTML = htmlPiani(state.legs);
 };

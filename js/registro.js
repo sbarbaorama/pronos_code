@@ -2,6 +2,7 @@
 // piano una sua scheda. BankBet tiene la cassa e i risultati, qui si rileggono. I piani «per prova» non ci vanno. Funzioni pure.
 // Si scrive come fa la VM quando chiude le scommesse: record con un id fisso e updatedAt, che BankBet unisce ai suoi (bankbet/js/store.js, merge).
 import { slipParams } from "./bankbet.js";
+import { scriviQuota } from "./slip.js";
 import { profitto } from "./cassa.js";
 import { conto, esitiGambe, esitoGiocata, nomeBase, senzaGiocata } from "./masaniello.js";
 import { infoCiclo } from "./cicli.js";
@@ -35,7 +36,7 @@ export const scommesseDiProva = (piani, indice = new Map()) => piani.filter((p) 
     legs: b.legs.map((l, k) => ({ ...l, status: esiti[k] || "pending" })) };
 }));
 
-const quote = (p) => `quote da ${numero(p.qMin.toFixed(2))} a ${numero(p.qMax.toFixed(2))}`;
+const quote = (p) => `quote da ${scriviQuota(p.qMin)} a ${scriviQuota(p.qMax)}`;
 const dettaglio = (p) => (p.variante === "obiettivo" ? `fino a ${numero(p.arrivo)} €` : `${p.passi} vincite di fila${p.variante === "ritiro" ? `, ritiro dopo ${p.ritiro}` : p.variante === "parte" ? `, ${numero(p.parte)}% dell'utile da parte` : ""}`);
 const descrizione = (p) => (p.tipo === "ciclo" ? `${infoCiclo(p)[0]}, ${p.ciclo === "ladder" ? `base ${numero(p.base)} €, ${dettaglio(p)}` : `unità ${numero(p.base)} €`}`
   : p.tipo === "cassetti" ? `${p.tipi.length} cassetti, ${p.ck} prese su ${p.cn} ciascuno` : `${nomeBase(p)}, ${p.k} prese su ${p.n}`) + `, ${quote(p)}`;

@@ -50,7 +50,7 @@ test("over 1.5/2.5/3.5, goal, quote basse e prime contro ultime", () => {
 
 test("basket e pallavolo: probabilita' in percentuale, quota equa della favorita", () => {
   const b = buildPool([BASKET])[0];
-  assert.deepEqual([b.sport, b.mercato, b.selezione, b.prob, b.equa, b.quota], ["Basket", "Testa a testa", "Denver Nuggets", 86.75, 1.15, null]);
+  assert.deepEqual([b.sport, b.mercato, b.selezione, b.prob, b.equa, b.quota], ["Basket", "Testa a testa", "Denver Nuggets", 86.75, 1.153, null]);
   assert.deepEqual(buildPool([ALT]).map((r) => [r.mercato, r.selezione, r.prob]), [["Totale punti", "Over 208.5", 79.82], ["Totale punti", "Under 243.5", 80.38]]);
   const v = buildPool([VOLLEY])[0];
   assert.deepEqual([v.sport, v.partita, v.mercato, v.selezione, v.prob, v.equa, v.quota], ["Pallavolo", "Altinordu - Bahcelievler", "Handicap set", "Bahcelievler -1.5 set", 99.13, 1.01, null]);

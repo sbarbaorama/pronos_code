@@ -1,6 +1,6 @@
 // Link "nuova scommessa" di BankBet: stesso formato di core/bankbet.py (url) e core/bolletta_mista.py.
 import { nomeEsito } from "./sistema.js";
-import { totalOdds, riepilogo, importo } from "./slip.js";
+import { totalOdds, riepilogo, importo, arrotondaQuota, quotaPunto } from "./slip.js";
 
 export const DEFAULT_URL = "https://sbarbaorama.github.io/bankbet/";
 export const MAX_GAMBE = 20; // BankBet legge solo le prime 20
@@ -37,13 +37,13 @@ export function slipParams(legs, now = new Date(), puntata = null) {
     comp: uno ? uno.l || "" : unici(legs.map((l) => l.m)).join(" + "),
     mkt: uno ? uno.m : "",
     sel: uno ? uno.s : "",
-    odds: known ? total.toFixed(2) : "",
+    odds: known ? quotaPunto(total) : "",
     stake: st ? st.toFixed(2) : "",
     prob: r.prob === null ? "" : String(Math.round(r.prob * 10) / 10),
     date: legs.map((l) => String(l.q || "").slice(0, 10)).filter(Boolean).sort()[0] || oggi,
     tags: uno ? "singola app" : "multipla app",
     note,
-    legs: uno ? "" : JSON.stringify(legs.map((l) => ({ e: l.e, m: l.m, s: l.s, o: Number(l.o) > 1 ? Math.round(l.o * 100) / 100 : 0, ...(sports.length > 1 && l.sp ? { sp: l.sp } : {}) }))),
+    legs: uno ? "" : JSON.stringify(legs.map((l) => ({ e: l.e, m: l.m, s: l.s, o: Number(l.o) > 1 ? arrotondaQuota(l.o) : 0, ...(sports.length > 1 && l.sp ? { sp: l.sp } : {}) }))),
   };
 }
 

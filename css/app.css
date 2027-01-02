@@ -858,7 +858,7 @@ dialog.foglio>.aiuto{margin:6px 20px 10px}
 /* Multi esiti: due scelte per partita, con i punteggi in comune in evidenza */
 .mu-r{display:grid;grid-template-columns:18px 38px minmax(120px,1fr) minmax(0,1.45fr) minmax(0,1.45fr) 64px;gap:10px;align-items:center;padding:7px 10px}.mu-r+.mu-r{border-top:1px solid var(--line2)}
 .gi-n .mu-d{color:var(--muted);white-space:normal}.mu-d b{color:var(--ink)}
-.mu-s{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:6px;align-items:center;min-width:0}.mu-s input{width:100%;padding:3px 6px;text-align:right;min-height:0;font-size:13px}
+.mu-s{display:grid;grid-template-columns:minmax(0,1fr) 66px;gap:6px;align-items:center;min-width:0}.mu-s input{width:100%;padding:3px 6px;text-align:right;min-height:0;font-size:13px}
 .mu-c{position:relative;border:1px solid var(--line);border-radius:3px;padding:4px 7px;min-width:0}.mu-c:hover{background:var(--hover)}.mu-c:focus-within,.mu-s.vuota:focus-within{outline:2px solid currentColor}
 .mu-t{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted)}.mu-t i{font:700 13px var(--stretto);color:var(--ink)}
 .mu-p{display:flex;flex-wrap:wrap;gap:2px;margin-top:2px}.mu-p b{font:600 14px/20px var(--stretto);padding:0 4px;border-radius:2px;background:var(--velo)}.mu-p .due{background:var(--ink);color:var(--card)}.mu-p .prev{text-decoration:underline;text-underline-offset:3px}

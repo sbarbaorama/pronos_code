@@ -4,7 +4,7 @@
 import { iniziata } from "./model.js";
 import { esitoGamba, esitoBolletta } from "./storico.js";
 import { gambaDa } from "./builder.js";
-import { gambaPulita, riepilogo } from "./slip.js";
+import { gambaPulita, riepilogo, arrotondaQuota } from "./slip.js";
 import { quoteCiclo, inizio, avanza, puntataCiclo, finaliCiclo, sePerdiSempre, controllaCiclo, infoCiclo, passiScalata } from "./cicli.js";
 
 export const FILE_MASANIELLO = "masaniello.json";
@@ -249,7 +249,7 @@ export const eventi = (x) => x.gambe.map(eventoDi);
 export const usate = (p) => new Set((p.giocate || []).flatMap((g) => g.gambe.map((x) => chiaveEvento(x.e, x.q))));
 
 function giocataDa(gambe) {
-  const quota = cent(gambe.reduce((a, r) => a * r.quota, 1)), prob = Math.round(gambe.reduce((a, r) => (a * r.prob) / 100, 1) * 1000) / 10;
+  const quota = arrotondaQuota(gambe.reduce((a, r) => a * r.quota, 1)), prob = Math.round(gambe.reduce((a, r) => (a * r.prob) / 100, 1) * 1000) / 10;
   return { gambe, quota, prob, quando: gambe.map((r) => String(r.quando)).sort()[0], chiave: gambe.map((r) => `${eventoDi(r)}|${r.mercato}|${r.selezione}`).sort().join(" + ") };
 }
 // Le combinazioni di n partite, dalla piu' probabile; ogni partita compare in una sola.
@@ -262,10 +262,10 @@ function combina(pool, n, p, quante) {
   }
   const l = [...per.values()].sort((a, b) => b.prob - a.prob || String(a.quando).localeCompare(String(b.quando))).slice(0, LIMITE[n]), tutte = [];
   const cerca = (da, scelte, quota, basso, alto) => {
-    if (scelte.length === n) { if (quota >= p.qMin - 0.005 && quota <= p.qMax + 0.005) tutte.push(giocataDa(scelte)); return; }
+    if (scelte.length === n) { if (quota >= p.qMin - 0.0005 && quota <= p.qMax + 0.0005) tutte.push(giocataDa(scelte)); return; }
     for (let i = da; i < l.length; i++) {
       const q = l[i].quota, b = Math.min(basso, q), a = Math.max(alto, q);
-      if (quota * q <= p.qMax + 0.005 && a <= b * GAMBA.rapporto) cerca(i + 1, [...scelte, l[i]], quota * q, b, a);
+      if (quota * q <= p.qMax + 0.0005 && a <= b * GAMBA.rapporto) cerca(i + 1, [...scelte, l[i]], quota * q, b, a);
     }
   };
   cerca(0, [], 1, Infinity, 0);
@@ -314,7 +314,7 @@ export function proposteCassetti(pool, p, k, scelte = {}, adesso = new Date()) {
 
 // x = una proposta, o le partite scelte a mano (daMultipla), che hanno gia' il formato della multipla.
 export const nuovaGiocata = (x, { c = 0, giro = 0, euro, quota = x.quota }, ora = new Date(), id = nuovoId(ora)) =>
-  ({ id, c, giro, o: cent(quota), euro: cent(euro), p: x.prob, creata: ora.toISOString(), gambe: (x.legs || x.gambe.map(gambaDa)).map((r) => { const { f, x: segnato, ...g } = gambaPulita(r); return g; }) });
+  ({ id, c, giro, o: arrotondaQuota(quota), euro: cent(euro), p: x.prob, creata: ora.toISOString(), gambe: (x.legs || x.gambe.map(gambaDa)).map((r) => { const { f, x: segnato, ...g } = gambaPulita(r); return g; }) });
 
 // Le partite della multipla come una giocata sola: quota totale e probabilita' (null se non si conoscono).
 export function daMultipla(legs) { const r = riepilogo(legs); return { legs, quota: r.quota, prob: r.prob }; }

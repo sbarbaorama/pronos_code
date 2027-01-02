@@ -1,8 +1,8 @@
 // Crea bolletta, scheda «Favorite»: le favorite di pallavolo che passano il filtro, modificabile, in bollette da 2 a 5 partite. Stessa struttura di js/ui/set.js.
-import { $, esc, state, load, save, azioni, cambi, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, plur } from "./base.js";
+import { $, esc, state, load, save, azioni, cambi, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, fmtQuota, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
-import { num } from "../slip.js";
+import { num, arrotondaQuota } from "../slip.js";
 import { MIN_BOLLETTA } from "../girevole.js";
 import { buildUrl, slipParams, MAX_GAMBE } from "../bankbet.js";
 import { apriBankbet } from "../apri.js";
@@ -41,7 +41,7 @@ const consigliate = () => componi(delGiorno(), st.n, st.quante, st.meta, st.filt
 const bollette = () => (mano() ? aMano(delGiorno(), st.scelte.l) : consigliate()).map((b, n) => ({ ...b, n })).filter((b) => b.gambe.length);
 const corta = (l) => l.some((b) => b.gambe.length < 2);
 const nomePartita = (m) => { const p = state.partiteTutte.find((x) => x.sport === "Pallavolo" && x.partita === m.partita && x.giorno === m.giorno); return p ? linkPartita(p.ref, m.partita) : `<b>${esc(m.partita)}</b>`; };
-const minima = (m) => Math.ceil(100 / m.p - 1e-9) / 100;
+const minima = (m) => Math.ceil(1000 / m.p - 1e-9) / 1000;
 const media = (l) => l.reduce((a, b) => a + b.resa, 0) / l.length;
 
 // --- pagina ------------------------------------------------------------------------------------
@@ -49,15 +49,15 @@ function riga(m, l) {
   const b = l.find((x) => x.gambe.some((g) => g.ref === m.ref)), bassa = m.q && m.q < minima(m);
   const c = m.cl, cl = c && `In classifica ${c.fav.pos}ª contro ${c.avv.pos}ª: ${c.fav.pt} punti in ${c.fav.g} partite contro ${c.avv.pt} in ${c.avv.g}`;
   return `<div class="pa-r co-r${b ? "" : " co-no"}"><input type="checkbox" data-cambia="com-partita" data-k="${esc(m.ref)}" ${b ? "checked" : ""}${m.q ? "" : " disabled"} aria-label="${esc(`Gioca ${m.partita}`)}"><time>${m.quando.slice(11, 16)}</time>
-    <div class="gi-n">${nomePartita(m)}<small>${esc(nomeLega(m.lega))}</small><small>Vince <b>${esc(m.fav)}</b></small>${cl ? `<small${segnalata(c, st.filtro) ? ' class="co-cl"' : ""}>${cl}</small>` : ""}${!m.q ? '<small class="se-no">Quota mancante: scrivila per poterla giocare</small>' : bassa ? `<small class="se-no">Sotto la quota minima ${fmtN(minima(m))}: ${nelFiltro(m) ? `in media torna ${euro(m.p * m.q)} per euro` : "non conviene"}</small>` : ""}</div>
+    <div class="gi-n">${nomePartita(m)}<small>${esc(nomeLega(m.lega))}</small><small>Vince <b>${esc(m.fav)}</b></small>${cl ? `<small${segnalata(c, st.filtro) ? ' class="co-cl"' : ""}>${cl}</small>` : ""}${!m.q ? '<small class="se-no">Quota mancante: scrivila per poterla giocare</small>' : bassa ? `<small class="se-no">Sotto la quota minima ${fmtQuota(minima(m))}: ${nelFiltro(m) ? `in media torna ${euro(m.p * m.q)} per euro` : "non conviene"}</small>` : ""}</div>
     <span class="pa-x"><small>prob.</small>${Math.round(m.p * 100)}%</span>
-    <label class="pa-q"><small>${m.mia ? "Tua quota" : `Quota${m.book ? ` ${esc(m.book.replace(/\.it$/, ""))}` : ""}`}</small><input inputmode="decimal" autocomplete="off" data-cambia="com-quota" data-ref="${esc(m.ref)}" value="${m.q ? fmtN(m.q) : ""}" aria-label="${esc(`Quota di ${m.fav}, minima ${fmtN(minima(m))}`)}"></label>
+    <label class="pa-q"><small>${m.mia ? "Tua quota" : `Quota${m.book ? ` ${esc(m.book.replace(/\.it$/, ""))}` : ""}`}</small><input inputmode="decimal" autocomplete="off" data-cambia="com-quota" data-ref="${esc(m.ref)}" value="${m.q ? fmtQuota(m.q) : ""}" aria-label="${esc(`Quota di ${m.fav}, minima ${fmtQuota(minima(m))}`)}"></label>
     ${st.quante > 1 ? `<label class="pa-a co-s"><small>bolletta</small><select data-cambia="com-sposta" data-k="${esc(m.ref)}"${m.q ? "" : " disabled"} aria-label="${esc(`Bolletta di ${m.partita}`)}"><option value="-1">–</option>${Array.from({ length: st.quante }, (_, n) => `<option value="${n}"${b?.n === n ? " selected" : ""}>${n + 1}</option>`).join("")}</select></label>` : ""}</div>`;
 }
 // Prima le partite da giocare, bolletta per bolletta, poi le altre del filtro, poi quelle segnalate solo dalla classifica.
 function htmlPartite(g, l) {
   const fuori = g.filter((m) => !l.some((b) => b.gambe.some((x) => x.ref === m.ref))), guarda = fuori.filter((m) => !nelFiltro(m) && !m.mia).sort((a, b) => b.cl.divario - a.cl.divario), altre = fuori.filter((m) => !guarda.includes(m));
-  return `${l.map((b) => `<div class="gi-tb co-b"><div class="gi-tt co-si"><b>Da giocare${st.quante > 1 ? `, bolletta ${b.n + 1}` : ""}: ${plur(b.gambe.length, "partita", "partite")}</b><span>quota ${fmtN(b.quota)} · ${pct(b.p)}</span>${l.length > 1 ? `<button type="button" data-az="com-invia" data-n="${b.n}" ${b.gambe.length < 2 ? "disabled" : ""}>Invia a BankBet</button><button type="button" data-az="com-piano" data-n="${b.n}">In un Masaniello o ciclo</button>` : ""}</div>${b.gambe.map((m) => riga(m, l)).join("")}</div>`).join("")}
+  return `${l.map((b) => `<div class="gi-tb co-b"><div class="gi-tt co-si"><b>Da giocare${st.quante > 1 ? `, bolletta ${b.n + 1}` : ""}: ${plur(b.gambe.length, "partita", "partite")}</b><span>quota ${fmtQuota(b.quota)} · ${pct(b.p)}</span>${l.length > 1 ? `<button type="button" data-az="com-invia" data-n="${b.n}" ${b.gambe.length < 2 ? "disabled" : ""}>Invia a BankBet</button><button type="button" data-az="com-piano" data-n="${b.n}">In un Masaniello o ciclo</button>` : ""}</div>${b.gambe.map((m) => riga(m, l)).join("")}</div>`).join("")}
     ${altre.length ? `<div class="gi-tb"><div class="gi-tt"><b>Non in bolletta: ${plur(altre.length, "partita", "partite")}</b><span class="muted">spuntane una per aggiungerla</span></div>${altre.map((m) => riga(m, l)).join("")}</div>` : ""}
     ${guarda.length ? `<div class="gi-tb"><div class="gi-tt"><b>Da guardare per la classifica: ${plur(guarda.length, "partita", "partite")}</b><span class="muted">fuori dal filtro: spuntane una per aggiungerla</span></div>${guarda.map((m) => riga(m, l)).join("")}</div>` : ""}`;
 }
@@ -78,12 +78,12 @@ export function htmlRiepilogoCombinate() {
 const chips = (l, sel, az) => `<div class="chips">${l.map(([v, t]) => `<button type="button" class="chip ${sel === v ? "on" : ""}" aria-pressed="${sel === v}" data-az="${az}" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>`;
 function htmlComandi() {
   const g = giorni(), m = mano(), cons = componi(delGiorno(), 0, st.quante, st.meta, st.filtro).map((b) => b.gambe.length).join(" + ");
-  const auto = m ? "Partite scelte da te. Per tornare a quelle consigliate premi «Rimetti le consigliate»." : `Metto in bolletta le favorite che rendono di più${st.n ? "" : `, da 2 a 5: quante ne servono per arrivare a quota ${fmtN(st.meta)}`}. Con le spunte aggiungi o togli le partite.`;
+  const auto = m ? "Partite scelte da te. Per tornare a quelle consigliate premi «Rimetti le consigliate»." : `Metto in bolletta le favorite che rendono di più${st.n ? "" : `, da 2 a 5: quante ne servono per arrivare a quota ${fmtQuota(st.meta)}`}. Con le spunte aggiungi o togli le partite.`;
   const voci = [...(g.length > 1 ? [["Giorno", "com-giorno", g.map((x) => [x, nomeGiorno(x)]), giorno()]] : []), ["Partite per bolletta", "com-n", [...(m ? [["", "a mano"]] : []), ["0", `Consigliate${cons ? ` (${cons})` : ""}`], ...PARTITE.map((n) => [String(n), String(n)])], m ? "" : String(st.n)],
     ["Bollette", "com-quante", BOLLETTE.map((n) => [String(n), String(n)]), String(st.quante)]];
-  const meta = `<input class="co-m" inputmode="decimal" autocomplete="off" data-cambia="com-meta" value="${fmtN(st.meta)}" aria-label="Quota da raggiungere">`;
+  const meta = `<input class="co-m" inputmode="decimal" autocomplete="off" data-cambia="com-meta" value="${fmtQuota(st.meta)}" aria-label="Quota da raggiungere">`;
   if (!telefono()) return `<div class="si-cm">${voci.map(([t, az, l, v]) => `<label>${t}<select data-cambia="com-menu" data-a="${az}">${l.map(([k, nome]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(nome)}</option>`).join("")}</select></label>`).join("")}<label>Quota da raggiungere${meta}</label><span class="muted">${auto}</span></div>`;
-  const riassunto = [nomeGiorno(giorno()), m ? "partite scelte da te" : st.n ? `${st.n} partite` : `quota ${fmtN(st.meta)}`, plur(st.quante, "bolletta", "bollette")].join(" · ");
+  const riassunto = [nomeGiorno(giorno()), m ? "partite scelte da te" : st.n ? `${st.n} partite` : `quota ${fmtQuota(st.meta)}`, plur(st.quante, "bolletta", "bollette")].join(" · ");
   return `<div class="intestazione"><h2>Favorite</h2><span class="conteggio">pallavolo</span></div><details class="rias"${$("cos-combinate")?.querySelector(".rias")?.open ? " open" : ""}><summary><span>${esc(riassunto)}</span><b>Cambia</b></summary><div class="si-com">${voci.map(([t, az, l, v]) => `<div><span class="et">${t}</span>${chips(l.filter(([k]) => k), v, az)}</div>`).join("")}<div><span class="et">Quota da raggiungere</span>${meta}</div></div></details><p class="aiuto">${auto}</p>`;
 }
 // Il filtro, chiuso su una riga; aperto si cambia tutto.
@@ -92,10 +92,10 @@ function htmlFiltro() {
   const campo = (k, nome, v, dopo = "") => `<label>${nome}<span><input class="co-m" inputmode="decimal" autocomplete="off" data-cambia="com-filtro" data-k="${k}" value="${esc(v)}" aria-label="${esc(nome)}">${dopo}</span></label>`;
   const spunta = (k, t) => `<label class="co-sp"><input type="checkbox" data-cambia="com-filtro" data-k="${k}" ${f[k] ? "checked" : ""}>${t}</label>`;
   const cls = [f.primeUltime && `prime ${f.prime} contro ultime ${f.ultime}`, f.conDivario && "divario di punti"].filter(Boolean).join(" e ");
-  return `<details class="rias co-f"${$("cos-combinate")?.querySelector(".co-f")?.open ? " open" : ""}><summary><span>Filtro: favorite dal ${fmtN(f.prob, f.prob % 1 ? 1 : 0)}%, quota fino a ${fmtN(f.quotaMax)}${cls ? `, più ${cls}` : ""} · ${plur(mie.filter(mostra).length, "partita", "partite")} su ${mie.length}</span><b>Modifica</b></summary><div class="co-fc">
+  return `<details class="rias co-f"${$("cos-combinate")?.querySelector(".co-f")?.open ? " open" : ""}><summary><span>Filtro: favorite dal ${fmtN(f.prob, f.prob % 1 ? 1 : 0)}%, quota fino a ${fmtQuota(f.quotaMax)}${cls ? `, più ${cls}` : ""} · ${plur(mie.filter(mostra).length, "partita", "partite")} su ${mie.length}</span><b>Modifica</b></summary><div class="co-fc">
     <div><span class="et">Quali favorite entrano</span>${chips(FILTRI.map((x) => [x.nome, x.nome]), pronto?.nome, "com-pronto")}
       <p class="muted">${pronto ? `Dal 1° novembre al 29 dicembre: ${pronto.prova.n} partite, tornati ${euro(pronto.prova.reso)} per ogni euro giocato. Più il filtro è largo, meno rendono.` : "Filtro scelto da te."}</p>
-      <div class="co-fi">${campo("prob", "Probabilità almeno", fmtN(f.prob, f.prob % 1 ? 1 : 0), "%")}${campo("quotaMax", "Quota fino a", fmtN(f.quotaMax))}${campo("resa", "Ritorno almeno", fmtN(f.resa), "€ per euro")}</div></div>
+      <div class="co-fi">${campo("prob", "Probabilità almeno", fmtN(f.prob, f.prob % 1 ? 1 : 0), "%")}${campo("quotaMax", "Quota fino a", fmtQuota(f.quotaMax))}${campo("resa", "Ritorno almeno", fmtN(f.resa), "€ per euro")}</div></div>
     <div><span class="et">Da segnalare per la classifica, anche fuori dal filtro</span>
       ${spunta("primeUltime", "Prime contro ultime")}<div class="co-fi">${campo("prime", "Prime", f.prime)}${campo("ultime", "Ultime", f.ultime)}</div>
       ${spunta("conDivario", "Divario di punti")}<div class="co-fi">${campo("divario", "Punti in più a partita, almeno", fmtN(f.divario))}</div>
@@ -107,7 +107,7 @@ function avviso(l, tot) {
   if (!l.length) return giallo(tot < 2 ? "Nel filtro non ci sono abbastanza partite in questo giorno: allargalo, oppure spunta almeno due partite." : `Le partite nel filtro sono ${tot}: ne servono ${st.n || 2} per una bolletta.`);
   if (l.length < st.quante) return giallo(`Le partite bastano per ${plur(l.length, "bolletta", "bollette")}, non per ${st.quante}: abbassa ${st.n ? "le partite per bolletta" : "la quota da raggiungere"} o spostale a mano.`);
   const sotto = st.n ? [] : l.filter((b) => b.quota < st.meta - 1e-9);
-  return sotto.length ? giallo(`${l.length > 1 ? `La bolletta ${sotto.map((b) => b.n + 1).join(" e la ")} non arriva` : "Non si arriva"} a quota ${fmtN(st.meta)}: ${sotto[0].gambe.length === PARTITE.at(-1) ? `ne metto al massimo ${PARTITE.at(-1)}. Se vuoi, aggiungine altre a mano` : "nel filtro non ci sono altre favorite"}.`) : "";
+  return sotto.length ? giallo(`${l.length > 1 ? `La bolletta ${sotto.map((b) => b.n + 1).join(" e la ")} non arriva` : "Non si arriva"} a quota ${fmtQuota(st.meta)}: ${sotto[0].gambe.length === PARTITE.at(-1) ? `ne metto al massimo ${PARTITE.at(-1)}. Se vuoi, aggiungine altre a mano` : "nel filtro non ci sono altre favorite"}.`) : "";
 }
 export function renderCombinate(forza = false) {
   const box = $("cos-combinate"), a = document.activeElement;
@@ -143,7 +143,7 @@ cambi["com-filtro"] = (d, el) => {
   if (el.type === "checkbox") { st.filtro = { ...st.filtro, [d.k]: el.checked }; ridisegna(el); return; }
   const v = num(el.value), [min, max, errore] = LIMITI[d.k];
   if (v >= min && v <= max) {
-    st.filtro = { ...st.filtro, [d.k]: ["prime", "ultime"].includes(d.k) ? Math.round(v) : Math.round(v * 100) / 100 };
+    st.filtro = { ...st.filtro, [d.k]: ["prime", "ultime"].includes(d.k) ? Math.round(v) : d.k === "quotaMax" ? arrotondaQuota(v) : Math.round(v * 100) / 100 };
     if (["prob", "quotaMax", "resa"].includes(d.k)) st.scelte = null;
   } else toast(errore);
   dopo();
@@ -164,7 +164,7 @@ cambi["com-partita"] = (d, el) => {
 cambi["com-sposta"] = (d, el) => { metti(d.k, Number(el.value)); ridisegna(el); };
 cambi["com-meta"] = (d, el) => {
   const q = num(el.value);
-  if (q > 1 && q <= 100) { st.meta = Math.round(q * 100) / 100; st.n = 0; st.scelte = null; } else toast("La quota da raggiungere deve essere maggiore di 1");
+  if (q > 1 && q <= 100) { st.meta = arrotondaQuota(q); st.n = 0; st.scelte = null; } else toast("La quota da raggiungere deve essere maggiore di 1");
   dopo();
 };
 // Si aspetta che il fuoco sia passato alla casella dopo, cosi' con Tab si scrivono tante quote di fila.
@@ -172,7 +172,7 @@ const dopo = () => { salva(); setTimeout(() => ridisegna(document.activeElement)
 cambi["com-quota"] = (d, el) => {
   const q = num(el.value), { [d.ref]: _, ...resto } = st.quote;
   if (el.value.trim() && !(q > 1)) toast("La quota deve essere un numero maggiore di 1");
-  st.quote = q > 1 ? { ...resto, [d.ref]: Math.round(q * 100) / 100 } : resto; // casella vuota: torna quella della VM
+  st.quote = q > 1 ? { ...resto, [d.ref]: arrotondaQuota(q) } : resto; // casella vuota: torna quella della VM
   dopo();
 };
 cambi["com-euro"] = (d, el) => {

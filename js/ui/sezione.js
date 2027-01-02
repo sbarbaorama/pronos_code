@@ -1,5 +1,5 @@
 // Una sezione di pronostici: tabella su PC, schede su telefono.
-import { $, esc, ico, state, save, load, chipCoppe, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, BOLLO_TOP, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, quandoLive, plur, ICONE, quotaOEqua } from "./base.js";
+import { $, esc, ico, state, save, load, chipCoppe, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, repo, azioni, cambi, disegna, warn, spunta, segni, linkPartita, cardScelta, BOLLO_TOP, inMultipla, telefono, vuoto, scheletro, scarica, fmtN, fmtQuota, fmtPct, fmtV, clsV, fmtQuando, quandoHtml, quandoLive, plur, ICONE, quotaOEqua } from "./base.js";
 import { filterRows, iniziata, formatCell, label, notaSezione, nomeGiorno, legaDi, partitaDi, nomeLega } from "../model.js";
 import { passa } from "../strategia.js";
 import { SQUADRA, COMBO, CARTELLINI, OVER_UNDER, UNITE, sceltaOu, MULTI, MULTI_ESITI, soloMulti, COLONNE_GRUPPI, leggiGruppo } from "../mercati.js";
@@ -91,7 +91,7 @@ function bolletta(sec, { riga, i }) {
   const legs = gambeBolletta(sec, i), on = tutteDentro(legs);
   const v = (c) => riga[sec.colonne.indexOf(c)] || "";
   return `<article class="boll ${on ? "sel" : ""}"><header><label><input type="checkbox" data-cambia="bolletta" data-i="${i}" ${on ? "checked" : ""}> <b>${esc(v("Partita"))}</b></label>
-    <span class="muted">${quandoHtml(v("Data"))} · ${esc(v("Lega"))}</span><span class="grow"></span><span class="tot">Prob. <b>${v("Prob. %") ? `${fmtN(v("Prob. %"), 0)}%` : "–"}</b></span><span class="tot">Quota <b class="q">${v("Quota") ? fmtN(v("Quota")) : "n.d."}</b></span></header>
+    <span class="muted">${quandoHtml(v("Data"))} · ${esc(v("Lega"))}</span><span class="grow"></span><span class="tot">Prob. <b>${v("Prob. %") ? `${fmtN(v("Prob. %"), 0)}%` : "–"}</b></span><span class="tot">Quota <b class="q">${v("Quota") ? fmtQuota(v("Quota")) : "n.d."}</b></span></header>
     ${dettaglioBolletta(sec, i) || `<p>${esc(v("Pronostico"))}</p>`}</article>`;
 }
 

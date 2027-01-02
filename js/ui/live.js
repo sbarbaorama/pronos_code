@@ -1,6 +1,6 @@
 // Scheda Live: le partite delle scommesse di BankBet (bankbet.json) in diretta. La pagina e' quella di BankBet, copiata uguale in
 // js/bankbet/ (diretta, live, calc, sistema): qui ci sono solo i collegamenti con questa app. Le modifiche si fanno in bankbet/js e si ricopiano.
-import { $, esc, state, repo, fmtN, fmtEuro, vuoto, scheletro } from "./base.js";
+import { $, esc, state, repo, fmtQuota, fmtEuro, vuoto, scheletro } from "./base.js";
 import * as LV from "../bankbet/live.js";
 import { daSeguire, elenco } from "../bankbet/diretta.js";
 import { scommesseDiProva } from "../registro.js";
@@ -24,7 +24,7 @@ function conosciute() {
 
 const attiva = () => state.vista === "live";
 LV.init({
-  esc, money: fmtEuro, fmtOdds: (v) => fmtN(v), getBets: scommesse, orario: (...a) => conosciute().orario(...a), sport: (...a) => conosciute().sport(...a), comp: (...a) => conosciute().comp(...a), contoSeg: () => "", statuses: { half_won: "Mezza vinta", half_lost: "Mezza persa", cashout: "Cashout" },
+  esc, money: fmtEuro, fmtOdds: fmtQuota, getBets: scommesse, orario: (...a) => conosciute().orario(...a), sport: (...a) => conosciute().sport(...a), comp: (...a) => conosciute().comp(...a), contoSeg: () => "", statuses: { half_won: "Mezza vinta", half_lost: "Mezza persa", cashout: "Cashout" },
   chiusura: "Qui niente viene salvato: le scommesse e i loro esiti stanno in BankBet, le giocate di prova in Masaniello.",
   leggiFile: async (nome) => (repo().ready ? (await repo().getJson(nome))?.data ?? null : undefined),
   isActive: attiva, rerender: () => renderLive(),

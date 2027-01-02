@@ -1,9 +1,9 @@
 // Crea bolletta, scheda «Sistema»: quattro modi di scegliere (Escono insieme, Con copertura, Probabile + quota alta, Da zero) e il riepilogo dei conti.
 // Sul telefono ogni partita e' una scheda; sugli schermi piu' larghi e' una riga di tabella, con i dettagli che si aprono sotto.
-import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, quandoHtml, vuoto, scheletro, telefono, fmtN, fmtEuro, plur } from "./base.js";
+import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, quandoHtml, vuoto, scheletro, telefono, fmtN, fmtQuota, fmtEuro, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
-import { num } from "../slip.js";
+import { num, arrotondaQuota } from "../slip.js";
 import { contiMulti } from "../multiesiti.js";
 import { buildUrl, sistemaParams } from "../bankbet.js";
 import { apriBankbet } from "../apri.js";
@@ -76,7 +76,7 @@ const scrivi = (s) => { if (st.modo === "zero") st.zero = s; else st.scelte = s;
 const quotaMia = (m, id) => st.quote[m.ref]?.[id] ?? null;
 const quota = (m, id) => quotaMia(m, id) ?? m.es[id].q;
 const stimata = (m, id) => /^[MT]/.test(id) && !quotaMia(m, id); // multi esiti e multigol: Bet365 non da' la quota
-const quotaTesto = (m, id) => { const q = quota(m, id); return q ? `${stimata(m, id) ? "≈" : ""}${fmtN(q)}` : "–"; };
+const quotaTesto = (m, id) => { const q = quota(m, id); return q ? `${stimata(m, id) ? "≈" : ""}${fmtQuota(q)}` : "–"; };
 const gambe = (s = scelte()) => partite.filter((m) => s[m.ref]?.ids.length).map((m) => { const ids = tuttiGliIds(m, s[m.ref]); return { m, ids, quote: ids.map((id) => quota(m, id)) }; });
 
 export const pct = (p) => (p === null ? "–" : p <= 0 ? "mai" : p > 0.995 && p < 1 - 1e-9 ? "oltre 99%" : p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.01 ? `${fmtN(p * 100, 1)}%` : `1 su ${Math.round(1 / p).toLocaleString("it-IT")}`);
@@ -117,7 +117,7 @@ const htmlAiuti = (m, scelta) => (["copertura", "zero"].includes(st.modo) ? html
 function htmlQuote(m, ids) {
   const manca = ids.some((id) => !quota(m, id));
   return `<details class="si-det" data-g="q|${esc(m.ref)}" ${manca ? "open" : ""}><summary>Scrivi le quote di Sisal</summary>${manca ? '<div class="giallo">Manca una quota: senza, gli incassi non si possono calcolare.</div>' : ""}
-    <div class="si-quote">${ids.map((id) => `<label>${punti(nomeEsito(m, id))}<input inputmode="decimal" autocomplete="off" data-cambia="sis-quota" data-ref="${esc(m.ref)}" data-id="${esc(id)}" value="${quotaMia(m, id) ? fmtN(quotaMia(m, id)) : ""}" placeholder="${m.es[id].q ? quotaTesto(m, id) : "quota"}"></label>`).join("")}</div></details>`;
+    <div class="si-quote">${ids.map((id) => `<label>${punti(nomeEsito(m, id))}<input inputmode="decimal" autocomplete="off" data-cambia="sis-quota" data-ref="${esc(m.ref)}" data-id="${esc(id)}" value="${quotaMia(m, id) ? fmtQuota(quotaMia(m, id)) : ""}" placeholder="${m.es[id].q ? quotaTesto(m, id) : "quota"}"></label>`).join("")}</div></details>`;
 }
 function htmlMercati(m, ids) {
   const b = (id) => `<button type="button" class="${ids.includes(id) ? "on" : ""}" aria-pressed="${ids.includes(id)}" data-az="sis-esito" data-ref="${esc(m.ref)}" data-id="${esc(id)}">${punti(nomeEsito(m, id))}<small>${Math.round(m.es[id].p * 100)}% · ${quotaTesto(m, id)}</small></button>`;
@@ -415,7 +415,7 @@ cambi["sis-partita"] = (d, el) => {
 cambi["sis-quota"] = (d, el) => {
   const q = num(el.value), { [d.id]: _, ...resto } = st.quote[d.ref] || {};
   if (el.value.trim() && !(q > 1)) toast("La quota deve essere un numero maggiore di 1");
-  st.quote = { ...st.quote, [d.ref]: q > 1 ? { ...resto, [d.id]: Math.round(q * 100) / 100 } : resto };
+  st.quote = { ...st.quote, [d.ref]: q > 1 ? { ...resto, [d.id]: arrotondaQuota(q) } : resto };
   ridisegna();
 };
 usaIn.sistema = (v) => { st.cent = v; salva(); };

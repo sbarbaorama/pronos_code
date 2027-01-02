@@ -18,7 +18,7 @@ const doc = { quote_ts: inizio - 3600, anno: 2026, partite: [p], archivio: { rig
 
 test("tennis: le tre scelte hanno il formato delle altre, la quota c'è solo per chi vince", () => {
   const s = scelteDi(p);
-  assert.deepEqual(s.map((r) => [r.mercato, r.selezione, r.prob, r.quota]), [["Testa a testa", "Coco Gauff", 84.1, 1.13], ["Totale set", "Under 2.5 set", 71, null], ["Totale game", "Over 18.5 game", 60, null]]);
+  assert.deepEqual(s.map((r) => [r.mercato, r.selezione, r.prob, r.quota]), [["Testa a testa", "Coco Gauff", 84.1, 1.133], ["Totale set", "Under 2.5 set", 71, null], ["Totale game", "Over 18.5 game", 60, null]]);
   assert.deepEqual([s[0].quando, s[0].lega], ["2027-01-02 18:30", "United Cup"]);
   assert.equal(scelteDi({ ...p, tot: null }).length, 1);
 });
@@ -34,7 +34,7 @@ test("tennis: si giocano solo le partite non iniziate e con quote fresche", () =
 test("tennis: una multipla con un altro sport arriva a BankBet con lo sport di ogni gamba e la quota da scrivere a 0", () => {
   const legs = [...scelteDi(p).slice(0, 1), scelteDi({ ...p, gioca: g("Maria Sakkari", 30) })[1]].map(gambaDa), q = slipParams([...legs, { e: "Inter - Lecce", m: "1X2", s: "1", o: 1.3, sp: "Calcio" }]);
   assert.equal(q.sport, "Misto");
-  assert.deepEqual(JSON.parse(q.legs).map((l) => [l.sp, l.s, l.o]), [["Tennis", "Coco Gauff", 1.13], ["Tennis", "Under 2.5 set", 0], ["Calcio", "1", 1.3]]);
+  assert.deepEqual(JSON.parse(q.legs).map((l) => [l.sp, l.s, l.o]), [["Tennis", "Coco Gauff", 1.133], ["Tennis", "Under 2.5 set", 0], ["Calcio", "1", 1.3]]);
   assert.equal(slipParams(legs.slice(0, 1)).sport, "Tennis");
 });
 

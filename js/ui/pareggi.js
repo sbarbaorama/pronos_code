@@ -1,9 +1,9 @@
 // Crea bolletta, scheda «Pareggi»: le partite con la X piu' probabile, giocate a gruppi di 2, 3, 4 o 5. A sinistra le partite e le colonne, a
 // destra i conti e l'invio a BankBet, dove diventano una scommessa sola.
-import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, plur } from "./base.js";
+import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, fmtQuota, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
-import { num } from "../slip.js";
+import { num, arrotondaQuota } from "../slip.js";
 import { MIN_BOLLETTA } from "../girevole.js";
 import { buildUrl, pareggiParams } from "../bankbet.js";
 import { apriBankbet } from "../apri.js";
@@ -53,8 +53,8 @@ const ora = (m) => `<time title="${esc(nomeGiorno(m.giorno))}">${giornoAttivo() 
 const perc = (p) => `${Math.round(p * 100)}%`;
 const riga = (m) => `<div class="pa-r">${spunta(m, true)}${ora(m)}<div class="gi-n">${linkPartita(m.ref, m.partita)}<small>${esc(nomeLega(m.lega))}</small></div>
     <span class="pa-a"><small>1</small>${perc(m.es[1].p)}</span><span class="pa-x${adattaX(m) ? "" : " bassa"}"><small>X</small>${perc(pX(m))}</span><span class="pa-a"><small>2</small>${perc(m.es[2].p)}</span>
-    <label class="pa-q"><small>Quota X</small><input inputmode="decimal" autocomplete="off" data-cambia="par-quota" data-ref="${esc(m.ref)}" value="${mia(m) ? fmtN(mia(m)) : ""}" placeholder="${fmtN(m.es.X.q)}" aria-label="${esc(`Quota X di Sisal, ${m.partita}`)}"></label></div>`;
-const altra = (m) => `<label class="gi-al">${spunta(m, false)}${ora(m)}<span class="tronca"><b>${esc(m.partita)}</b> <small>${esc(nomeLega(m.lega))}</small></span><span class="${adattaX(m) ? "" : "muted"}">X ${perc(pX(m))} · ${fmtN(m.es.X.q)}</span></label>`;
+    <label class="pa-q"><small>Quota X</small><input inputmode="decimal" autocomplete="off" data-cambia="par-quota" data-ref="${esc(m.ref)}" value="${mia(m) ? fmtQuota(mia(m)) : ""}" placeholder="${fmtQuota(m.es.X.q)}" aria-label="${esc(`Quota X di Sisal, ${m.partita}`)}"></label></div>`;
+const altra = (m) => `<label class="gi-al">${spunta(m, false)}${ora(m)}<span class="tronca"><b>${esc(m.partita)}</b> <small>${esc(nomeLega(m.lega))}</small></span><span class="${adattaX(m) ? "" : "muted"}">X ${perc(pX(m))} · ${fmtQuota(m.es.X.q)}</span></label>`;
 function htmlAltre() {
   const q = cerca.trim().toLowerCase(), dentro = new Set(giocate().map((m) => m.ref));
   const l = delGiorno().filter((m) => !dentro.has(m.ref) && (!q || `${m.partita} ${m.lega}`.toLowerCase().includes(q)));
@@ -65,7 +65,7 @@ function htmlColonne() {
   const g = gambe(), k = perColonna(g.length), l = contiPareggi(g, st.euro, k).colonne;
   if (!l.length) return "";
   const una = (c, n) => { const q = c.reduce((a, i) => a * g[i].quota, 1), p = c.reduce((a, i) => a * pX(g[i].m), 1);
-    return `<div class="pa-c"><span class="pa-n">${n + 1}</span><span class="pa-d">${c.map((i) => `<span>${esc(g[i].m.partita)}</span>`).join("")}</span><span class="pa-v"><b>${euro(q * st.euro)}</b><small>quota ${fmtN(q)} · ${pct(p)}</small></span></div>`; };
+    return `<div class="pa-c"><span class="pa-n">${n + 1}</span><span class="pa-d">${c.map((i) => `<span>${esc(g[i].m.partita)}</span>`).join("")}</span><span class="pa-v"><b>${euro(q * st.euro)}</b><small>quota ${fmtQuota(q)} · ${pct(p)}</small></span></div>`; };
   return `<div class="gi-tb pa-co"><div class="gi-tt"><b>Le colonne: ${l.length}</b>${l.length > POCHE ? `<button type="button" aria-expanded="${tutte}" data-az="par-tutte">${tutte ? "Mostra meno" : "Mostra tutte"}</button>` : ""}</div>${(tutte ? l : l.slice(0, POCHE)).map(una).join("")}</div>`;
 }
 export function htmlRiepilogoPareggi() {
@@ -143,7 +143,7 @@ const dopo = () => { salva(); setTimeout(() => ridisegna(document.activeElement)
 cambi["par-quota"] = (d, el) => {
   const q = num(el.value), { [d.ref]: _, ...resto } = st.quote;
   if (el.value.trim() && !(q > 1)) toast("La quota deve essere un numero maggiore di 1");
-  st.quote = q > 1 ? { ...resto, [d.ref]: Math.round(q * 100) / 100 } : resto;
+  st.quote = q > 1 ? { ...resto, [d.ref]: arrotondaQuota(q) } : resto;
   dopo();
 };
 usaIn.pareggi = (v) => { st.euro = v; salva(); };

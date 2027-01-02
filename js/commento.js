@@ -1,6 +1,7 @@
 // Commento di una partita, nella sua scheda: poche frasi scritte dai dati che l'app ha gia' (classifiche, probabilita', meteo) e dalla sezione
 // "forma" della VM (ultime partite, precedenti, assenti, marcatori: betting_max/core/forma.py), la spiegazione di che cosa vogliono dire
 // (js/analisi.js) e un consiglio. Ogni numero viene dai dati; quello che non c'e' non si scrive. Non cambia i pronostici.
+import { scriviQuota } from "./slip.js";
 import { parole } from "./abbina.js";
 import { consigli } from "./strategia.js";
 import { inProva } from "./tipi.js";
@@ -259,7 +260,7 @@ export function nomeScelta(r) {
   return m === "totale punti" ? `${s} punti` : s;
 }
 
-const q2 = (x) => x.toFixed(2).replace(".", ",");
+const q2 = scriviQuota;
 // La quota giusta per quella probabilita' (nel rimborso se pari la probabilita' e' gia' senza i pareggi), arrotondata per eccesso.
 const giusta = (r) => Math.ceil(10000 / r.prob - 1e-9) / 100;
 function sullaQuota(r) {
