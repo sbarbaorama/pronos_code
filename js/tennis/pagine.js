@@ -88,9 +88,9 @@ function confronto(p, anno) {
 function scala(p) {
   const l = p.tot?.game ?? [];
   if (l.length < 2) return "";
-  const m = l.reduce((a, x, i) => (Math.abs(x[1] - .5) < Math.abs(l[a][1] - .5) ? i : a), 0), da = Math.max(0, Math.min(l.length - 6, m - 3)), s = p.tot.set ?? [];
+  const s = p.tot.set ?? [];
   const una = ([n, q], t) => `<div style="--h:${(q * 100).toFixed(0)}%"><small>più di ${C.decimale(n)}${t}</small><b>${C.perc(q)}</b></div>`;
-  return `<section><h2>Quanti game, quanti set</h2><div class="scala">${l.slice(da, da + 6).map((x) => una(x, "")).join("")}</div>${s.length ? `<div class="scala set">${s.map((x) => una(x, " set")).join("")}</div>` : ""}</section>`;
+  return `<section><h2>Quanti game, quanti set</h2><div class="scala">${C.seiLinee(l).map((x) => una(x, "")).join("")}</div>${s.length ? `<div class="scala set">${s.map((x) => una(x, " set")).join("")}</div>` : ""}</section>`;
 }
 
 function superfici(p, anno) {
@@ -131,9 +131,13 @@ ${scelte}<p class="decidi">A quota ${C.quota(q)} servono ${C.servono(q)} vittori
 const OLTRE = [["Game nella partita", "g", [18, 20, 22, 24]], ["Ace", "a", [2, 5, 8, 11]], ["Doppi falli", "d", [1, 3, 5]], ["Break fatti", "b", [1, 2, 3, 4]], ["Tie-break", "t", [0, 1]]];
 const oltre = (r) => `<div class="t-largo"><h3>Oltre la soglia</h3><div class="oltre">${OLTRE.map(([t, k, l]) => `<div><strong>${t}</strong>${l.map((n) => `<span style="--p:${r[k + n] ?? 0}%"><small>più di ${n},5</small><b>${r[k + n] == null ? nd : `${r[k + n]}%`}</b></span>`).join("")}</div>`).join("")}</div><p class="aiuto">Quante volte su 100, nelle partite al meglio dei 3 set.</p></div>`;
 
+// Il mese si legge passando il mouse, toccando o con le frecce: leggiStoria in js/ui/tennis.js.
 function storia(s) {
-  const L = 300, A = 84, g = C.gradini(s, L, A);
-  return `<section><h2>Classifica dal ${g.anni[0]}</h2><svg class="storia" viewBox="${g.max > 999 ? -42 : -34} -8 ${L + (g.max > 999 ? 50 : 42)} ${A + 30}" role="img" aria-label="Posizione in classifica dal ${g.anni[0]}: adesso ${g.ultimo}°, la peggiore ${g.max}°"><path class="gr" d="M0 0H${L}M0 ${A}H${L}"/><text x="-7" y="4" text-anchor="end">1°</text><text x="-7" y="${A + 4}" text-anchor="end">${g.max}°</text>${g.anni.map((a, i) => `<text x="${((i + .5) * L) / g.anni.length}" y="${A + 18}" text-anchor="middle">${a}</text>`).join("")}<path class="li" d="${g.d}"/></svg></section>`;
+  const g = C.storico(s), [m, v] = g.punti.at(-1);
+  return `<section><h2>Classifica dal ${g.anni[0]}</h2><div class="storia" tabindex="0" role="slider" aria-label="Posizione in classifica mese per mese, la migliore ${g.migliore}°, la peggiore ${g.peggiore}°" aria-valuemin="${g.punti[0][0]}" aria-valuemax="${m}" aria-valuenow="${m}" aria-valuetext="${v}°" data-punti="${JSON.stringify(g.punti.map(([a, b, c]) => [a, b, c ? 1 : 0]))}" data-mesi="${g.mesi}" data-inizio="${g.inizio}" data-fondo="${g.tacche.at(-1)[0]}">
+    <div class="st-y" aria-hidden="true">${g.tacche.map(([p, y]) => `<span style="top:${y.toFixed(2)}%">${p}°</span>`).join("")}</div>
+    <div class="st-area"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="gr" d="${g.tacche.map(([, y]) => `M0 ${y.toFixed(2)}H100`).join("")}"/><path class="an" d="${g.anni.slice(1).map((_, i) => `M${((100 * (i + 1)) / g.anni.length).toFixed(2)} 0V100`).join("")}"/><path class="li" d="${g.d}"/></svg><i class="st-filo" hidden></i><i class="st-punto" hidden></i><output class="st-etichetta" hidden></output></div>
+    <div class="st-x" aria-hidden="true">${g.anni.map((a) => `<span>${a}</span>`).join("")}</div></div><p class="aiuto">Passa il mouse sul grafico, o toccalo, per leggere la posizione di ogni mese.</p></section>`;
 }
 
 const mossa = (g) => { const d = g.prec && g.uff ? g.prec - g.uff : 0; return d ? `<small>${d > 0 ? "sale" : "scende"} di ${Math.abs(d)}</small>` : ""; };
@@ -157,7 +161,7 @@ export function scheda(g, tour, { d, tutti, anni, anno, periodo, sup, prossima, 
   const finali = d?.finali?.length ? tabellina(`Finali nel ${anno}`, ultime(d.finali)) : "";
   const C12 = C.voci(d?.num, "12") , cifra = (i, v, t, sotto = "") => `<div>${ico(i)}<b>${v}</b><small>${t}</small>${sotto}</div>`, mano = { L: "Sinistra", R: "Destra" }[g.mano];
   const fl = C.bandiera(g.naz);
-  return `<h1 class="sr">${esc(g.nome)}</h1><section class="testa-g ${sup}" style="--l:${lungo(g.nome)}">${ritratto(tour, g)}<div class="tx"><h2>${esc(g.nome)}</h2><div class="dati-g">${fl ? `<span>${bandiera(g.naz)}${esc(fl.paese)}</span>` : ""}${g.eta ? `<span>${ico("torta")}${g.eta} anni</span>` : ""}${g.alt ? `<span>${ico("metro")}${g.alt} cm</span>` : ""}${mano ? `<span>${ico("tennis")}${mano}</span>` : ""}</div></div><span class="tour">${immagine(`loghi/${tour.toLowerCase()}.svg`, tour)}</span></section>
+  return `<h1 class="sr">${esc(g.nome)}</h1><section class="testa-g ${sup}" style="--l:${lungo(g.nome)}">${ritratto(tour, g)}<div class="tx"><h2>${esc(g.nome)}</h2><div class="dati-g">${fl ? `<span>${bandiera(g.naz)}${esc(fl.paese)}</span>` : ""}${g.eta ? `<span>${ico("c-torta")}${g.eta} anni</span>` : ""}${g.alt ? `<span>${ico("c-metro")}${g.alt} cm</span>` : ""}${mano ? `<span>${ico("c-racchetta")}${mano}</span>` : ""}</div></div><span class="tour">${immagine(`loghi/${tour.toLowerCase()}.svg`, tour)}</span></section>
 <div class="sei">${cifra("classifiche", g.pos ? `${g.pos}°` : nd, `${tour} ufficiale${g.punti ? `, ${C.migliaia(g.punti)} punti` : ""}`, `${g.nota ? `<small>stimata, ultima nota il ${gm(g.nota)}</small>` : ""}${mossa(g)}`)}${cifra("forza", g.mod ? `${g.mod}°` : nd, `per il modello${g.forza ? `, forza ${C.migliaia(g.forza)}` : ""}`)}${best ? cifra("storia", `${g.uff ? Math.min(g.uff, best[0]) : best[0]}°`, `la migliore, ${g.uff < best[0] ? "adesso" : fMese.format(Date.UTC(Math.floor(best[1] / 100), (best[1] % 100) - 1, 15))}`) : ""}${C12 ? cifra("trofeo", C12.tit, C12.tit === 1 ? "titolo in 12 mesi" : "titoli in 12 mesi") + cifra("tennis", vp(C12.v, C12.p), "vinte e perse in 12 mesi") : ""}${d?.serie ? cifra("lampo", Math.abs(d.serie), `${d.serie > 0 ? (d.serie === 1 ? "vittoria" : "vittorie") : d.serie === -1 ? "sconfitta" : "sconfitte"} di fila`) : ""}</div>
 <div class="t-foglio">${prossima ? `<button type="button" class="prossima" data-az="tn-partita" data-id="${esc(prossima.id)}"><img src="img/pallone-tennis.webp" alt="" width="30" height="30"><span><b>Gioca ${corto(prossima.inizio)}</b>contro ${esc(lui.nome)}, ${C.perc(vince ? prossima.p : 1 - prossima.p)} per il modello</span>${ico("giu")}</button>` : ""}${dettagli}
 <div class="gri"><div>${tabellina("Ultime partite", ultime(d?.ultime ?? g.ultime), "Nessuna partita nell'archivio.")}${rivali}</div><div>${strisce}${finali}${d?.storia ? storia(d.storia) : ""}</div></div>${autore ? `<p class="aiuto">Foto elaborata da <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(autore.replace(/ /g, "_"))}" target="_blank" rel="noopener">Wikimedia Commons</a>, con autore e licenza.</p>` : ""}</div>`;

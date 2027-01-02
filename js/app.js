@@ -41,7 +41,7 @@ import { caricaPiani, inAttesa } from "./masaniello.js";
 import { FILE_BANKBET } from "./cassa.js";
 import { daBankbet } from "./registro.js";
 import { FILE_TENNIS, conTennis } from "./tennis.js";
-import { scelteTennis, chiudiPagine, dimenticaTennis, partiteTennis } from "./ui/tennis.js";
+import { scelteTennis, lineeTennis, chiudiPagine, dimenticaTennis, partiteTennis } from "./ui/tennis.js";
 
 const VISTE = { oggi: renderOggi, live: renderLive, sezione: renderSezione, costruttore: renderCostruttore, masaniello: renderMasaniello, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
 const STRUMENTI = [["oggi", "oggi", "Oggi"], ["live", "live", "Live"], ["costruttore", "crea", "Crea bolletta"], ["masaniello", "masaniello", "Masaniello"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
@@ -75,7 +75,7 @@ function ricalcola() {
   state.poolTutto = annota(buildPool(state.sections, state.class.mappa, extra, state.aliasEff, state.dati));
   for (const r of state.poolTutto) r.pref = inPreferiti(state.pref, r);
   state.indice = new Map(state.poolTutto.map((r) => [chiaveScelta(r), r]));
-  for (const r of scelteTennis()) state.indice.set(chiaveScelta(r), r); // per la multipla; nei consigli il tennis, in prova, non entra
+  for (const r of [...lineeTennis(), ...scelteTennis()]) state.indice.set(chiaveScelta(r), r); // per la multipla; nei consigli il tennis, in prova, non entra
   state.partiteTutte = partite(state.poolTutto);
   state.nInCorso = state.partiteTutte.filter((p) => giocaOra(p.quando, adesso)).length;
   // filtro per campionato: sezioni, scelte e partite solo dei campionati scelti (lo Storico e le classifiche no)
@@ -112,7 +112,7 @@ let delCompleto = { doc: null, finite: "", indice: new Map() };
 function tuttiGliEsiti() {
   const finite = state.live?.finite || "";
   if (delCompleto.doc !== state.storico || delCompleto.finite !== finite) delCompleto = { doc: state.storico, finite, indice: indiceEsiti(conLive(state.storico, state.live)) };
-  return new Map([...delCompleto.indice, ...indiceEsiti(conTennis(conLive(state.pron, state.live), state.tennis))]);
+  return new Map([...delCompleto.indice, ...indiceEsiti(conTennis(conLive(state.pron, state.live), state.tennis, { linee: true }))]);
 }
 
 // I loghi cambiano di rado: si rileggono dal repository una volta al giorno, dopo aver mostrato il resto.

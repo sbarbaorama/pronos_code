@@ -121,11 +121,19 @@ export function numeri(p, anno, ora) {
   return { pro: pro.slice(0, 4), contro: contro.slice(0, 4) };
 }
 
-// Classifica mese per mese -> spezzata a gradini, con i mesi senza partite che tengono la posizione di prima.
-export function gradini([primo, serie], largo, alto) {
-  const inizio = Math.floor(primo / 100), m0 = (primo % 100) - 1, mesi = m0 + serie.length, anni = Math.ceil(mesi / 12);
-  const max = Math.max(2, ...serie.filter(Boolean)), x = (i) => (i / (anni * 12)) * largo, y = (v) => ((v - 1) / (max - 1)) * alto;
-  let d = "", ultimo;
-  serie.forEach((v, i) => { if (v) { d += d ? `H${x(m0 + i).toFixed(1)}V${y(v).toFixed(1)}` : `M${x(m0 + i).toFixed(1)} ${y(v).toFixed(1)}`; ultimo = v; } });
-  return { d: `${d}H${x(mesi).toFixed(1)}`, max, ultimo, anni: Array.from({ length: anni }, (_, i) => inizio + i) };
+// Classifica mese per mese per il grafico, in percentuale del riquadro. punti = [mese dall'inizio, posizione, nota in quel mese?]: i mesi senza
+// partite tengono la posizione di prima. tacche = le posizioni scritte a lato, da 1 alla prima oltre la peggiore.
+export function storico([primo, serie]) {
+  const inizio = Math.floor(primo / 100), m0 = (primo % 100) - 1, anni = Math.ceil((m0 + serie.length) / 12), note = serie.filter(Boolean), peggiore = Math.max(...note);
+  const passo = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((x) => peggiore / x <= 6) ?? 1000, tacche = [1];
+  while (tacche.at(-1) < Math.max(2, peggiore)) tacche.push(passo === 1 ? tacche.at(-1) + 1 : (Math.floor(tacche.at(-1) / passo) + 1) * passo);
+  const x = (m) => (100 * m) / (anni * 12), y = (v) => (100 * (v - 1)) / (tacche.at(-1) - 1), punti = [];
+  let ora = null, d = "";
+  serie.forEach((v, i) => { ora = v || ora; if (ora) { punti.push([m0 + i, ora, Boolean(v)]); d += `${d ? "H" : "M"}${x(m0 + i).toFixed(2)}${d ? "V" : " "}${y(ora).toFixed(2)}`; } });
+  return { d: `${d}H${x(m0 + serie.length).toFixed(2)}`, tacche: tacche.map((v) => [v, y(v)]), punti, mesi: anni * 12, inizio, anni: Array.from({ length: anni }, (_, i) => inizio + i), migliore: Math.min(...note), peggiore, ultimo: ora };
+}
+// Le sei linee dei game intorno a quella equilibrata.
+export function seiLinee(l) {
+  const m = l.reduce((a, x, i) => (Math.abs(x[1] - .5) < Math.abs(l[a][1] - .5) ? i : a), 0), da = Math.max(0, Math.min(l.length - 6, m - 3));
+  return l.slice(da, da + 6);
 }
