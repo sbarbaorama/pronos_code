@@ -75,9 +75,12 @@ function generica(leghe, sport, q) {
     return { n: righe.length, html: t.html, nota: `Casa, fuori e le altre colonne: sul computer o nella scheda di una partita.${aggiornata(scelte)}` };
   }
   const parziale = sport === "volley" && righe.some((x) => x.r[x.cols.indexOf("Casa")] === "" && x.r[x.cols.indexOf("G")] !== "");
+  // campionati da 2 punti a vittoria e 1 a sconfitta (Volley League greca femminile)
+  const cifra = (x, c) => Number(x.r[x.cols.indexOf(c)]);
+  const dueUno = sport === "volley" && righe.length > 0 && righe.every((x) => cifra(x, "G") >= 5 && cifra(x, "Pt") === 2 * cifra(x, "V") + cifra(x, "P"));
   const nota = (sport === "basket" ? "Calcolata dai risultati della regular season. Casa e Fuori sono vinte-perse; PF, PS e Diff sono medie a partita. Forma: ultima partita a destra."
     : parziale ? "Classifica della fonte: le mancano delle partite, quindi set, casa e fuori («–») non si possono calcolare. Forma: ultima partita a destra."
-    : "Calcolata dai risultati. Punti: 3 per 3-0 e 3-1, 2 per 3-2, 1 per la sconfitta al quinto set. Casa e Fuori sono vinte-perse. Forma: ultima partita a destra.") + aggiornata(scelte);
+    : `Calcolata dai risultati. Punti: ${dueUno ? "2 per la vittoria e 1 per la sconfitta" : "3 per 3-0 e 3-1, 2 per 3-2, 1 per la sconfitta al quinto set"}. Casa e Fuori sono vinte-perse. Forma: ultima partita a destra.`) + aggiornata(scelte);
   return { n: righe.length, html: `${larghezze(colonne, q)}<thead>${head}</thead><tbody>${body}</tbody>`, nota };
 }
 
