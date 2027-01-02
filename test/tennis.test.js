@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { scelteDi, lineeDi, esitiLinee, daGiocare, progettoTennis, conTennis } from "../js/tennis.js";
 import { torneoDi } from "../js/tennis/tornei.js";
-import { graduatoria, commento, meglioDi, storico } from "../js/tennis/calc.js";
+import { graduatoria, commento, meglioDi, storico, tinta } from "../js/tennis/calc.js";
 import { partita, scheda } from "../js/tennis/pagine.js";
 import { archivio, perTipologia, inFila } from "../js/archivio.js";
 import { indiceEsiti, esitoGamba } from "../js/storico.js";
@@ -100,4 +100,8 @@ test("tennis: il grafico della classifica ha la scala delle posizioni e tiene qu
   assert.deepEqual([g.migliore, g.peggiore, g.ultimo, g.mesi, g.anni], [3, 27, 3, 12, [2022]]);
   assert.deepEqual(storico([202201, [1, 1]]).tacche.map(([v]) => v), [1, 2]);
   assert.ok(storico([202201, [480, 37]]).tacche.at(-1)[0] >= 480);
+});
+
+test("tennis: il colore della percentuale cambia alle soglie, sul numero che si legge", () => {
+  assert.deepEqual([.1, .344, .345, .45, .55, .645, .9].map(tinta), ["t1", "t1", "t2", "t3", "t4", "t5", "t5"]);
 });
