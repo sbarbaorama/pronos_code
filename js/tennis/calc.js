@@ -132,6 +132,8 @@ export function storico([primo, serie]) {
   serie.forEach((v, i) => { ora = v || ora; if (ora) { punti.push([m0 + i, ora, Boolean(v)]); d += `${d ? "H" : "M"}${x(m0 + i).toFixed(2)}${d ? "V" : " "}${y(ora).toFixed(2)}`; } });
   return { d: `${d}H${x(m0 + serie.length).toFixed(2)}`, tacche: tacche.map((v) => [v, y(v)]), punti, mesi: anni * 12, inizio, anni: Array.from({ length: anni }, (_, i) => inizio + i), migliore: Math.min(...note), peggiore, ultimo: ora };
 }
+// Il colore di una percentuale, dal rosso al verde: t1 sotto il 35%, poi t2, t3, t4, t5 dal 65% in su. Conta il numero arrotondato che si legge.
+export const tinta = (p) => `t${1 + [35, 45, 55, 65].filter((x) => Math.round(p * 100) >= x).length}`;
 // Le sei linee dei game intorno a quella equilibrata.
 export function seiLinee(l) {
   const m = l.reduce((a, x, i) => (Math.abs(x[1] - .5) < Math.abs(l[a][1] - .5) ? i : a), 0), da = Math.max(0, Math.min(l.length - 6, m - 3));
