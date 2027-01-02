@@ -47,6 +47,8 @@ const SPORT_ICO = { Calcio: "calcio", Basket: "basket", Pallavolo: "volley", Ten
 // Icona dello sport, con il nome dello sport come etichetta; accetta sia "Calcio" sia "calcio".
 export const ICONE = Object.fromEntries([...Object.entries(SPORT_ICO), ["calcio", "calcio"], ["basket", "basket"], ["volley", "volley"], ["tennis", "tennis"], ["misto", "misto"]]
   .map(([k, n]) => [k, ico(n, { calcio: "Calcio", basket: "Basket", volley: "Pallavolo", tennis: "Tennis", misto: "Misto" }[n])]));
+// Larghezze fisse delle colonne di una tabella (null = prende lo spazio che resta): cosi' non cambiano da una classifica all'altra.
+export const colonneFisse = (px) => `<colgroup>${px.map((w) => (w ? `<col style="width:${w}px">` : "<col>")).join("")}</colgroup>`;
 export const telefono = () => matchMedia("(max-width:700px)").matches;
 
 // --- numeri e date -----------------------------------------------------------------------------
