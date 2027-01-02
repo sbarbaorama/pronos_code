@@ -3,7 +3,7 @@ import { $, esc, ico, load, save, state, repo, nuovoRepo, azioni, cambi, scrittu
 import { buildSections, nascondiFinite, soloDaGiocare, soloIniziate, inCorso as giocaOra, statoDati, leghePartite, nomeLega } from "./model.js";
 import { buildPool, chiaveScelta } from "./builder.js";
 import { annota, partite } from "./consenso.js";
-import { parseClassifiche, parseClassificheGen, aggiungiPosizioni, squadreSenzaPosizione } from "./classifiche.js";
+import { parseClassifiche, parseClassificheGen, nomiCambiati, aggiungiPosizioni, squadreSenzaPosizione } from "./classifiche.js";
 import { abbinaTutte } from "./abbina.js";
 import { decoraLeghe, indicePaesi, legaClassifica } from "./bandiere.js";
 import { tuttePartite } from "./tutte.js";
@@ -67,9 +67,10 @@ function ricalcola() {
   state.class2 = { basket: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_basket")), volley: parseClassificheGen(state.grezze.find((s) => s.id === "classifiche_volley")) };
   extra.basket = state.class2.basket.mappa; extra.volley = state.class2.volley.mappa;
   // pallavolo: le squadre senza posizione si abbinano da sole quando e' sicuro; gli abbinamenti fatti a mano vincono sempre
-  const mancanti = squadreSenzaPosizione(state.grezze, state.class.mappa, extra, state.alias).filter((x) => x.sport === "volley");
+  const nomi = nomiCambiati(state.grezze.find((s) => s.id === "classifiche_volley"));
+  const mancanti = squadreSenzaPosizione(state.grezze, state.class.mappa, extra, new Map([...nomi, ...state.alias])).filter((x) => x.sport === "volley");
   state.abbAuto = abbinaTutte(mancanti, state.class2.volley.leghe, new Set(state.scartati));
-  state.aliasEff = new Map([...state.abbAuto.sicuri, ...state.alias]);
+  state.aliasEff = new Map([...nomi, ...state.abbAuto.sicuri, ...state.alias]);
   state.sections = state.grezze.map((s) => (s.id.startsWith("classifiche") ? s : aggiungiPosizioni(s, state.class.mappa, extra, state.aliasEff)));
   state.dati = parseDati(state.grezze.find((s) => s.id === "calcio_dati"));
   state.poolTutto = annota(buildPool(state.sections, state.class.mappa, extra, state.aliasEff, state.dati));

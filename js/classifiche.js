@@ -1,6 +1,6 @@
 // Classifiche dei campionati (sezione "classifiche" del feed) e posizioni da affiancare ai pronostici.
 
-import { trovaAlias, norm as normA, pulisciLega, SPORT, competizione, traGironi } from "./alias.js";
+import { chiaveAlias, trovaAlias, norm as normA, pulisciLega, SPORT, competizione, traGironi } from "./alias.js";
 
 const n = (v) => { const x = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(x) && String(v ?? "").trim() !== "" ? x : 0; };
 const norm = normA;
@@ -173,6 +173,12 @@ export function parseClassificheGen(sec) {
   }
   for (const k of dubbie) mappa.delete(k);
   return { leghe, mappa };
+}
+
+// Nomi cambiati dalla fonte a campionato in corso ("A1" -> "Volley League", "Foinikas Syroy" -> "Foinikas Syros"): la VM
+// riconosce le squadre dall'id e pubblica le coppie nome nuovo -> nome in classifica. Map(chiave alias -> {lega, squadra}).
+export function nomiCambiati(sec) {
+  return new Map((sec?.nomi || []).map(([lega, squadra, l, s]) => [chiaveAlias(sec.sport, lega, squadra), { lega: l, squadra: s }]));
 }
 
 // Campionati in ordine alfabetico di nazione (senza nazione in fondo), poi di nome; l'array originale non cambia.

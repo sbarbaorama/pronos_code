@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseClassifiche, tabella, posizioni, aggiungiPosizioni, rigaSquadraGen } from "../js/classifiche.js";
+import { parseClassifiche, tabella, posizioni, aggiungiPosizioni, rigaSquadraGen, nomiCambiati } from "../js/classifiche.js";
 
 const COL = ["Paese", "Lega", "Pos", "Squadra", "Pt", "G", "V", "N", "P", "GF", "GS", "DR",
   "Casa G", "Casa V", "Casa N", "Casa P", "Casa GF", "Casa GS", "Fuori G", "Fuori V", "Fuori N", "Fuori P", "Fuori GF", "Fuori GS", "Forma"];
@@ -167,4 +167,15 @@ test("campionato rinominato: il ripiego sul nome della squadra porta al campiona
   assert.deepEqual(p("🇵🇱 TAURON Liga (PL)", "Projekt Warszawa", "VK Rzeszów Resovia"), [4, 5]);
   assert.deepEqual(p("🇵🇱 TAURON Liga (PL)", "Solo Coppa", "Projekt Warszawa"), [null, 4]);
   assert.deepEqual(p("Europe: Champions League", "Projekt Warszawa", "X"), [1, null]);
+});
+
+test("nomi cambiati dalla fonte: la VM dice quale riga della classifica e' (A1 greca -> Volley League)", () => {
+  // caso vero del 2/1/2027: "Foinikas Syros" e' scritto "Foinikas Syroy" in classifica, e il campionato "A1"
+  const sec = { sport: "volley", colonne: ["Paese", "Lega", "Pos", "Squadra"], righe: [["Greece", "A1", "10", "Foinikas Syroy"], ["Greece", "A1", "11", "PAOK"]],
+    nomi: [["Volley League", "Foinikas Syros", "A1", "Foinikas Syroy"], ["Volley League", "PAOK", "A1", "PAOK"]] };
+  const { leghe, mappa } = parseClassificheGen(sec), p = (alias) => posizioniSquadre("volley", new Map(), { volley: mappa }, "🇬🇷 Volley League (GR)", "PAOK", "Foinikas Syros", alias);
+  assert.deepEqual(p(new Map()), [11, null]);
+  assert.deepEqual(p(nomiCambiati(sec)), [11, 10]);
+  assert.equal(rigaSquadraGen(leghe, "volley", "Volley League (GR)", "Foinikas Syros", nomiCambiati(sec)).riga[0], "10");
+  assert.equal(nomiCambiati({ righe: [] }).size, 0); // VM non ancora aggiornata
 });
