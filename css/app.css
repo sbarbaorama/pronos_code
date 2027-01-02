@@ -409,7 +409,8 @@ tr.riga-dett .numeri{margin-bottom:6px}
 .filtro-on{padding:3px 10px;border-radius:3px;background:var(--velo);font-size:12px}
 
 /* classifiche */
-table.classifica{width:auto;min-width:100%}
+table.classifica{table-layout:fixed;min-width:920px}table.classifica:has(tr.sub){min-width:1040px}
+.classifica td.cl-sq,.classifica td.cl-l{white-space:normal;overflow-wrap:anywhere}.classifica td.cl-l,.classifica th.cl-l{display:table-cell}
 .classifica th{padding:6px 8px}.classifica td{padding:5px 8px;white-space:nowrap}
 .classifica .cl-n{text-align:center;font-variant-numeric:tabular-nums}
 .cl-sq,td.pt{font-weight:700}.cl-l{color:var(--muted)}
@@ -560,14 +561,15 @@ dialog.pieno iframe{flex:1;border:1px solid var(--line);border-radius:3px;backgr
 #cla-corpo>.s:first-child{padding-right:44px}
 #cla-titolo{font:800 22px/1.05 var(--testo);letter-spacing:-.02em;font-stretch:110%;margin-top:-8px;padding-bottom:6px;border-bottom:3px solid var(--filo)}
 #cla-titolo small{font:600 13px var(--stretto);color:var(--muted);text-transform:none;letter-spacing:0}
-.cla-tab td{padding:5px 7px}.cla-tab td.sq{font-weight:600;white-space:nowrap}.cla-tab td.pt{font-weight:800}
+.cla-tab{table-layout:fixed}.cla-tab td,.cla-tab th{padding:5px 3px}.cla-tab th{text-align:center}.cla-tab td{text-align:center}.cla-tab td.sq,.cla-tab th:nth-child(2){text-align:left}.cla-tab td.sq{font-weight:600;overflow-wrap:anywhere;line-height:1.2}
+#dlg-classifica{width:min(800px,96vw)}.cla-tab td.pt{font-weight:800}
 .cla-tab tr.evid td{background:var(--alt);box-shadow:inset 0 -1px 0 var(--filo),inset 0 1px 0 var(--filo)}.cla-tab tr.evid td.sq{font-weight:800}
 .cla-tab .forma-box{white-space:nowrap}
 .tutte-tab td.due{max-width:165px}.tutte-tab td.due small{display:block;overflow:hidden;text-overflow:ellipsis;max-width:210px}
 .tutte-tab td.xg small{white-space:normal;max-width:78px;margin-left:auto}
 .numeri .xg b{white-space:nowrap}.numeri .xg b small{display:block;font:500 12px var(--testo);color:var(--muted);white-space:normal}.numeri .xg b .in{display:inline;margin:0;color:var(--muted)}
 .tutte-cl .cl-l .pos-n{font-size:12.5px}
-@media (max-width:700px){.cla-tab td.sq{white-space:normal;min-width:120px;line-height:1.2}}
+@media (max-width:700px){.cla-tab{min-width:520px}}
 .pron-t>span{min-width:0}.tutte-tab .pron-t small{overflow-wrap:anywhere}
 .chip-coppe{align-self:center;white-space:nowrap}.chip-coppe small{opacity:.75;margin-left:2px}
 .chips-ou{margin:0 0 10px}.chips-ou small{opacity:.75;margin-left:2px}
@@ -593,7 +595,7 @@ td.pt{display:table-cell}
 .cl-logo{display:flex;align-items:center;gap:8px;--m:24px}.cl-logo>span{min-width:0}
 .classifica td.cl-sq small{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
 .cl-ftel{display:block;margin-top:3px}.cl-ftel .f{min-width:16px;min-height:16px;line-height:16px;font-size:11px}
-@media (max-width:700px){.classifica{font-size:13px}.classifica td,.classifica th{padding:5px 5px}.classifica td.cl-sq{white-space:normal;overflow-wrap:anywhere}}
+@media (max-width:700px){table.classifica,table.classifica:has(tr.sub){font-size:13px;min-width:0}.classifica td,.classifica th{padding:5px 5px}.classifica td.cl-sq{white-space:normal;overflow-wrap:anywhere}}
 @media (max-width:700px){.rendimento{font-size:12.5px}.rendimento td,.rendimento th{padding:6px 5px}.rendimento td.forte{overflow-wrap:anywhere;min-width:70px}}
 .q-calc .calc{font:700 11px var(--stretto);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;margin-left:3px;padding:0 3px;border:1px solid var(--line);border-radius:3px;vertical-align:1px;color:var(--muted)}
 /* scheda "Tutte le partite" sul telefono: il nome della squadra accanto a classifica e cifre 1 / 2 */

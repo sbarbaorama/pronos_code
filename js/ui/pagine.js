@@ -1,5 +1,5 @@
 // Pagina Oggi, Storico e scheda della partita.
-import { $, esc, ico, reg, inMultipla, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, quandoHtml, quandoLive, clsV, plur, ICONE, quotaOEqua, chipInCorso, bolliniHtml, fiducia } from "./base.js";
+import { $, esc, ico, reg, inMultipla, state, save, load, azioni, cambi, disegna, scarica, cardScelta, tabellaConsigli, nomeLega, segni, spunta, linkPartita, vuoto, scheletro, fmtN, fmtPct, fmtV, fmtEuro, fmtQuando, quandoHtml, quandoLive, clsV, plur, ICONE, quotaOEqua, chipInCorso, bolliniHtml, fiducia, telefono, colonneFisse } from "./base.js";
 import { statoDati, formatCell, nomeGiorno, legaDi } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
 import { csvExcel, FONTI_SENZA_STORICO } from "../builder.js";
@@ -124,11 +124,15 @@ cambi["oggi-n"] = (d, el) => { state.oggiN = { ...state.oggiN, [d.k]: Number(el.
 let aperta = null;
 // Classifica completa in un popup sopra la scheda: chiudendolo si torna alla partita.
 let legheAperte = [];
+// Larghezze fisse: tutta la tabella, forma compresa, sta nel popup. Sul telefono la forma va sotto il nome.
+const LARGHE_CLA = { Pos: 38, Squadra: null, "Set V": 46, "Set P": 46, Casa: 46, Fuori: 46, PF: 50, PS: 50, Diff: 46, "% V": 46, Gol: 54, Forma: 128 };
 function tabellaLega({ lega, sport }, evidenzia) {
+  const tel = telefono();
   const calcio = sport === "calcio";
   // i punti subito dopo il nome, cosi' sul telefono si vedono senza scorrere
   const cols = calcio ? ["Pos", "Squadra", "Pt", "G", "V", "N", "P", "Gol", "Diff", "Forma"]
     : ["Pos", "Squadra", ...lega.colonne.filter((c) => c === "Pt"), ...lega.colonne.filter((c) => !["Pos", "Squadra", "Pt"].includes(c))];
+  if (tel) cols.splice(cols.indexOf("Forma"), 1);
   const cella = (r, c) => {
     if (calcio) return { Pos: r.pos, Squadra: r.squadra, G: r.g, V: r.v, N: r.n, P: r.p, Gol: `${r.gf}:${r.gs}`, Diff: r.gf - r.gs > 0 ? `+${r.gf - r.gs}` : r.gf - r.gs, Pt: r.pt, Forma: r.forma }[c];
     return r[lega.colonne.indexOf(c)];
@@ -138,10 +142,10 @@ function tabellaLega({ lega, sport }, evidenzia) {
     const v = cella(r, c) ?? "";
     if (c === "Forma") return `<td>${formaHtml(v)}</td>`;
     if (c === "Pos") return `<td class="num"><b class="pos-n">${esc(v)}</b></td>`;
-    if (c === "Squadra") return `<td class="sq">${nomeConLogo(sport, v, lega.lega)}</td>`;
-    return `<td class="${num(c) ? "num" : ""}${c === "Pt" ? " pt" : ""}">${esc(v)}</td>`;
+    if (c === "Squadra") return `<td class="sq">${nomeConLogo(sport, v, lega.lega)}${tel ? `<span class="cl-ftel">${formaHtml(cella(r, "Forma"))}</span>` : ""}</td>`;
+    return `<td class="${num(c) ? "num" : ""}${c === "Pt" ? " pt" : ""}">${v === "" ? "–" : esc(v)}</td>`;
   };
-  return `<div class="tabella-box"><table class="griglia cla-tab"><thead><tr>${cols.map((c) => `<th class="${num(c) ? "num" : ""}">${esc(c)}</th>`).join("")}</tr></thead>
+  return `<div class="tabella-box"><table class="griglia cla-tab">${colonneFisse(cols.map((c) => (c in LARGHE_CLA ? LARGHE_CLA[c] : 34)))}<thead><tr>${cols.map((c) => `<th class="${num(c) ? "num" : ""}">${esc(c)}</th>`).join("")}</tr></thead>
     <tbody>${lega.righe.map((r) => `<tr class="${evidenzia.includes(r) ? "evid" : ""}">${cols.map((c) => td(r, c)).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function apriClassifica(i) {
@@ -245,7 +249,7 @@ export function renderPartita() {
   const sq = (t) => {
     const c = rigaClassifica(p, t), f = formatCell("Form", c?.forma || "").text;
     // una riga per ogni dato: nome, posizione, casa/fuori, ultime 5 (niente si accavalla anche con nomi lunghi o testo grande)
-    return `<div class="squadra-box"><h4>${logoSquadra(p.sport, t, p.lega)}<span>${esc(t)}</span> ${stella("squadre", t)}</h4>${c ? `<div class="sq-pos"><b class="pos-n ${c.pos <= 4 ? "alta" : ""}">${c.pos}ª</b> <span>${esc(c.testo)}</span></div><div class="s">Casa ${esc(c.casa)} · Fuori ${esc(c.fuori)}</div>${f ? `<div class="sq-forma"><span class="s">Ultime ${f.length}</span><span class="forma-box">${[...f].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span></div>` : ""}` : '<div class="s">Classifica non disponibile</div>'}</div>`;
+    return `<div class="squadra-box"><h4>${logoSquadra(p.sport, t, p.lega)}<span>${esc(t)}</span> ${stella("squadre", t)}</h4>${c ? `<div class="sq-pos"><b class="pos-n ${c.pos <= 4 ? "alta" : ""}">${c.pos}ª</b> <span>${esc(c.testo)}</span></div>${c.casa ? `<div class="s">Casa ${esc(c.casa)} · Fuori ${esc(c.fuori)}</div>` : ""}${f ? `<div class="sq-forma"><span class="s">Ultime ${f.length}</span><span class="forma-box">${[...f].map((x) => `<span class="f f-${x}">${x}</span>`).join("")}</span></div>` : ""}` : '<div class="s">Classifica non disponibile</div>'}</div>`;
   };
   // le classifiche delle due squadre (una sola se giocano nello stesso campionato)
   legheAperte = [];

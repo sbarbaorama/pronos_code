@@ -1,5 +1,5 @@
 // Classifiche di calcio, NBA e pallavolo, e abbinamento a mano delle squadre non trovate.
-import { $, esc, state, save, repo, azioni, cambi, warn, toast, disegna, plur, vuoto, scheletro, telefono, nomeLega } from "./base.js";
+import { $, esc, state, save, repo, azioni, cambi, warn, toast, disegna, plur, vuoto, scheletro, telefono, nomeLega, colonneFisse } from "./base.js";
 import { tabella, squadreSenzaPosizione, ordinaLeghe } from "../classifiche.js";
 import { salvaAlias, chiaveAlias, norm, pulisciLega } from "../alias.js";
 import { messaggioErrore } from "../repo.js";
@@ -17,8 +17,9 @@ const formaBox = (v) => `<span class="forma-box">${[...String(v).toUpperCase().r
 const forma = (v) => `<td class="cl-f">${formaBox(v)}</td>`;
 // Sul telefono una tabella corta che sta nello schermo: Pos, Squadra (con campionato e forma sotto) e poche cifre.
 const squadraTel = (sport, nome, campionato, lega, f) => `<td class="cl-sq">${nomeApriLogo(sport, nome, campionato, `${lega ? `<small>${esc(lega)}</small>` : ""}${f ? `<span class="cl-ftel">${formaBox(f)}</span>` : ""}`)}</td>`;
+const LARGHE_TEL = { Pos: 40, "V-N-P": 58, "V-P": 48, "% V": 50, DR: 40 };
 function compatta(intest, righe) {
-  return { html: `<thead><tr>${intest.map(([t, c]) => `<th class="${c}">${esc(t)}</th>`).join("")}</tr></thead><tbody>${righe.join("")}</tbody>` };
+  return { html: `${colonneFisse(intest.map(([t]) => (t === "Squadra" ? null : LARGHE_TEL[t] || 34)))}<thead><tr>${intest.map(([t, c]) => `<th class="${c}">${esc(t)}</th>`).join("")}</tr></thead><tbody>${righe.join("")}</tbody>` };
 }
 // I menu a tendina usano il font del sistema: su Windows le bandiere diventerebbero due lettere, li' restano senza.
 const bandiereNeiMenu = !/Windows/i.test(globalThis.navigator?.userAgent || "");
@@ -31,6 +32,10 @@ const aggiornata = (leghe) => {
   const a = leghe.map((l) => l.aggiornata).filter(Boolean).sort()[0];
   return a ? ` Dati aggiornati il ${a.slice(8, 10)}/${a.slice(5, 7)}${state.feed?.generato && a < String(state.feed.generato).slice(0, 10) ? " (il campionato non gioca nei prossimi giorni: è l'ultima nota)" : ""}.` : "";
 };
+
+// Larghezze delle colonne sul computer, uguali per tutti i campionati dello stesso sport.
+const LARGHE = { Pos: 40, Squadra: null, Forma: 140, "Set V": 72, "Set P": 72, Casa: 72, Fuori: 72, PF: 68, PS: 68, Diff: 68, "% V": 68 };
+const larghezze = (colonne, q, base = 56) => colonneFisse(colonne.flatMap((c) => [c in LARGHE ? LARGHE[c] : base, ...(q && c === "Squadra" ? [190] : [])]));
 
 function calcio(leghe, q) {
   const { vista } = state.cl, base = vista === "tutto" ? "totale" : vista;
@@ -51,14 +56,15 @@ function calcio(leghe, q) {
     ? `<tr><th rowspan="2" class="cl-n">Pos</th><th rowspan="2" class="cl-sq">Squadra</th>${lega(' rowspan="2"')}<th rowspan="2" class="cl-n">Pt</th><th rowspan="2" class="cl-n">DR</th>${["Totale", "Casa", "Fuori"].map((x) => `<th colspan="6" class="grp-t">${x}</th>`).join("")}<th rowspan="2" class="cl-f">Forma</th></tr><tr class="sub">${sub}${sub}${sub}</tr>`
     : `<tr><th class="cl-n">Pos</th><th class="cl-sq">Squadra</th>${lega("")}<th class="cl-n">Pt</th>${sub}<th class="cl-n">DR</th><th class="cl-f">Forma</th></tr>`;
   const body = righe.map((r) => `<tr>${prime(r)}${vista === "tutto" ? `<td class="cl-n">${sgn(r.dr)}</td>${blocco(tot(r))}${blocco(r.casa)}${blocco(r.fuori)}` : `${blocco(tot(r))}<td class="cl-n">${sgn(r.dr)}</td>`}${forma(r.forma)}</tr>`).join("");
-  return { n: righe.length, html: `<thead>${head}</thead><tbody>${body}</tbody>`, nota: notaBase };
+  const col = larghezze(["Pos", "Squadra", ...(vista === "tutto" ? Array(20).fill("") : Array(8).fill("")), "Forma"], q, vista === "tutto" ? 34 : 56);
+  return { n: righe.length, html: `${col}<thead>${head}</thead><tbody>${body}</tbody>`, nota: notaBase };
 }
 
 function generica(leghe, sport, q) {
   const scelte = q ? leghe : leghe.filter((l) => l.id === state.cl[`cl_${sport}`]), colonne = leghe[0].colonne;
   const classe = (c) => (c === "Squadra" ? "cl-sq" : c === "Forma" ? "cl-f" : "cl-n");
   const righe = scelte.flatMap((l) => { const si = l.colonne.indexOf("Squadra"); return l.righe.filter((r) => !q || String(r[si]).toLowerCase().includes(q) || l.lega.toLowerCase().includes(q)).map((r) => ({ lega: legaClassifica(l), campionato: l.lega, r, cols: l.colonne, n: l.righe.length })); });
-  const cella = (c, v, n, campionato) => (c === "Forma" ? forma(v) : c === "Squadra" ? `<td class="cl-sq">${nomeApriLogo(sport, v, campionato)}</td>` : `<td class="${classe(c)}${c === "Pos" ? ` cl-pos${zona(Number(v), n)}` : ""}">${esc(v)}</td>`);
+  const cella = (c, v, n, campionato) => (c === "Forma" ? forma(v) : c === "Squadra" ? `<td class="cl-sq">${nomeApriLogo(sport, v, campionato)}</td>` : `<td class="${classe(c)}${c === "Pos" ? ` cl-pos${zona(Number(v), n)}` : ""}">${v === "" ? "–" : esc(v)}</td>`);
   const head = `<tr>${colonne.map((c) => `<th class="${classe(c)}">${esc(c)}</th>${q && c === "Squadra" ? '<th class="cl-l">Lega</th>' : ""}`).join("")}</tr>`;
   const body = righe.map(({ lega, campionato, r, cols, n }) => `<tr>${cols.map((c, i) => cella(c, r[i], n, campionato) + (q && c === "Squadra" ? `<td class="cl-l">${esc(lega)}</td>` : "")).join("")}</tr>`).join("");
   if (telefono()) {
@@ -68,9 +74,11 @@ function generica(leghe, sport, q) {
       righe.map((x) => `<tr><td class="cl-n cl-pos${zona(Number(g(x, "Pos")), x.n)}">${esc(g(x, "Pos"))}</td>${squadraTel(sport, g(x, "Squadra"), x.campionato, q ? x.lega : "", g(x, "Forma"))}${cifre.map(([c, f]) => `<td class="cl-n${c === "Pt" ? " pt" : ""}">${esc(f(x))}</td>`).join("")}</tr>`));
     return { n: righe.length, html: t.html, nota: `Casa, fuori e le altre colonne: sul computer o nella scheda di una partita.${aggiornata(scelte)}` };
   }
+  const parziale = sport === "volley" && righe.some((x) => x.r[x.cols.indexOf("Casa")] === "" && x.r[x.cols.indexOf("G")] !== "");
   const nota = (sport === "basket" ? "Calcolata dai risultati della regular season. Casa e Fuori sono vinte-perse; PF, PS e Diff sono medie a partita. Forma: ultima partita a destra."
+    : parziale ? "Classifica della fonte: le mancano delle partite, quindi set, casa e fuori («–») non si possono calcolare. Forma: ultima partita a destra."
     : "Calcolata dai risultati. Punti: 3 per 3-0 e 3-1, 2 per 3-2, 1 per la sconfitta al quinto set. Casa e Fuori sono vinte-perse. Forma: ultima partita a destra.") + aggiornata(scelte);
-  return { n: righe.length, html: `<thead>${head}</thead><tbody>${body}</tbody>`, nota };
+  return { n: righe.length, html: `${larghezze(colonne, q)}<thead>${head}</thead><tbody>${body}</tbody>`, nota };
 }
 
 export function renderClassifiche() {
