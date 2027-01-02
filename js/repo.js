@@ -93,6 +93,14 @@ export class Repo {
     return json;
   }
 
+  // Un'immagine del repository; null se non esiste.
+  async getBlob(path) {
+    const r = await this._fetch(`${this._url(path)}?ref=${encodeURIComponent(this.cfg.branch)}`, { headers: { ...this._headers(), Accept: "application/vnd.github.raw+json" } });
+    if (r.status === 404) return null;
+    if (!r.ok) throw errore(r.status, `su ${path}`);
+    return new Blob([await r.arrayBuffer()], { type: { svg: "image/svg+xml", png: "image/png" }[path.split(".").pop()] || "image/webp" });
+  }
+
   // I pronostici senza le migliaia di scelte dei mercati calcolati; se la VM non pubblica ancora il file leggero, quello intero.
   async getPronostici() {
     return await this.getJson("pronostici_leggero.json") ?? await this.getJson("pronostici.json");

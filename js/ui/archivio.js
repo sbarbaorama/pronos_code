@@ -7,8 +7,11 @@ import { conLive } from "../live.js";
 import { messaggioErrore } from "../repo.js";
 import { scriviCache, leggiCache } from "../cache.js";
 import { badgeEsito } from "./multipla.js";
+import { conTennis } from "../tennis.js";
+import { cognome } from "../tennis/calc.js";
+import { bloccoRendimento } from "./tennis.js";
 
-const SPORT = ["Calcio", "Basket", "Pallavolo"], NOMI_SPORT = { Misto: "Bollette miste" };
+const SPORT = ["Calcio", "Basket", "Pallavolo", "Tennis"], NOMI_SPORT = { Misto: "Bollette miste" };
 const PERIODI = [["7", "7 giorni"], ["14", "14 giorni"], ["tutto", "30 giorni"]];
 const ESITI = [["", "Finiti"], ["won", "Centrati"], ["lost", "Sbagliati"], ["aperti", "Da finire"]];
 const PASSO = 100;
@@ -19,7 +22,7 @@ const ricorda = () => save("pronos.archivio", { modo: vista.modo, sport: vista.s
 
 // l'archivio si calcola una volta per ogni file letto (e per ogni giorno: le partite da domani in poi non ci sono)
 // Il calcio di oggi si chiude gia' con i risultati live.
-let fatto = { doc: null, finite: "", oggi: "", arco: "" };
+let fatto = { doc: null, tennis: null, finite: "", oggi: "", arco: "" };
 
 // --- mesi passati: l'indice si legge aprendo l'Archivio, un mese solo quando si sceglie ---------------------
 let mesi = [], indiceDi = null, letto = 0;
@@ -68,10 +71,12 @@ const sceltaArco = () => (mesi.length ? `<select class="ar-arco" data-cambia="ar
 
 function dati() {
   const oggi = isoGiorno(new Date()), finite = state.live?.finite || "";
-  if (fatto.doc !== state.storico || fatto.finite !== finite || fatto.oggi !== oggi || fatto.arco !== vista.arco) {
+  if (fatto.doc !== state.storico || fatto.tennis !== state.tennis || fatto.finite !== finite || fatto.oggi !== oggi || fatto.arco !== vista.arco) {
     const vivo = conLive(state.storico, state.live), doc = vista.arco ? conMesi(vivo, servono(vista.arco).map((m) => file.get(m.mese)?.dati).filter(Boolean), vista.arco === "tutto" ? "" : vista.arco) : vivo;
-    const a = archivio(doc, oggi);
-    fatto = { doc: state.storico, finite, oggi, arco: vista.arco, ...a, fila: inFila(a) };
+    // il tennis ha il suo file, con sei mesi: si unisce dopo, tagliato allo stesso periodo
+    const trenta = new Date(Date.now() - 30 * 864e5), quali = vista.arco ? { mese: vista.arco === "tutto" ? "" : vista.arco } : { da: isoGiorno(trenta) };
+    const a = archivio(conTennis(doc, state.tennis, quali), oggi);
+    fatto = { doc: state.storico, tennis: state.tennis, finite, oggi, arco: vista.arco, ...a, fila: inFila(a) };
   }
   return fatto;
 }
@@ -87,6 +92,7 @@ const breve = (r, p) => {
   if (r.tipo === "Goal/No Goal") s = s === "Goal" ? "Sì" : "No";
   if (["Squadra segna", "Combo", "Rimborso se pari", "Handicap gol"].includes(r.tipo)) s = s.replace(/ (segna|rimborso se pari|vince di 2\+)$/, "").replace("Over ", "O");
   const [casa, osp] = p.partita.split(" - ");
+  if (p.sport === "Tennis") return r.tipo === "Testa a testa" ? cognome(s) : s.replace(/ game$/, "").replace(".", ",");
   if (p.sport !== "Calcio") s = s.replace(casa, "1").replace(osp, "2");
   return s;
 };
@@ -118,12 +124,12 @@ function disegnaPartite(aperto = false) {
   if (!gg.some((g) => g.giorno === vista.giorno)) vista.giorno = giornoIniziale(gg);
   if (!gg.length) vista.giorno = "";
   const i = gg.findIndex((g) => g.giorno === vista.giorno);
-  $("ar-corpo").innerHTML = `<div class="ar-barra"><div class="chips" role="group" aria-label="Sport">${SPORT.map((s) => chip("ar-sport", s, `${ICONE[s]} ${s}`, vista.sport === s)).join("")}</div>
+  $("ar-corpo").innerHTML = `<div class="ar-barra"><div class="chips" role="group" aria-label="Sport">${SPORT.filter((s) => s !== "Tennis" || state.tennis).map((s) => chip("ar-sport", s, `${ICONE[s]} ${s}`, vista.sport === s)).join("")}</div>
       <div class="ar-giorno"><button type="button" class="icona" data-az="ar-giorno" data-v="${esc(gg[i + 1]?.giorno || "")}" ${gg[i + 1] ? "" : "disabled"} aria-label="Giorno precedente">‹</button>
         <select data-cambia="ar-giorno" aria-label="Giorno">${gg.map((g) => `<option value="${g.giorno}"${g.giorno === vista.giorno ? " selected" : ""}>${esc(dataLunga(g.giorno))} (${plur(g.n, "partita", "partite")})</option>`).join("")}</select>
         <button type="button" class="icona" data-az="ar-giorno" data-v="${esc(gg[i - 1]?.giorno || "")}" ${i > 0 ? "" : "disabled"} aria-label="Giorno successivo">›</button></div>${menuColonne(aperto)}
       <input type="search" data-scrivi="ar-cerca" value="${esc(vista.q)}" placeholder="Squadra o campionato, in tutti i giorni" aria-label="Cerca una squadra o un campionato in tutti i giorni"></div>
-    <div id="ar-lista"></div>`;
+    ${vista.sport === "Tennis" ? bloccoRendimento() : ""}<div id="ar-lista"></div>`;
   listaPartite();
 }
 
@@ -143,7 +149,7 @@ function listaPartite() {
     <tbody>${righe.map((p) => { const su = vista.aperte.has(p.k); return `<tr class="${su ? "ar-su" : ""}"><td class="ar-p"><button type="button" class="lk" data-az="ar-apri" data-v="${esc(p.k)}" aria-expanded="${su}">${esc(p.partita)}</button><small>${esc(cerca ? fmtQuando(p.quando) : p.quando.slice(11, 16))} · ${esc(nomeLega(p.lega))}</small></td>
       <td class="num ar-ris">${esc(p.risultato || (p.celle.some((r) => r?.esito === "void") ? "rinv." : "–"))}</td><td class="num ar-n">${suTot(conta(visti(p)))}</td>${cols.map(([, , k]) => cella(p.celle[k], p)).join("")}</tr>${su ? `<tr class="ar-det"><td colspan="${cols.length + 3}">${dettaglio(p)}</td></tr>` : ""}`; }).join("")}</tbody></table></div>
     ${altre(tutte.length, righe.length)}
-    <p class="aiuto">Per ogni tipo vale il pronostico più probabile, quello che l'app mostrava prima della partita. Il segno 1X2 è ricavato dalle tre doppie chance. Un clic sulla partita apre quote, multi esiti e giocate.${vista.sport === "Basket" ? " Nell'handicap i punti si sommano al risultato della squadra: con +9.5 è centrato se vince o perde di 9 al massimo, con −9.5 se vince di almeno 10." : ""}</p>`;
+    <p class="aiuto">Per ogni tipo vale il pronostico più probabile, quello che l'app mostrava prima della partita. ${vista.sport === "Calcio" ? "Il segno 1X2 è ricavato dalle tre doppie chance. " : ""}Un clic sulla partita apre quote, multi esiti e giocate.${vista.sport === "Basket" ? " Nell'handicap i punti si sommano al risultato della squadra: con +9.5 è centrato se vince o perde di 9 al massimo, con −9.5 se vince di almeno 10." : ""}</p>`;
 }
 const altre = (tot, viste) => (tot > viste ? `<button type="button" class="ar-altre" data-az="ar-altre">Mostra altri ${Math.min(PASSO, tot - viste)} di ${tot - viste}</button>` : "");
 
@@ -199,6 +205,7 @@ const cambia = (nuovo) => { Object.assign(vista, { n: PASSO }, nuovo); ricorda()
 azioni["ar-modo"] = (d) => cambia({ modo: d.v, q: "" });
 cambi["ar-arco"] = (d, el) => apriArco(el.value);
 azioni["ar-sport"] = (d) => cambia({ sport: d.v });
+azioni.archivioTennis = () => { Object.assign(vista, { modo: "partita", sport: "Tennis", q: "", giorno: "" }); ricorda(); azioni.vista({ v: "archivio" }); };
 function scegliColonne(l) {
   if (l.length) tolte[vista.sport] = l; else delete tolte[vista.sport];
   save("pronos.archiviocolonne", tolte);

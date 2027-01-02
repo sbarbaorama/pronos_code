@@ -27,7 +27,7 @@ export const state = {
   filSalvati: load("pronos.filtrisalvati", []), colCos: load("pronos.coscolonne", COLONNE_DEFAULT), criterio: load("pronos.criterio", "prob"),
   auto: { obiettivo: "5", gambe: "0", probMin: "65", valoreMin: "", soloFiltrate: false, evitaContrasti: true, ...load("pronos.auto", {}) }, proposte: null,
   pref: { squadre: [], leghe: [], ...load("pronos.preferiti", {}) }, tipi: load("pronos.tipi", {}), oggiN: load("pronos.oggi", {}), scartati: load("pronos.autoNo", []), aliasEff: new Map(),
-  legs: load("pronos.multipla", []), puntata: load("pronos.puntata", ""), salvate: [], masaniello: [], cassa: null, scheda: "multipla", creaModo: load("pronos.creaModo", "multipla"),
+  legs: load("pronos.multipla", []), puntata: load("pronos.puntata", ""), salvate: [], masaniello: [], cassa: null, tennis: null, scheda: "multipla", creaModo: load("pronos.creaModo", "multipla"),
   menuStretto: load("pronos.menuStretto", false),
   sort: {}, hidden: load("pronos.colonne", {}), requests: load("pronos.richieste", []), periodo: load("pronos.periodo", "30"),
 };
@@ -43,10 +43,10 @@ export const disegna = { tutto() {}, multipla() {}, vista() {} };
 
 // Icone disegnate (sprite in index.html). Con un'etichetta l'icona ha un nome per i lettori di schermo, altrimenti e' decorativa.
 export const ico = (nome, etichetta = "") => `<svg class="ico ico-${nome}"${etichetta ? ` role="img" aria-label="${esc(etichetta)}"` : ' aria-hidden="true"'}><use href="#i-${nome}"/></svg>`;
-const SPORT_ICO = { Calcio: "calcio", Basket: "basket", Pallavolo: "volley", Misto: "misto" };
+const SPORT_ICO = { Calcio: "calcio", Basket: "basket", Pallavolo: "volley", Tennis: "tennis", Misto: "misto" };
 // Icona dello sport, con il nome dello sport come etichetta; accetta sia "Calcio" sia "calcio".
-export const ICONE = Object.fromEntries([...Object.entries(SPORT_ICO), ["calcio", "calcio"], ["basket", "basket"], ["volley", "volley"], ["misto", "misto"]]
-  .map(([k, n]) => [k, ico(n, { calcio: "Calcio", basket: "Basket", volley: "Pallavolo", misto: "Misto" }[n])]));
+export const ICONE = Object.fromEntries([...Object.entries(SPORT_ICO), ["calcio", "calcio"], ["basket", "basket"], ["volley", "volley"], ["tennis", "tennis"], ["misto", "misto"]]
+  .map(([k, n]) => [k, ico(n, { calcio: "Calcio", basket: "Basket", volley: "Pallavolo", tennis: "Tennis", misto: "Misto" }[n])]));
 export const telefono = () => matchMedia("(max-width:700px)").matches;
 
 // --- numeri e date -----------------------------------------------------------------------------

@@ -238,7 +238,7 @@ azioni["salvata-elimina"] = async (d) => {
 };
 cambi.esito = (d, el) => scrivi(() => segnaEsito(repo(), d.id, Number(d.i), el.value), "Esito aggiornato", "Esito non salvato");
 cambi.gamba = (d) => {
-  const r = state.reg.get(d.k);
+  const r = state.reg.get(d.k) || state.indice.get(d.k); // dopo un ricalcolo senza ridisegno reg e' vuoto
   if (!r) return;
   const prima = state.legs.length;
   state.legs = toggleLeg(state.legs, gambaDa(r));
