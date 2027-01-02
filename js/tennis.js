@@ -1,5 +1,5 @@
 // Il tennis nell'app: i file che la VM scrive nella cartella tennis/ tradotti nelle scelte della multipla e nei pronostici dell'archivio.
-import { quotaOra, giocabili, ordina, seiLinee } from "./tennis/calc.js";
+import { quotaOra, giocabili, ordina } from "./tennis/calc.js";
 import { torneoDi } from "./tennis/tornei.js";
 
 export const FILE_TENNIS = "tennis/pronostici.json";
@@ -22,8 +22,8 @@ export function scelteDi(p) {
 }
 // Tutte le linee che si possono giocare su set o game, da un lato («o» over, «u» under).
 export function lineeDi(p, che, lato) {
-  const una = fabbrica(p), l = p.tot?.[che] ?? [];
-  return (che === "game" ? seiLinee(l) : l).map(([n, q]) => ({ ...una(che, totale(che, [n, lato]), lato === "o" ? q : 1 - q), linea: n }));
+  const una = fabbrica(p);
+  return (p.tot?.[che] ?? []).map(([n, q]) => ({ ...una(che, totale(che, [n, lato]), lato === "o" ? q : 1 - q), linea: n }));
 }
 export const daGiocare = (doc, adesso = new Date(), tour = "") => ordina(giocabili(doc, secondi(adesso), tour), "ora");
 

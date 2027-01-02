@@ -84,13 +84,13 @@ function confronto(p, anno) {
   return `${commento(p, anno)}${scala(p)}<div class="gri"><section><h2>A confronto</h2><table class="conf"><tbody>${dati}</tbody></table></section>${serv ? `<section><h2>Servizio e risposta nel ${anno}</h2><div class="spec">${serv}</div>${set ? `<h3>Set e game</h3><div class="spec">${set}</div>` : ""}</section>` : ""}</div>`;
 }
 
-// «Piu' di» per sei linee intorno a quella equilibrata.
+// «Piu' di» per tutte le linee.
 function scala(p) {
   const l = p.tot?.game ?? [];
   if (l.length < 2) return "";
   const s = p.tot.set ?? [];
   const una = ([n, q], t) => `<div class="${C.tinta(q)}" style="--h:${(q * 100).toFixed(0)}%"><small>più di ${C.decimale(n)}${t}</small><b>${C.perc(q)}</b></div>`;
-  return `<section><h2>Quanti game, quanti set</h2><div class="scala">${C.seiLinee(l).map((x) => una(x, "")).join("")}</div>${s.length ? `<div class="scala set">${s.map((x) => una(x, " set")).join("")}</div>` : ""}</section>`;
+  return `<section><h2>Quanti game, quanti set</h2><div class="scala">${l.map((x) => una(x, "")).join("")}</div>${s.length ? `<div class="scala set">${s.map((x) => una(x, " set")).join("")}</div>` : ""}</section>`;
 }
 
 function superfici(p, anno) {

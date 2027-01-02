@@ -10,8 +10,8 @@ import { messaggioErrore } from "../repo.js";
 import { scriviCache, leggiCache } from "../cache.js";
 
 // pila: le pagine aperte sopra la sezione, l'ultima e' quella che si vede: {t: "partita", id} o {t: "tennista", tour, nome}
-const t = { elenco: null, schede: {}, errori: {}, pila: [], cerca: "", colonna: null, scheda: "confronto", periodo: null, conta: null, sup: "T", lato: "o", ...load("pronos.tennis", { tour: "", circuito: "ATP", classifica: "uff", ordine: "ora" }) };
-const RICORDA = ["tour", "circuito", "classifica", "ordine", "lato"];
+const t = { elenco: null, schede: {}, errori: {}, pila: [], cerca: "", colonna: null, scheda: "confronto", periodo: null, conta: null, sup: "T", ...load("pronos.tennis", { tour: "", circuito: "ATP", classifica: "uff", ordine: "ora" }) };
+const RICORDA = ["tour", "circuito", "classifica", "ordine"];
 const PARTITE = "tennis_partite", TENNISTI = "tennis_tennisti", TOTALI = { tennis_set: "set", tennis_game: "game" };
 export const eTennis = (id) => String(id).startsWith("tennis_");
 export const partiteTennis = () => daGiocare(state.tennis);
@@ -68,12 +68,16 @@ function renderTotali(che) {
   const doc = state.tennis, q = state.q.trim().toLowerCase(), scelta = (p) => scelteDi(p).find((r) => r.che === che);
   const tutte = daGiocare(doc, new Date(), t.tour).filter((p) => p.tot?.[che]?.length), lista = C.ordina(tutte, "ora").filter((p) => q.length < 2 || `${p.gioca.nome} ${p.contro.nome} ${p.torneo}`.toLowerCase().includes(q));
   if (t.ordine === "prob") lista.sort((a, b) => (scelta(b)?.prob ?? 0) - (scelta(a)?.prob ?? 0));
-  const testa = `<div class="intestazione"><h2>Over / under ${che}</h2><span class="conteggio">quote del ${ore(doc.quote_ts)}</span><span class="grow"></span>${scelte("Lato", "lato", [["o", "Over"], ["u", "Under"]])}${scelte("Circuito", "tour", [["", "Tutti"], ["ATP", "ATP"], ["WTA", "WTA"]])}${scelte("Ordine", "ordine", [["ora", "Per orario"], ["prob", "Più probabili"]])}</div>`;
+  const testa = `<div class="intestazione"><h2>Over / under ${che}</h2><span class="conteggio">quote del ${ore(doc.quote_ts)}</span><span class="grow"></span>${scelte("Circuito", "tour", [["", "Tutti"], ["ATP", "ATP"], ["WTA", "WTA"]])}${scelte("Ordine", "ordine", [["ora", "Per orario"], ["prob", "Più probabili"]])}</div>`;
   if (!tutte.length) return testa + (vecchie() ? sospesi() : vuoto("Nessuna partita in programma con queste linee."));
-  const casella = (r) => `<label class="linea ${C.tinta(r.prob / 100)}" style="--h:${Math.round(r.prob)}%">${spunta(r)}<small>${t.lato === "o" ? "Over" : "Under"} ${C.decimale(r.linea)}</small><b>${fmtPct(r.prob)}</b><small>${quotaOEqua(r)}</small></label>`;
-  const consiglio = (r) => (r ? `<label class="consiglio">${spunta(r)}<span><small>Il modello consiglia</small><b>${esc(testoScelta(r))}</b><small>${fmtPct(r.prob)}, ${quotaOEqua(r)}</small></span></label>` : '<p class="consiglio aiuto">Il consiglio esce al prossimo giro della VM.</p>');
+  // una colonna per linea, over sopra e under sotto; nei set una riga sola. Sul telefono una riga per linea
+  const casella = (r, c) => { const su = c?.selezione === r.selezione; return `<label class="linea ${C.tinta(r.prob / 100)}${su ? " scelta" : ""}" style="--h:${Math.round(r.prob)}%">${che === "set" ? `<small>${esc(testoScelta(r))}</small>` : ""}<span>${spunta(r)}<b>${fmtPct(r.prob)}</b></span><small>≈${fmtN(100 / r.prob)}</small>${su ? '<em>consigliato</em>' : ""}</label>`; };
+  const griglia = (p, c) => { const o = lineeDi(p, che, "o"), u = lineeDi(p, che, "u");
+    return che === "set" ? `<div class="linee-t">${o.map((r, i) => casella(r, c) + casella(u[i], c)).join("")}</div>`
+      : `<div class="matrice" style="--n:${o.length}"><i></i><i>Over</i><i>Under</i>${o.map((r, i) => `<strong>${C.decimale(r.linea)}</strong>${casella(r, c)}${casella(u[i], c)}`).join("")}</div>`; };
+  const consiglio = (r) => `<p class="consiglio">${r ? `<small>Il modello consiglia</small><b>${esc(testoScelta(r))}</b><small>${fmtPct(r.prob)}</small>` : "<small>Il consiglio esce al prossimo giro della VM.</small>"}</p>`;
   return `${testa}<p class="aiuto">Spunta la linea che vuoi mettere nella multipla. La quota del bookmaker non arriva: con ≈ c'è la quota giusta calcolata, quella vera la scrivi nella multipla.</p>
-    <div class="totali ${che}">${lista.map((p) => `<article><div class="pt">${volti(p)}<div class="pt-t">${apri(p, `${esc(p.gioca.nome)} - ${esc(p.contro.nome)}`)}<small>${targa(p.torneo, p.tour, p.sup)} ${corto(p.inizio)}</small></div></div>${consiglio(scelta(p))}<div class="linee-t">${lineeDi(p, che, t.lato).map(casella).join("")}</div></article>`).join("") || vuoto("Nessuna partita trovata.")}</div>`;
+    <div class="totali ${che}">${lista.map((p) => { const c = scelta(p); return `<article><div class="pt">${volti(p)}<div class="pt-t">${apri(p, `${esc(p.gioca.nome)} - ${esc(p.contro.nome)}`)}<small>${targa(p.torneo, p.tour, p.sup)} ${corto(p.inizio)}</small></div></div>${che === "game" ? consiglio(c) : ""}${griglia(p, c)}</article>`; }).join("") || vuoto("Nessuna partita trovata.")}</div>`;
 }
 
 const dietro = () => { const u = t.pila.at(-2); return u ? (u.t === "partita" ? "Partita" : u.nome) : { [TENNISTI]: "Tennisti", tennis_set: "Over / under set", tennis_game: "Over / under game" }[state.sec] ?? "Partite"; };

@@ -134,8 +134,3 @@ export function storico([primo, serie]) {
 }
 // Il colore di una percentuale, dal rosso al verde: t1 sotto il 35%, poi t2, t3, t4, t5 dal 65% in su. Conta il numero arrotondato che si legge.
 export const tinta = (p) => `t${1 + [35, 45, 55, 65].filter((x) => Math.round(p * 100) >= x).length}`;
-// Le sei linee dei game intorno a quella equilibrata.
-export function seiLinee(l) {
-  const m = l.reduce((a, x, i) => (Math.abs(x[1] - .5) < Math.abs(l[a][1] - .5) ? i : a), 0), da = Math.max(0, Math.min(l.length - 6, m - 3));
-  return l.slice(da, da + 6);
-}
