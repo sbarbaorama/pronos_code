@@ -1,4 +1,4 @@
-// Conti del tennis, portati qui da tennisbet_app: commento, numeri dei tennisti, classifiche. Senza schermate: si provano con node --test.
+// Conti del tennis: commento, numeri dei tennisti, classifiche. Senza schermate: si provano con node --test.
 import { scriviQuota } from "../slip.js";
 export const VECCHIE = 3 * 3600;     // le quote arrivano ogni ora: oltre, i pronostici si nascondono
 
