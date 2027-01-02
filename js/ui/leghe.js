@@ -1,4 +1,5 @@
 // Filtro per campionato: il foglio con l'elenco dei campionati e la striscia del filtro attivo sopra le pagine.
+import { eTennis } from "./tennis.js";
 import { $, esc, ico, save, state, azioni, cambi, scritture, disegna, plur, nomeLega } from "./base.js";
 import { nomeNudo } from "../leghe.js";
 
@@ -40,7 +41,7 @@ export function renderStriscia() {
   $("b-leghe").classList.toggle("on", n > 0);
   $("b-leghe").setAttribute("aria-label", n ? `Campionati: ${plur(n, "scelto", "scelti")}` : "Campionati: tutti");
   // la striscia si vede solo col filtro attivo (il pulsante e' in alto)
-  box.hidden = !VALE.includes(state.vista);
+  box.hidden = !VALE.includes(state.vista) || (state.vista === "sezione" && eTennis(state.sec)); // il tennis ha i suoi filtri
   box.classList.toggle("vuota", !n);
   if (box.hidden) { box.innerHTML = ""; return; }
   const nomi = state.legheSel.map(nomeNudo).join(", ");

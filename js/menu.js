@@ -12,22 +12,23 @@ const SCHEDA = {
   calcio_corner: ["Corner", "i:campionati", "Altri mercati"], [CARTELLINI]: ["Cartellini", "i:cartellini", "Altri mercati"], [COMBO]: ["Combo e handicap", "1+2", "Altri mercati"],
   tutte_basket: ["Tutte le partite", "i:oggi", "Panoramica"], basket_favorite: ["Favorite", "1-2", "Chi vince"],
   tutte_volley: ["Tutte le partite", "i:oggi", "Panoramica"], [FAVORITE]: ["Favorite convenienti", "€", "Chi vince"], volley_giocate: ["Favorite del giorno", "1-2", "Chi vince"],
+  tennis_partite: ["Partite", "i:oggi", "Pronostici"], tennis_tennisti: ["Tennisti e classifiche", "i:classifiche", "Giocatori"], tennis_rendimento: ["Rendimento", "i:storico", "Come va"],
   bollette: ["Bollette del giorno", "i:crea", "Pronte"], calcio_candidate: ["Calcio", "i:calcio", "Partite candidate"],
   basket_candidate: ["Basket", "i:basket", "Partite candidate"], volley_candidate: ["Pallavolo", "i:volley", "Partite candidate"],
 };
 const ORDINE = Object.keys(SCHEDA);
 export const posSezione = (id) => { const i = ORDINE.indexOf(id); return i < 0 ? 999 : i; };
 
-export const SPORT_MENU = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["misto", "Bollette"]];
+export const SPORT_MENU = [["calcio", "Calcio"], ["basket", "Basket"], ["volley", "Pallavolo"], ["tennis", "Tennis"], ["misto", "Bollette"]];
 // Dove sta una sezione nel menu: le partite candidate per le bollette stanno con le bollette, non con il loro sport.
 export const sportMenu = (s) => (/_candidate$/.test(s.id) ? "misto" : s.sport);
 
 // Titolo senza lo sport davanti ("Pallavolo: favorite del giorno" -> "Favorite del giorno"), per le sezioni che non sono in SCHEDA.
 const titolo = (s) => s.titolo.replace(/^(Basket|Pallavolo|Calcio): /, "").replace(/\bpiu'/g, "più").replace(/^./, (c) => c.toUpperCase());
-export const voceMenu = (s) => { const [nome, sigla, gruppo] = SCHEDA[s.id] || [titolo(s), "i:pronostici", "Altre"]; return { id: s.id, nome, sigla, gruppo, n: s.righe.length }; };
+export const voceMenu = (s) => { const [nome, sigla, gruppo] = SCHEDA[s.id] || [titolo(s), "i:pronostici", "Altre"]; return { id: s.id, nome, sigla, gruppo, n: s.conta ?? s.righe.length }; };
 
 // Le voci di uno sport a gruppi; quelle senza pronostici vanno insieme in «vuote», tranne quella aperta.
 export function menuSport(sezioni, sport, aperta = "") {
-  const voci = sezioni.filter((s) => sportMenu(s) === sport).map(voceMenu), piene = voci.filter((v) => v.n || v.id === aperta);
-  return { gruppi: [...new Set(piene.map((v) => v.gruppo))].map((nome) => ({ nome, voci: piene.filter((v) => v.gruppo === nome) })), vuote: voci.filter((v) => !v.n && v.id !== aperta) };
+  const voci = sezioni.filter((s) => sportMenu(s) === sport).map(voceMenu), piene = voci.filter((v) => v.n !== 0 || v.id === aperta);
+  return { gruppi: [...new Set(piene.map((v) => v.gruppo))].map((nome) => ({ nome, voci: piene.filter((v) => v.gruppo === nome) })), vuote: voci.filter((v) => v.n === 0 && v.id !== aperta) };
 }

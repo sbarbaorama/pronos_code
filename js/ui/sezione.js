@@ -16,6 +16,7 @@ import { badgeEsito, inviaRichiesta } from "./multipla.js";
 import { renderTutte, chiaveTutte } from "./tutte.js";
 import { METEO, renderMeteo } from "./meteo.js";
 import { linkArbitro } from "./arbitro.js";
+import { sezioniTennis, renderTennis, eTennis } from "./tennis.js";
 import { vaHtml, contoHtml, vivaDi } from "./segui.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra, cambiaExtra, nessunaExtra } from "./colonne.js";
 
@@ -32,7 +33,7 @@ if (UNITE.includes(state.secSport?.calcio)) state.secSport = { ...state.secSport
 state.multi = 0;
 const elenco = (sezioni = state.sections) => sezioni.filter((s) => !NASCOSTE.includes(s.id) && !s.id.startsWith("classifiche"))
   .map((s, i) => [s, i]).sort(([a, i], [b, j]) => posSezione(a.id) - posSezione(b.id) || i - j).map(([s]) => s);
-export const lista = () => elenco().filter((s) => !FUORI_MENU[s.id]).map((s) => (s.id === MULTI ? soloMulti(s, state.multi) : s));
+export const lista = () => [...elenco().filter((s) => !FUORI_MENU[s.id]).map((s) => (s.id === MULTI ? soloMulti(s, state.multi) : s)), ...sezioniTennis()];
 // La voce scelta con i pulsanti in Over / Under, Multigol, Goal / No Goal e Corner ("" = le scelte dell'app), sezione per sezione.
 state.voci = {};
 state.sogliaTop = load("pronos.sogliatop", {});
@@ -44,7 +45,7 @@ function gia(s) {
   const x = elenco(state.iniziate).find((y) => y.id === s.id), y = x?.id === MULTI ? soloMulti(x, state.multi) : x || { ...s, righe: [], ...(s.tutte ? { tutte: [] } : {}) };
   return voceDi(s.id, voceScelta(s.id)) ? sezioneVoce(y, datiCalcio(state.iniziate), voceScelta(s.id)) : y;
 }
-const conFasi = (s) => s && !s.gambe && s.id !== METEO;
+const conFasi = (s) => s && !s.gambe && s.id !== METEO && !eTennis(s.id);
 export const sezione = () => {
   const s = lista().find((x) => x.id === state.sec) || lista().find((x) => x.righe.length) || lista()[0] || null;
   if (state.fase && conFasi(s)) return gia(s);
@@ -259,6 +260,7 @@ export function renderSezione() {
   const sec = sezione(), box = $("v-sezione");
   if (!sec) { box.innerHTML = state.caricamento ? scheletro() : vuoto("Nessun pronostico: la VM pubblica i report ogni mattina."); return; }
   state.sec = sec.id;
+  if (eTennis(sec.id)) { renderTennis(); return; }
   if (sec.id === METEO) { renderMeteo(sec); return; }
   if (sec.tutte) { renderTutte(sec); return; }
   const giorni = state.feed?.giorni || [];

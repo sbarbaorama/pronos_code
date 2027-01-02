@@ -16,6 +16,7 @@ export const COLONNE = {
     ["Goal/No Goal", "Goal"], ["Multigol", "Multigol"], ["Squadra segna", "Segna"], ["Combo", "Combo"], ["Rimborso se pari", "Rimb. pari"], ["Handicap gol", "Vince di 2+"],
     ["Primo tempo", "1° tempo"], ["Risultato esatto", "Esatto"], ["Corner", "Corner"], ["Cartellini", "Cartellini"]],
   Pallavolo: [["Testa a testa", "Testa a testa"]],
+  Tennis: [["Testa a testa", "Chi vince"], ["Totale set", "Set"], ["Totale game", "Game"]],
   Basket: [["Testa a testa", "Testa a testa"], ["Handicap", "Handicap"], ["Punti squadra", "Punti squadra"]],
 };
 // Le colonne da mostrare, [tipo, intestazione, posizione in celle]: senza quelle tolte dal menu «Colonne» e senza quelle
@@ -58,6 +59,7 @@ function segno(scelte, gol) {
 
 // I punteggi stanno sparsi fra le scelte: "2-0", "2-0 (1T 2-0)", "10 corner", "3-1 (25-17, ...)", "94-84", "5 cartellini".
 function risultati(p, testo) {
+  if (p.sport === "Tennis") { p.risultato = testo || p.risultato; return; } // tutti i set, dalla parte del pronostico: "6-4 7-6"
   const t = String(testo ?? ""), pieno = /^(\d+)-(\d+)/.exec(t), tempo = /\(1T (\d+-\d+)\)/.exec(t), corner = /^(\d+) corner$/.exec(t), cartellini = /^(\d+) cartellini$/.exec(t);
   if (pieno) { p.risultato = pieno[0]; p.gol = [Number(pieno[1]), Number(pieno[2])]; }
   if (tempo) p.primoTempo = tempo[1];
@@ -103,7 +105,7 @@ export function archivio(doc, fino = "9999") {
         continue;
       }
       const p = partita(it);
-      for (const s of scelte) (progetto === "mercati" ? p.grezze : p.giocate).push({ ...s, progetto, tipo: tipoDi(s.mercato, s.selezione) });
+      for (const s of scelte) (progetto === "mercati" || progetto === "tennis" ? p.grezze : p.giocate).push({ ...s, progetto, tipo: tipoDi(s.mercato, s.selezione) });
     }
   }
   const partite = [];
@@ -169,7 +171,7 @@ export const inFila = ({ partite, altri }) => [...partite.flatMap((p) => p.pron.
 const raggruppa = (l, chiave) => { const m = new Map(); for (const x of l) { const k = chiave(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return m; };
 
 // Un gruppo per sport e tipo, con i conti: [{k, sport, tipo, righe, totale, chiusi, vinti, ...}].
-const SPORT = ["Calcio", "Basket", "Pallavolo", "Misto"];
+const SPORT = ["Calcio", "Basket", "Pallavolo", "Tennis", "Misto"];
 export function perTipologia(fila) {
   return [...raggruppa(fila, (r) => `${r.sport}|${r.tipo}`)].map(([k, righe]) => ({ k, sport: righe[0].sport, tipo: righe[0].tipo, righe, ...conta(righe) }))
     .sort((a, b) => SPORT.indexOf(a.sport) - SPORT.indexOf(b.sport) || ordine(a.righe[0]) - ordine(b.righe[0]) || a.tipo.localeCompare(b.tipo, "it", { numeric: true }));

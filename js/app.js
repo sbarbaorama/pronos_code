@@ -40,6 +40,8 @@ import { renderMasaniello, annotaMasaniello } from "./ui/masaniello.js";
 import { caricaPiani, inAttesa } from "./masaniello.js";
 import { FILE_BANKBET } from "./cassa.js";
 import { daBankbet } from "./registro.js";
+import { FILE_TENNIS, conTennis } from "./tennis.js";
+import { scelteTennis, chiudiPagine, dimenticaTennis, partiteTennis } from "./ui/tennis.js";
 
 const VISTE = { oggi: renderOggi, live: renderLive, sezione: renderSezione, costruttore: renderCostruttore, masaniello: renderMasaniello, classifiche: renderClassifiche, storico: renderStorico, archivio: renderArchivio };
 const STRUMENTI = [["oggi", "oggi", "Oggi"], ["live", "live", "Live"], ["costruttore", "crea", "Crea bolletta"], ["masaniello", "masaniello", "Masaniello"], ["classifiche", "classifiche", "Classifiche"], ["storico", "storico", "Storico"], ["archivio", "pronostici", "Archivio"]];
@@ -73,6 +75,7 @@ function ricalcola() {
   state.poolTutto = annota(buildPool(state.sections, state.class.mappa, extra, state.aliasEff, state.dati));
   for (const r of state.poolTutto) r.pref = inPreferiti(state.pref, r);
   state.indice = new Map(state.poolTutto.map((r) => [chiaveScelta(r), r]));
+  for (const r of scelteTennis()) state.indice.set(chiaveScelta(r), r); // per la multipla; nei consigli il tennis, in prova, non entra
   state.partiteTutte = partite(state.poolTutto);
   state.nInCorso = state.partiteTutte.filter((p) => giocaOra(p.quando, adesso)).length;
   // filtro per campionato: sezioni, scelte e partite solo dei campionati scelti (lo Storico e le classifiche no)
@@ -109,7 +112,7 @@ let delCompleto = { doc: null, finite: "", indice: new Map() };
 function tuttiGliEsiti() {
   const finite = state.live?.finite || "";
   if (delCompleto.doc !== state.storico || delCompleto.finite !== finite) delCompleto = { doc: state.storico, finite, indice: indiceEsiti(conLive(state.storico, state.live)) };
-  return new Map([...delCompleto.indice, ...indiceEsiti(conLive(state.pron, state.live))]);
+  return new Map([...delCompleto.indice, ...indiceEsiti(conTennis(conLive(state.pron, state.live), state.tennis))]);
 }
 
 // I loghi cambiano di rado: si rileggono dal repository una volta al giorno, dopo aver mostrato il resto.
@@ -166,21 +169,21 @@ async function refresh(aMano = false) {
   document.body.classList.add("caricando");
   let cambiato = false, liveNuovo = false, nbaNuova = false;
   try {
-    const [f, p, s, a, l, lv, piani, cassa, nba] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
+    const [f, p, s, a, l, lv, piani, cassa, nba, tennis] = await Promise.all([r.getJson("sezioni.json"), r.getPronostici(),
       caricaSalvate(r).catch(() => state.salvate), caricaAlias(r).catch(() => state.alias), caricaLuoghi(r).catch(() => state.luoghi), r.getJson(FILE_LIVE).catch(() => ultimi.lv), caricaPiani(r).catch(() => state.masaniello),
-      r.getJson(FILE_BANKBET).then((x) => x?.data || null).catch(() => state.cassa), r.getJson(FILE_NBA).catch(() => ultimi.nba)]);
+      r.getJson(FILE_BANKBET).then((x) => x?.data || null).catch(() => state.cassa), r.getJson(FILE_NBA).catch(() => ultimi.nba), r.getJson(FILE_TENNIS).then((x) => x?.data || null).catch(() => state.tennis)]);
     if (r !== repo()) return; // le impostazioni sono cambiate nel frattempo
     const m = daBankbet(piani, cassa); // i risultati dei piani veri li tiene BankBet
-    cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || JSON.stringify(m) !== JSON.stringify(state.masaniello) || cassa !== state.cassa || state.offline || state.caricamento;
+    cambiato = f !== ultimi.f || p !== ultimi.p || JSON.stringify(s) !== JSON.stringify(state.salvate) || a.size !== state.alias.size || JSON.stringify([...l]) !== JSON.stringify([...state.luoghi]) || JSON.stringify(m) !== JSON.stringify(state.masaniello) || cassa !== state.cassa || tennis !== state.tennis || state.offline || state.caricamento;
     liveNuovo = lv !== ultimi.lv;
     nbaNuova = nba !== ultimi.nba;
     ultimi = { f, p, lv, nba };
     state.nba = nba?.data || null;
-    Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, luoghi: l, masaniello: m, cassa, offline: false });
+    Object.assign(state, { feed: f?.data || null, pron: p?.data || null, salvate: s, alias: a, luoghi: l, masaniello: m, cassa, tennis, offline: false });
     ultimaLettura = Date.now();
     warn(f ? "" : "sezioni.json non c'è: la VM lo pubblica dopo i report del mattino. Se manca sempre, controlla utente, repository e ramo in Impostazioni.");
     if (cambiato) scriviCache("ultimo", { feed: state.feed, pron: state.pron, salvate: s, alias: Object.fromEntries(a), luoghi: Object.fromEntries(l) });
-    if (cambiato) { scriviCache("masaniello", m); scriviCache("cassa", cassa); }
+    if (cambiato) { scriviCache("masaniello", m); scriviCache("cassa", cassa); scriviCache("tennis", tennis); }
     if (aMano) toast(cambiato ? "Dati aggiornati" : "Nessuna novità dalla VM");
   } catch (e) {
     cambiato ||= state.caricamento || !state.offline;
@@ -327,6 +330,7 @@ function vai(v) {
 azioni.vista = (d) => vai(d.v);
 azioni.sezione = (d) => {
   if ($("dlg-sez").open) $("dlg-sez").close();
+  chiudiPagine();
   state.sec = d.v; save("pronos.sezione", d.v);
   const s = lista().find((x) => x.id === d.v);
   if (s) { state.secSport = { ...state.secSport, [sportMenu(s)]: s.id }; save("pronos.secSport", state.secSport); }
@@ -355,13 +359,15 @@ function renderRicerca() {
   const squadre = [...state.class.leghe.flatMap((l) => l.righe.map((r) => ({ t: r.squadra, l, pos: r.pos, sport: "calcio" }))),
     ...["basket", "volley"].flatMap((s) => state.class2[s].leghe.flatMap((l) => l.righe.map((r) => ({ t: r[l.colonne.indexOf("Squadra")], l, pos: r[l.colonne.indexOf("Pos")], sport: s }))))]
     .filter((x) => String(x.t).toLowerCase().includes(q)).slice(0, 5);
-  box.innerHTML = (p.length ? `<h4>Partite</h4>${p.map((x) => `<button type="button" role="option" data-az="cerca-partita" data-ref="${esc(x.ref)}"><span>${ICONE[x.sport] || ""} <b>${esc(x.partita)}</b></span><small>${quandoHtml(x.quando)} · ${esc(nomeLega(x.lega))} · ${plur(x.scelte.length, "pronostico", "pronostici")}</small></button>`).join("")}` : "")
+  const te = partiteTennis().filter((x) => `${x.gioca.nome} ${x.contro.nome} ${x.torneo}`.toLowerCase().includes(q)).slice(0, 5);
+  box.innerHTML = (te.length ? `<h4>Tennis</h4>${te.map((x) => `<button type="button" role="option" data-az="cerca-tennis" data-id="${esc(x.id)}"><span>${ICONE.tennis} <b>${esc(x.gioca.nome)} - ${esc(x.contro.nome)}</b></span><small>${esc(x.torneo)}</small></button>`).join("")}` : "") + (p.length ? `<h4>Partite</h4>${p.map((x) => `<button type="button" role="option" data-az="cerca-partita" data-ref="${esc(x.ref)}"><span>${ICONE[x.sport] || ""} <b>${esc(x.partita)}</b></span><small>${quandoHtml(x.quando)} · ${esc(nomeLega(x.lega))} · ${plur(x.scelte.length, "pronostico", "pronostici")}</small></button>`).join("")}` : "")
     + (squadre.length ? `<h4>Classifiche</h4>${squadre.map((x) => `<button type="button" role="option" data-az="cerca-squadra" data-s="${x.sport}" data-id="${esc(x.l.id)}"><span>${ICONE[x.sport]} <b>${esc(x.t)}</b></span><small>${esc(x.pos)}ª in ${esc(legaClassifica(x.l))}</small></button>`).join("")}` : "")
     || '<div class="vuoto">Nessun risultato.</div>';
   box.hidden = false;
 }
 const pulisciCerca = () => { state.q = ""; $("cerca").value = ""; $("risultati").hidden = true; };
 azioni["cerca-partita"] = (d) => { pulisciCerca(); azioni.partita(d); if (state.vista !== "costruttore") renderVista(); };
+azioni["cerca-tennis"] = (d) => { pulisciCerca(); azioni.sezione({ v: "tennis_partite" }); azioni["tn-partita"](d); };
 azioni["cerca-squadra"] = (d) => {
   pulisciCerca();
   state.cl.sport = d.s;
@@ -425,6 +431,8 @@ form.addEventListener("submit", async (e) => {
   state.cfg = nuovo;
   save("pronos.cfg", nuovo);
   nuovoRepo();
+  state.tennis = null;
+  dimenticaTennis();
   ultimi = {};
   inCorso = false;
   state.caricamento = true;
@@ -465,7 +473,7 @@ ricalcola();
 render();
 const nota = repo().ready ? await leggiCache("ultimo") : null;
 if (nota?.feed && !state.feed) {
-  Object.assign(state, { feed: nota.feed, pron: nota.pron, salvate: nota.salvate || [], alias: new Map(Object.entries(nota.alias || {})), luoghi: new Map(Object.entries(nota.luoghi || {})), masaniello: await leggiCache("masaniello") || [], cassa: await leggiCache("cassa") || null });
+  Object.assign(state, { feed: nota.feed, pron: nota.pron, salvate: nota.salvate || [], alias: new Map(Object.entries(nota.alias || {})), luoghi: new Map(Object.entries(nota.luoghi || {})), masaniello: await leggiCache("masaniello") || [], cassa: await leggiCache("cassa") || null, tennis: await leggiCache("tennis") || null });
   ricalcola();
   render();
 }

@@ -14,6 +14,7 @@ import { isoGiorno } from "../model.js";
 import { METRICHE } from "../dati.js";
 import { loghi, logoSquadra, divisaNba, nomeConLogo, rigaClassifica, formaHtml, pallone } from "./squadre.js";
 import { SPORT_MENU } from "../menu.js";
+import { scelteTennis, eTennis } from "./tennis.js";
 import { SPORT as CODICI } from "../alias.js";
 import { dellaVm } from "../tutte.js";
 import { commento, trovaForma, conPresenze } from "../commento.js";
@@ -64,7 +65,7 @@ function copertina(r) {
 azioni.copertina = (d) => cambi.gamba(d);
 // Gli altri sport con partite in programma: un tocco porta alle loro sezioni.
 function altriSport(tranne, consigli) {
-  const voci = SPORT_MENU.map(([k, nome]) => ({ k, nome, t: state.sections.find((s) => s.id === `tutte_${k}`)?.tutte || [] })).filter((x) => x.k !== tranne && x.t.length);
+  const voci = SPORT_MENU.map(([k, nome]) => ({ k, nome, t: state.sections.find((s) => s.id === `tutte_${k}`)?.tutte || (k === "tennis" ? scelteTennis().filter((r) => r.che === "vince") : []) })).filter((x) => x.k !== tranne && x.t.length);
   return !voci.length ? "" : `<section class="blocco"><div class="blocco-testa"><h3>Negli altri sport</h3></div><div class="altri-sport">${voci.map(({ k, nome, t }) => {
     const n = consigli.filter((r) => CODICI[String(r.sport).toLowerCase()] === k).length;
     return `<button type="button" data-az="sport-tel" data-v="${k}"><img src="img/scena-${k}.webp" alt=""><span><b>${nome}</b>${plur(t.length, "partita", "partite")}${n ? `, ${plur(n, "consiglio", "consigli")}` : ""}<small>${esc(t[0].partita)}, ${quandoLive({ ...t[0], sport: k })}</small></span></button>`; }).join("")}</div></section>`;
@@ -89,7 +90,7 @@ export function renderOggi() {
     .map(([k, t, n]) => `<button type="button" class="chip ${state.bollino === k ? "on" : ""}${n || state.bollino === k ? "" : " zero"}" aria-pressed="${state.bollino === k}" data-az="bollino" data-k="${k}">${esc(t)} <small>${n}</small></button>`).join("")}</div>`;
   const riga = (p) => `<li>${loghi(p)}<span><b>${esc(fmtQuando(p.quando).slice(-5))}</b> ${linkPartita(p.ref, p.partita)}<small>${nomeGiorno(p.giorno)} · ${esc(nomeLega(p.lega))}</small></span>${(() => { const r = dellaVm(p.scelte) || p.scelte[0]; return `<span class="pick">${esc(r.selezione)} <small>${fmtPct(r.prob)}</small></span>`; })()}</li>`;
   const elenco = (l) => `<ul class="elenco">${l.map(riga).join("")}</ul>`;
-  const conta = lista().filter((x) => x.righe.length);
+  const conta = lista().filter((x) => x.righe.length && !eTennis(x.id)); // il tennis non entra nelle scelte
   const oggiNome = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   if (!(state.giornoOggi in GIORNI)) state.giornoOggi = "";
   const giorni = `<div class="chips giorni" role="group" aria-label="Partite di">${Object.entries(GIORNI)
