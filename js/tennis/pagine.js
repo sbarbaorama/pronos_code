@@ -1,4 +1,4 @@
-// Le pagine del tennis portate da tennisbet_app: la partita e la scheda del tennista, con gli stessi dati. Non dipendono dallo stato dell'app.
+// Le pagine del tennis: la partita e la scheda del tennista. Non dipendono dallo stato dell'app.
 // I pulsanti passano dagli «azioni» di js/ui/tennis.js: tn = cambia un filtro, tn-partita e tn-tennista = aprono una pagina.
 import * as C from "./calc.js";
 import { torneoDi } from "./tornei.js";
