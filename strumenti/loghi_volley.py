@@ -8,14 +8,19 @@ Si lancia dopo loghi.py. Prende le squadre senza logo dalle classifiche e dallo 
 2. gli abbinamenti fatti a mano in loghi-volley.json: "calcio" = polisportive con lo stesso logo del calcio,
    "stemmi" = nome della squadra -> nome su TheSportsDB (stesso club con la sezione maschile e femminile, nomi abbreviati), "fondo_scuro" = stemmi chiari che sul rosa non si vedrebbero;
 3. per le seconde squadre ("Fenerbahce 2") il logo della prima.
+Gli altri abbinamenti a mano di loghi-volley.json: "footylogos" = squadra -> pagina del logo su FootyLogos.com (fuori dai campionati
+letti da loghi.py, o la polisportiva), "uguali" = squadra -> altro nome della stessa squadra che il logo ce l'ha gia',
+"bandiere" = nazionale -> sigla di flag-icons (licenza MIT, dal registro npm).
 Le risposte restano nella cartella di lavoro: se si ferma, si rilancia. Scrive <lavoro>/loghi.json, da mettere nel repository PRIVATO:
 gli stemmi sono dei club, non vanno messi qui. Serve Pillow.
 """
-import base64, glob, io, json, os, re, sys, time, urllib.parse, urllib.request
+import base64, glob, io, json, os, re, sys, tarfile, time, urllib.parse, urllib.request
 from datetime import date
-from loghi import COLONNE, LATO, QUI, chiave, pezzo, punti
+from loghi import COLONNE, LATO, QUI, SITO, chiave, pezzo, punti, scarica
 
 API, AGENTE = "https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=", {"User-Agent": "PronosLoghi/1.0"}
+BANDIERE = "https://registry.npmjs.org/flag-icons/-/flag-icons-7.10.0.tgz"
+GIRONE = re.compile(r" \((?:Pool|Group) \w\)$")  # "Mulhouse Women (Group A)", nella tabella tra i gironi
 SESSO, SECONDA = re.compile(r" (women|w)$", re.I), re.compile(r" (2|ii|b)$", re.I)
 # Paese delle classifiche -> paese di TheSportsDB, quando si chiamano in modo diverso.
 PAESI = {"Czech Republic": "Czechia", "Netherlands": "The Netherlands"}
@@ -95,6 +100,33 @@ def scegli(nome, donne, paesi, trovate):
     return l[0][1] if l and (len(l) == 1 or l[0][0] - l[1][0] >= .15) else None
 
 
+def da_footylogos(pagina, lavoro):
+    """Il logo dalla sua pagina: gli altri sport stanno in sports-assets, le squadre di calcio in dls/logo."""
+    t = scarica(f"{SITO}/logos/{pagina}", os.path.join(lavoro, f"fl-{pagina}.html")).decode()
+    for u in (f"/sports-assets/logos/{pagina}/{pagina}-logo-footylogos-320.webp", f"/dls/logo/rgba-v1/{pagina}.png"):
+        if u in t:
+            return pezzo(scarica(SITO + u, os.path.join(lavoro, f"fl-{pagina}")))
+    raise SystemExit(f"{pagina}: logo non trovato nella pagina")
+
+
+def scuro(im):
+    from PIL import Image
+    return Image.alpha_composite(Image.new("RGBA", im.size, (42, 32, 29, 255)), im)
+
+
+def bandiera(sigla, lavoro):
+    """La bandiera, con un filo intorno: quelle con il bianco sul bordo altrimenti si confondono con il fondo."""
+    from PIL import Image, ImageDraw
+    p = os.path.join(lavoro, "bandiere.tgz")
+    leggi(BANDIERE, p)
+    with tarfile.open(p) as t:
+        im = pezzo(t.extractfile(f"package/flags/4x3/{sigla}.svg").read())
+    x0, y0, x1, y1 = im.getbbox()
+    filo = im.copy()
+    ImageDraw.Draw(filo).rectangle((x0, y0, x1 - 1, y1 - 1), outline=(42, 32, 29, 255))
+    return Image.blend(im, filo, .45)
+
+
 def main(dati, lavoro):
     from PIL import Image
     os.makedirs(lavoro, exist_ok=True)
@@ -105,7 +137,7 @@ def main(dati, lavoro):
     poli, stemmi = mano["calcio"], mano["stemmi"]
     v, tutte = doc["volley"], squadre(dati)
     senza = {n: x for n, x in tutte.items() if chiave(n) not in v and chiave(base(n)) not in v and not any(f"{chiave(n)}|{chiave(g)}" in v for g in x[2])}
-    trovate, nuovi, conta = cerca(list(dict.fromkeys(base(n) for n in senza)), lavoro), [], {"stemma": [], "calcio": [], "seconda": []}
+    trovate, nuovi, conta = cerca(list(dict.fromkeys(base(n) for n in senza)), lavoro), [], {"stemma": [], "calcio": [], "seconda": [], "footylogos": [], "uguale": [], "bandiera": []}
     vecchio = Image.open(io.BytesIO(base64.b64decode(doc["foglio"]))).convert("RGBA")
     posti, n0 = {}, 1 + max(n for s in ("calcio", "basket", "volley") for n in doc[s].values())
 
@@ -115,7 +147,25 @@ def main(dati, lavoro):
         for k in ([f"{chiave(nome)}|{chiave(g)}" for g in leghe] if altra else [chiave(nome)]):
             v[k] = n
 
+    def posto(k, disegna):
+        if k not in posti:
+            posti[k] = n0 + len(nuovi)
+            nuovi.append(disegna())
+        return posti[k]
+
     for nome, (donne, paesi, leghe) in senza.items():
+        if nome in mano["footylogos"]:
+            i = mano["footylogos"][nome]
+            v[chiave(nome)] = posto(f"fl {i}", lambda: (scuro if i in mano["fondo_scuro"] else lambda im: im)(da_footylogos(i, lavoro)))
+            conta["footylogos"].append((nome, i))
+            continue
+        if base(nome) in mano["bandiere"]:
+            i = mano["bandiere"][base(nome)]
+            v[chiave(nome)] = posto(f"bandiera {i}", lambda: bandiera(i, lavoro))
+            conta["bandiera"].append(nome)
+            continue
+        if nome in mano["uguali"]:
+            continue
         if chiave(base(nome)) in poli:
             v[chiave(nome)] = doc["calcio"][poli[chiave(base(nome))]]
             conta["calcio"].append(nome)
@@ -127,9 +177,7 @@ def main(dati, lavoro):
         if x["idTeam"] not in posti:
             posti[x["idTeam"]] = n0 + len(nuovi)
             im = pezzo(leggi(x["strBadge"] + "/small", os.path.join(lavoro, f"{x['idTeam']}.png")))
-            if x["strTeam"] in mano["fondo_scuro"]:
-                im = Image.alpha_composite(Image.new("RGBA", im.size, (42, 32, 29, 255)), im)
-            nuovi.append(im)
+            nuovi.append(scuro(im) if x["strTeam"] in mano["fondo_scuro"] else im)
         segna(nome, donne, leghe, posti[x["idTeam"]])
         conta["stemma"].append((nome, x["strTeam"], x["strLeague"]))
     for nome, (_, _, leghe) in senza.items():
@@ -141,6 +189,12 @@ def main(dati, lavoro):
             if n is not None:
                 v[chiave(nome)] = n
                 conta["seconda"].append(nome)
+    for nome in senza:  # per ultimi: il logo dell'altro nome puo' essere arrivato adesso
+        altro = mano["uguali"].get(nome) or (GIRONE.sub("", nome) if GIRONE.search(nome) else None)
+        n = altro and next((v[k] for k in (chiave(altro), chiave(base(altro))) if k in v), None)
+        if n is not None and chiave(nome) not in v:
+            v[chiave(nome)] = n
+            conta["uguale"].append(nome)
     righe = -(-(n0 + len(nuovi)) // COLONNE)
     foglio = Image.new("RGBA", (COLONNE * LATO, righe * LATO))
     foglio.paste(vecchio, (0, 0))
