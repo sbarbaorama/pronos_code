@@ -1,9 +1,10 @@
 // Una voce alla volta ("Over 2.5", "Multigol 1-3", "Goal", "Over 9.5 corner"): tutte le partite di calcio con la loro probabilita', divise
 // in fasce, le piu' probabili segnate TOP, e quante volte ogni fascia e' uscita finora (storico della VM).
 import { righe, num, chiave, SQUADRA, COMBO, CARTELLINI, altraQuota, COLONNE_SQUADRA, COLONNE_COMBO } from "./mercati.js";
+import { arrotondaQuota } from "./slip.js";
 import { quoteAltre } from "./dati.js";
 
-const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100;
+const r1 = (x) => Math.round(x * 10) / 10;
 // sel = selezione uguale per tutte le partite; selDi(d) dove cambia (favorita 1 o 2): allora sel e' il titolo.
 const voce = (nome, mercato, sel, p, q = () => null, selDi = () => sel) => ({ nome, mercato, sel, p, q, selDi });
 const lati = (linee, fai) => ["Over", "Under"].flatMap((lato) => linee.map((l) => fai(lato, l)));
@@ -72,7 +73,7 @@ export function sezioneVoce(sec, dati, nome) {
     const d = { ...per.get(chiave(x.Date, x.Home, x.Away)), ...x }, p0 = v.p(d);
     if (p0 === null) continue;
     const p = r1(p0), q = v.q(d);
-    out.push([d.Date, d.League, d.Home, d.Away, v.selDi(d), p, q > 1 ? q : "", p > 0 ? r2(100 / p) : "", ...def.altre.map(([, f]) => f(d)), ...pos.map((c) => d[c] ?? "")]);
+    out.push([d.Date, d.League, d.Home, d.Away, v.selDi(d), p, q > 1 ? q : "", p > 0 ? arrotondaQuota(100 / p) : "", ...def.altre.map(([, f]) => f(d)), ...pos.map((c) => d[c] ?? "")]);
   }
   out.sort((a, b) => b[5] - a[5]);
   return { ...sec, titolo: v.sel, linea: v.sel, mercato: v.mercato, html: null, righe: out,

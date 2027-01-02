@@ -6,6 +6,7 @@ import { parole } from "./abbina.js";
 import { FONTI_SENZA_STORICO } from "./builder.js";
 import { modelloCalcio } from "./mercati.js";
 import { leggiMeteo } from "./meteo.js";
+import { arrotondaQuota } from "./slip.js";
 
 // La scelta della VM piu' probabile: i mercati calcolati dall'app (doppia chance, corner...) non fanno da pronostico.
 export const dellaVm = (scelte) => scelte.find((r) => !(r.fonti?.length && r.fonti.every((f) => FONTI_SENZA_STORICO.has(f)))) || null;
@@ -15,7 +16,7 @@ const norm = (s) => String(s ?? "").trim().toLowerCase();
 const chiave = (quando, casa, osp) => `${String(quando ?? "").slice(0, 10)}|${norm(casa)}|${norm(osp)}`;
 const squadre = (p) => String(p ?? "").split(" - ").map((x) => x.trim());
 const vuoto = (x) => x === null || x === undefined;
-const equa = (p) => (p > 0 ? Math.round(10000 / p) / 100 : null);
+const equa = (p) => (p > 0 ? arrotondaQuota(100 / p) : null);
 
 // Probabilita' (in %) di 1, X, 2 e over 1.5 con due Poisson indipendenti sugli xG.
 export function daXg(xgC, xgO, max = 10) {

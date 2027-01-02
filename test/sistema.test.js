@@ -27,7 +27,7 @@ test("vince: ogni pronostico sul risultato finale", () => {
 test("la quota di un gruppo e' stimata dai risultati esatti, e manca se ne manca uno", () => {
   const e = quoteEsatti("E1-0=4;E2-0=8;T+0.5=1.3;Ex=2");
   assert.deepEqual(e, { "1-0": 4, "2-0": 8 });
-  assert.equal(quotaGruppo("1-0 / 2-0", e), 2.67);
+  assert.equal(quotaGruppo("1-0 / 2-0", e), 2.667);
   assert.equal(quotaGruppo("1-0 / 3-0", e), null);
   assert.equal(quotaGruppo("4-4 / Altro", { "4-4": 100 }), null);
 });

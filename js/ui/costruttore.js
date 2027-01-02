@@ -1,6 +1,6 @@
 // Crea bolletta: filtri su tutte le scelte, bolletta automatica e aggiunta alla multipla.
 import { nomiPartita } from "./squadre.js";
-import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, nomeLega, telefono, vuoto, scheletro, scarica, fmtN, quotaOEqua, fmtPct, fmtV, fmtQuando, quandoLive, clsV, plur, chipInCorso, ICONE } from "./base.js";
+import { $, esc, state, save, maniglia, applicaLarghezze, azzeraLarghezze, haLarghezze, azioni, cambi, scritture, disegna, toast, chiedi, spunta, segni, linkPartita, cardScelta, inMultipla, nomeLega, telefono, vuoto, scheletro, scarica, fmtN, fmtQuota, quotaOEqua, fmtPct, fmtV, fmtQuando, quandoLive, clsV, plur, chipInCorso, ICONE } from "./base.js";
 import { vaHtml } from "./segui.js";
 import { applyFilters, defaultFilters, facets, descrizioneFiltri, migliorePerPartita, esportaScelte, csvExcel, gambaDa } from "../builder.js";
 import { METRICHE } from "../dati.js";
@@ -79,9 +79,9 @@ function renderProposte() {
   if (!$("proposte")) return;
   $("proposte").innerHTML = !p ? `<div class="aiuto">Usa le scelte della strategia «${esc(attiva().nome)}»: cerca le combinazioni più probabili vicine alla quota obiettivo, una scelta per partita. Le probabilità sono stime dei modelli.</div>`
     : !p.length ? vuoto("Nessuna combinazione: allarga i criteri della strategia o scegli meno eventi.")
-    : `<div class="proposte">${p.map((b, i) => `<article class="card"><div class="numeri"><div><span>Quota</span><b class="grande">${fmtN(b.quota)}</b></div><div><span>Probabilità</span><b>${fmtPct(b.prob, 1)}</b></div><div><span>Valore</span><b class="${clsV(b.valore)}">${fmtV(b.valore)}</b></div></div>
+    : `<div class="proposte">${p.map((b, i) => `<article class="card"><div class="numeri"><div><span>Quota</span><b class="grande">${fmtQuota(b.quota)}</b></div><div><span>Probabilità</span><b>${fmtPct(b.prob, 1)}</b></div><div><span>Valore</span><b class="${clsV(b.valore)}">${fmtV(b.valore)}</b></div></div>
       ${b.vicina ? "" : '<div class="giallo">Lontana dalla quota obiettivo: è la più vicina che ho trovato.</div>'}
-      <ul>${b.scelte.map((r) => `<li><span>${linkPartita(r.ref, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small><small>${quandoLive(r)} · ${esc(r.mercato)}</small></span><span><b class="pick">${esc(r.selezione)}</b> ${fmtN(r.quota)}</span></li>`).join("")}</ul>
+      <ul>${b.scelte.map((r) => `<li><span>${linkPartita(r.ref, r.partita)}<small>${ICONE[r.sport] || ""} ${esc(nomeLega(r.lega))}</small><small>${quandoLive(r)} · ${esc(r.mercato)}</small></span><span><b class="pick">${esc(r.selezione)}</b> ${fmtQuota(r.quota)}</span></li>`).join("")}</ul>
       <button type="button" class="primario" data-az="auto-usa" data-i="${i}">Metti in multipla</button></article>`).join("")}</div>`;
 }
 
@@ -112,7 +112,7 @@ export function renderRisultati() {
   const r = riepilogo(state.legs);
   const box = $("cos-ris"), sy = box.querySelector(".tabella-box")?.scrollTop || 0, aperto = $("cos-colonne")?.open;
   box.innerHTML = `<div class="intestazione"><h2>Scelte trovate</h2><span class="conteggio">${plur(rows.length, "scelta", "scelte")} · ${plur(partite, "partita", "partite")}</span>${chipInCorso(state.nInCorsoViste)}<span class="grow"></span>
-      <span class="muted no-tel">${state.legs.length ? `In multipla: ${state.legs.length}, quota ${r.quota ? fmtN(r.quota) : "da completare"}` : ""}</span>
+      <span class="muted no-tel">${state.legs.length ? `In multipla: ${state.legs.length}, quota ${r.quota ? fmtQuota(r.quota) : "da completare"}` : ""}</span>
       <details class="pop no-tel" id="cos-colonne"><summary>Colonne</summary><div class="pop-box">${haLarghezze("costruttore") ? '<div class="azioni"><button type="button" class="piccolo" data-az="cos-larghezze">Larghezze originali</button></div>' : ""}<span class="aiuto">Trascina il bordo destro di un'intestazione per allargarla.</span>${METRICHE.map((x) => `<label><input type="checkbox" data-cambia="cos-colonna" data-k="${x.k}" ${state.colCos.includes(x.k) ? "checked" : ""}> ${esc(x.titolo)}</label>`).join("")}</div></details>
       <button type="button" class="no-tel" data-az="cos-esporta" ${rows.length ? "" : "disabled"}>Esporta CSV</button>
       <span class="unito"><select data-cambia="criterio" aria-label="Quale scelta per ogni partita">${[["prob", "La più probabile"], ["valore", "La migliore per valore"]].map(([v, t]) => `<option value="${v}"${state.criterio === v ? " selected" : ""}>${t}</option>`).join("")}</select><button type="button" class="primario" data-az="cos-tutte" ${nuove ? "" : "disabled"}>Aggiungi ${nuove}</button></span></div>

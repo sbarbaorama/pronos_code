@@ -14,8 +14,12 @@ export const importo = (v) => {
 };
 const giorno = (l) => String(l.q || "").slice(0, 10);
 const due = (n) => Math.round(n * 100) / 100;
+// Le quote hanno fino a 3 decimali: si arrotondano tutte qui e si scrivono con 2 decimali, o 3 quando il terzo serve (1,85 e 1,855).
+export const arrotondaQuota = (n) => Math.round((Number(n) + Number.EPSILON) * 1000) / 1000;
+export const quotaPunto = (n) => arrotondaQuota(n).toFixed(3).replace(/0$/, "");
+export const scriviQuota = (n) => quotaPunto(n).replace(".", ",");
 
-// Quota totale della multipla (2 decimali); null se manca la quota di una gamba o non ci sono gambe.
+// Quota totale della multipla (3 decimali); null se manca la quota di una gamba o non ci sono gambe.
 export function totalOdds(legs) {
   if (!legs.length) return null;
   let t = 1;
@@ -24,7 +28,7 @@ export function totalOdds(legs) {
     if (!o || o <= 1) return null;
     t *= o;
   }
-  return due(t);
+  return arrotondaQuota(t);
 }
 
 // Numeri della multipla. La probabilita' combinata e' il prodotto di quelle delle gambe: vale per partite diverse,
@@ -79,7 +83,7 @@ export function toggleLeg(legs, leg) {
 // Solo i campi noti, con la quota valida o 0: e' quello che si salva.
 export function gambaPulita(l) {
   const o = num(l.o);
-  const out = { e: l.e, m: l.m, s: l.s, o: o > 1 ? due(o) : 0 };
+  const out = { e: l.e, m: l.m, s: l.s, o: o > 1 ? arrotondaQuota(o) : 0 };
   for (const k of ["p", "q", "sp", "l", "f", "x"]) if (l[k] !== undefined && l[k] !== null && l[k] !== "") out[k] = l[k];
   return out;
 }

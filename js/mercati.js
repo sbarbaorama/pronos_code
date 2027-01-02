@@ -6,11 +6,12 @@
 //   basket:    handicap e punti di squadra                                     (da scarto e punti previsti)
 // Quote del bookmaker solo per doppia chance e under (le scarica gia' Betwin); per gli altri si mostra la quota equa
 // (100 / probabilita'), calcolata.
+import { arrotondaQuota, scriviQuota } from "./slip.js";
 
 export const num = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return v === null || v === undefined || v === "" || !Number.isFinite(n) ? null : n; };
 const r1 = (x) => Math.round(x * 10) / 10;
 const pc = (x) => r1(x * 100);
-const equa = (p) => (p > 0 ? Math.round(10000 / p) / 100 : null);
+const equa = (p) => (p > 0 ? arrotondaQuota(100 / p) : null);
 const norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 export const chiave = (quando, casa, osp) => `${String(quando ?? "").slice(0, 10)}|${norm(casa)}|${norm(osp)}`;
 
@@ -195,7 +196,7 @@ const MAX_GRUPPI = Math.max(...MULTI_ESITI.map((m) => m.length));
 export const COLONNE_GRUPPI = Array.from({ length: MAX_GRUPPI }, (_, k) => `Gruppo ${k + 1}`);
 // Il testo di una colonna Gruppo, e la sua lettura per la tabella di «Dettagli»: [gruppo, probabilita', quota equa].
 const it = (x) => String(x).replace(".", ",");
-const scriviGruppo = ([sel, q]) => `${sel}: ${it(pc(q))}%${pc(q) > 0 ? `, quota equa ${it(equa(pc(q)))}` : ""}`;
+const scriviGruppo = ([sel, q]) => `${sel}: ${it(pc(q))}%${pc(q) > 0 ? `, quota equa ${scriviQuota(equa(pc(q)))}` : ""}`;
 export const leggiGruppo = (t) => { const m = /^(.*): ([\d,]+%)(?:, quota equa ([\d,]+))?$/.exec(t); return m ? [m[1], m[2], m[3] ?? ""] : null; };
 const COLONNE_MULTI = ["Date", "League", "Home", "Away", "Multi esiti", "Scelta", "Prob %", "Quota equa", "Secondo", "Terzo", ...COLONNE_GRUPPI];
 function righeMulti(g, base) {

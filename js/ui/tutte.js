@@ -1,5 +1,5 @@
 // Vista "Tutte le partite" di uno sport: tabella su PC, schede sul telefono. I valori calcolati dall'app sono in corsivo matita.
-import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtPct, fmtQuando, quandoLive, plur, spunta, chipCoppe, quotaCalc } from "./base.js";
+import { $, esc, state, azioni, linkPartita, telefono, vuoto, fmtN, fmtQuota, fmtPct, fmtQuando, quandoLive, plur, spunta, chipCoppe, quotaCalc } from "./base.js";
 import { filterRows, nomeGiorno, nomeLega } from "../model.js";
 import { colonneAggiunte } from "../tutte.js";
 import { popColonne, extraDi, thExtra, tdExtra, valoreExtra, eExtra } from "./colonne.js";
@@ -90,12 +90,12 @@ const sceltaTutte = (p, sport, r) => ({ sport, partita: r.partita, quando: r.qua
 function pronHtml(p, sport, r) {
   if (!p) return "–";
   const chk = p.scelta ? spunta(p.scelta) : "";
-  const dati = [p.mercato && !/testa a testa|vincente/i.test(p.mercato) ? esc(p.mercato) : "", vuota(p.prob) ? "" : segna(p.stimaP || p.stima, fmtPct(p.prob)), vuota(p.quota) ? "" : segnaQ(p.stimaQ, fmtN(p.quota))].filter(Boolean).join(" · ");
+  const dati = [p.mercato && !/testa a testa|vincente/i.test(p.mercato) ? esc(p.mercato) : "", vuota(p.prob) ? "" : segna(p.stimaP || p.stima, fmtPct(p.prob)), vuota(p.quota) ? "" : segnaQ(p.stimaQ, fmtQuota(p.quota))].filter(Boolean).join(" · ");
   return `<div class="pron-t">${chk ? `<label class="pron-chk">${chk}</label>` : ""}<span class="${p.stima ? "stima" : ""}"${p.stima ? ' title="Il più probabile secondo i numeri: non è una scelta della VM"' : ""}><b class="pick">${esc(p.sel)}</b><small>${dati}</small>${vaHtml(sceltaTutte(p, sport, r))}</span></div>`;
 }
 function contenuto(sport, r, [k, , t, q], conNomi = false) {
   if (t === "cl") { const [c, o] = conNomi ? squadreDi(r) : ["", ""]; return `${lineaCl(sport, r.cl.c, "c", c)}${lineaCl(sport, r.cl.o, "o", o)}`; }
-  if (t === "pct") return `${segna(r.stima.has(k), fmtPct(r.v[k]))}<small>${vuota(r.v[q]) ? "–" : segnaQ(r.stima.has(q), fmtN(r.v[q]))}</small>`;
+  if (t === "pct") return `${segna(r.stima.has(k), fmtPct(r.v[k]))}<small>${vuota(r.v[q]) ? "–" : segnaQ(r.stima.has(q), fmtQuota(r.v[q]))}</small>`;
   if (t === "xg") return vuota(r.v.xgC) ? "–" : `${fmtN(r.v.xgC)} <span class="in">–</span> ${fmtN(r.v.xgO)}<small>${[vuota(r.v.gg) ? "" : `Goal ${fmtPct(r.v.gg)}`, vuota(r.v.o25) ? "" : `O2.5 ${fmtPct(r.v.o25)}`].filter(Boolean).join(" · ")}</small>`;
   if (t === "num") return vuota(r.v[k]) ? "–" : fmtN(r.v[k], 1);
   if (t === "pron") return pronHtml(r[k], sport, r);

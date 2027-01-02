@@ -2,7 +2,7 @@
 // quelli di js/pareggi.js.
 // Novembre e dicembre 2026, favorita a quota da 1,10 a 1,30: 3-0 uscito nel 40% di 213 partite, nel 51% delle 75 in cui il modello lo dava almeno al 45%.
 import { pSet, setDaP } from "./mercati.js";
-import { num } from "./slip.js";
+import { num, scriviQuota } from "./slip.js";
 
 export const QUANTI = [3, 4, 5, 6];
 export const PER_COLONNA = [2, 3, 4];
@@ -26,7 +26,7 @@ export const adattaSet = (m) => m.tre.p >= P_MIN && gruppo(m) < 2;
 // Prima le adatte nella fascia, dal 3-0 piu' probabile; poi quelle a quota piu' bassa, dalla quota piu' alta; poi le altre.
 export const perSet = (partite) => [...partite].sort((a, b) => adattaSet(b) - adattaSet(a) || (adattaSet(a) && (gruppo(a) - gruppo(b) || (gruppo(a) === 1 && b.q - a.q))) || b.tre.p - a.tre.p);
 // La quota da cui una giocata va almeno in pari.
-export const quotaMinima = (p) => Math.ceil(100 / p - 1e-9) / 100;
+export const quotaMinima = (p) => Math.ceil(1000 / p - 1e-9) / 1000;
 
 // La giocata di una partita: un risultato solo. Di base il 3-0; il 3-1 solo se la quota scritta conviene e rende piu' di quella del 3-0.
 // quote = {tre, uno} scritte a mano. Senza la quota del 3-0 vale la minima (stimata). conviene = false se quella scritta e' sotto la minima.
@@ -35,4 +35,4 @@ export function giocata(m, quote = {}) {
   const quale = u !== null && u >= 1 && u > (t ?? 1) ? "uno" : "tre", x = m[quale], q = quote[quale];
   return { m, quale, id: x.id, p: x.p, quota: q || quotaMinima(x.p), stimata: !q, conviene: !q || q >= quotaMinima(x.p) };
 }
-export const testoSet = (gambe, k = 2) => `Risultato in set, ${k >= gambe.length ? "tutti insieme" : k === 2 ? "tutte le coppie" : `tutti i gruppi di ${k}`}:\n${gambe.map((g) => `${g.m.partita}: ${g.id}${g.stimata ? ` (quota minima ${g.quota.toFixed(2).replace(".", ",")})` : ""}`).join("\n")}`;
+export const testoSet = (gambe, k = 2) => `Risultato in set, ${k >= gambe.length ? "tutti insieme" : k === 2 ? "tutte le coppie" : `tutti i gruppi di ${k}`}:\n${gambe.map((g) => `${g.m.partita}: ${g.id}${g.stimata ? ` (quota minima ${scriviQuota(g.quota)})` : ""}`).join("\n")}`;

@@ -1,6 +1,7 @@
 // Pallavolo, scheda «Favorite»: le favorite convenienti (js/favorite.js) dello stesso giorno unite in bollette da 2 a 5 partite. Funzioni pure.
 // Dal 1/11 al 29/12/2026, una bolletta al giorno con le prime per probabilita' x quota: 23 giorni, prese 22; sono pero' gli stessi dati con cui e'
 // stata scelta la regola, e la probabilita' prevista era intorno all'80%: e' quella che si mostra.
+import { scriviQuota } from "./slip.js";
 import { conviene, REGOLA } from "./favorite.js";
 import { rigaSquadraGen } from "./classifiche.js";
 import { righe, num } from "./mercati.js";
@@ -77,4 +78,4 @@ export const aMano = (l, scelte) => scelte.map((refs) => conti(l.filter((m) => m
 // Sposta una partita nella bolletta n (0 = la prima), o la toglie con n = -1.
 export const sposta = (scelte, ref, n) => scelte.map((refs, i) => [...refs.filter((r) => r !== ref), ...(i === n ? [ref] : [])]);
 export const gambeDi = (b) => b.gambe.map((m) => ({ e: m.partita, m: "Testa a testa", s: m.fav, o: m.q, p: Math.round(m.p * 1000) / 10, q: m.quando, sp: "Pallavolo", l: m.lega }));
-export const testoCombinate = (l) => l.map((b, i) => `${l.length > 1 ? `Bolletta ${i + 1}, ` : ""}quota ${b.quota.toFixed(2).replace(".", ",")}\n${b.gambe.map((m) => `${m.partita}: vince ${m.fav} (${m.q.toFixed(2).replace(".", ",")})`).join("\n")}`).join("\n\n");
+export const testoCombinate = (l) => l.map((b, i) => `${l.length > 1 ? `Bolletta ${i + 1}, ` : ""}quota ${scriviQuota(b.quota)}\n${b.gambe.map((m) => `${m.partita}: vince ${m.fav} (${scriviQuota(m.q)})`).join("\n")}`).join("\n\n");

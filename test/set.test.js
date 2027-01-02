@@ -24,7 +24,7 @@ test("prima la fascia 1,10-1,30, poi le quote piu' basse; senza quota o sotto il
 
 test("una giocata per partita: il 3-1 solo se la sua quota conviene di piu'", () => {
   const x = m("a", 0.5, 1.16);
-  assert.deepEqual([quotaMinima(0.5), quotaMinima(0.27)], [2, 3.71]);
+  assert.deepEqual([quotaMinima(0.5), quotaMinima(0.27)], [2, 3.704]);
   const di = (q) => { const g = giocata(x, q); return [g.id, g.quota, g.stimata, g.conviene]; };
   assert.deepEqual(di(), ["3-0", 2, true, true]);
   assert.deepEqual(di({ tre: 2.2, uno: 3 }), ["3-0", 2.2, false, true]);

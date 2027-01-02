@@ -1,9 +1,9 @@
 // Crea bolletta, scheda «Multi esiti»: per ogni partita uno o due gruppi di punteggi consigliati, da cambiare con un menu, e il riepilogo dei conti.
 // Con una scelta per partita e' una multipla, con due un sistema: una colonna per ogni combinazione.
-import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, plur } from "./base.js";
+import { $, esc, state, load, save, azioni, cambi, scritture, disegna, toast, linkPartita, nomeLega, vuoto, scheletro, telefono, fmtN, fmtQuota, plur } from "./base.js";
 import { iniziata, nomeGiorno } from "../model.js";
 import { filtraPerLega } from "../leghe.js";
-import { num } from "../slip.js";
+import { num, arrotondaQuota } from "../slip.js";
 import { buildUrl, multiParams } from "../bankbet.js";
 import { apriBankbet } from "../apri.js";
 import { partiteSistema, analisi, mercatoEsito, testoGiocata, MIN_SISTEMA, MAX_COLONNA } from "../sistema.js";
@@ -49,7 +49,7 @@ function idsDi({ m, ids }) {
 }
 const mia = (m, id) => st.quote[m.ref]?.[id] ?? null;
 const quota = (m, id) => mia(m, id) ?? m.es[id].q;
-const testoQuota = (m, id) => `${mia(m, id) ? "" : "≈"}${fmtN(quota(m, id))}`;
+const testoQuota = (m, id) => `${mia(m, id) ? "" : "≈"}${fmtQuota(quota(m, id))}`;
 const gambe = () => giocate().map((x) => { const ids = idsDi(x).filter(Boolean); return { m: x.m, ids, quote: ids.map((id) => quota(x.m, id)) }; });
 const sistema = (g) => g.some((x) => x.ids.length > 1);
 const puntata = (g) => (sistema(g) ? st.cent : st.euro);
@@ -68,7 +68,7 @@ function scelta(x, k, ids) {
   if (!id) return `<div class="mu-s vuota"><span class="mu-t">2ª scelta<b>aggiungi</b></span>${menu(x, k, id, consigliata)}</div>`;
   return `<div class="mu-s"><div class="mu-c"><span class="mu-t">${k + 1}ª · ${mercatoEsito(id)}${id === consigliata ? "" : " · cambiata"}<i>${Math.round(m.es[id].p * 100)}%</i></span>
       <span class="mu-p">${punteggi(id).map((s) => `<b class="${comuni.includes(s) ? "due" : ""}${s === centro(m) ? " prev" : ""}">${s}</b>`).join("")}</span>${menu(x, k, id, consigliata)}</div>
-    <input inputmode="decimal" autocomplete="off" data-cambia="mul-quota" data-ref="${esc(m.ref)}" data-id="${esc(id)}" value="${mia(m, id) ? fmtN(mia(m, id)) : ""}" placeholder="${testoQuota(m, id)}" aria-label="${esc(`Quota di Sisal per ${punteggi(id).join(", ")}, ${m.partita}`)}"></div>`;
+    <input inputmode="decimal" autocomplete="off" data-cambia="mul-quota" data-ref="${esc(m.ref)}" data-id="${esc(id)}" value="${mia(m, id) ? fmtQuota(mia(m, id)) : ""}" placeholder="${testoQuota(m, id)}" aria-label="${esc(`Quota di Sisal per ${punteggi(id).join(", ")}, ${m.partita}`)}"></div>`;
 }
 function riga(x) {
   const { m } = x, ids = idsDi(x), d = direzione(m), a = analisi(m, ids.filter(Boolean));
@@ -168,7 +168,7 @@ const dopo = () => { salva(); setTimeout(() => ridisegna(document.activeElement)
 cambi["mul-quota"] = (d, el) => {
   const q = num(el.value), { [d.id]: _, ...resto } = st.quote[d.ref] || {};
   if (el.value.trim() && !(q > 1)) toast("La quota deve essere un numero maggiore di 1");
-  st.quote = { ...st.quote, [d.ref]: q > 1 ? { ...resto, [d.id]: Math.round(q * 100) / 100 } : resto };
+  st.quote = { ...st.quote, [d.ref]: q > 1 ? { ...resto, [d.id]: arrotondaQuota(q) } : resto };
   dopo();
 };
 usaIn.multiesiti = (v) => { st[sistema(gambe()) ? "cent" : "euro"] = v; salva(); };

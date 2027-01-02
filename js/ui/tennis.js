@@ -1,6 +1,6 @@
 // Il tennis: partite con le scelte per la multipla, set e game, pagina del match, classifiche e scheda del tennista. Il rendimento sta in
 // Archivio e Storico. Sono voci del menu che non vengono da sezioni.json ma dai file della cartella tennis/, scritti dalla VM del tennis.
-import { $, esc, ico, repo, state, save, load, azioni, scritture, spunta, inMultipla, reg, fmtN, fmtPct, quotaOEqua, vuoto, scheletro, plur, toast } from "./base.js";
+import { $, esc, ico, repo, state, save, load, azioni, scritture, spunta, inMultipla, reg, fmtN, fmtQuota, fmtPct, quotaOEqua, vuoto, scheletro, plur, toast } from "./base.js";
 import * as C from "../tennis/calc.js";
 import { scelteDi, lineeDi, daGiocare } from "../tennis.js";
 import { riempi, usaIndice } from "../tennis/foto.js";
@@ -43,7 +43,7 @@ const vecchie = () => adesso() - state.tennis.quote_ts > C.VECCHIE;
 function copertina(p) {
   const r = scelteDi(p)[0], dentro = inMultipla(r);
   return `<section class="copertina" aria-label="Il più probabile"><img src="img/scena-tennis.webp" alt=""><div>${volti(p, "gr")}<h3>${esc(p.gioca.nome)} <i>contro</i> ${esc(p.contro.nome)}</h3><p>${targa(p.torneo, p.tour, p.sup)} ${corto(p.inizio)}</p>
-    <dl><div><dt>Vincente</dt><dd>${esc(C.cognome(p.gioca.nome))}</dd></div><div><dt>Probabilità</dt><dd>${fmtPct(r.prob)}</dd></div><div><dt>Quota</dt><dd>${fmtN(r.quota)}</dd></div></dl>
+    <dl><div><dt>Vincente</dt><dd>${esc(C.cognome(p.gioca.nome))}</dd></div><div><dt>Probabilità</dt><dd>${fmtPct(r.prob)}</dd></div><div><dt>Quota</dt><dd>${fmtQuota(r.quota)}</dd></div></dl>
     <div class="azioni"><button type="button" class="primario" data-az="copertina" data-k="${reg(r)}" aria-pressed="${dentro}">${dentro ? "Togli dalla multipla" : "Aggiungi alla multipla"}</button><button type="button" data-az="tn-partita" data-id="${esc(p.id)}">Apri la partita</button></div></div></section>`;
 }
 function tornei(lista) {
@@ -71,7 +71,7 @@ function renderTotali(che) {
   const testa = `<div class="intestazione"><h2>Over / under ${che}</h2><span class="conteggio">quote del ${ore(doc.quote_ts)}</span><span class="grow"></span>${scelte("Circuito", "tour", [["", "Tutti"], ["ATP", "ATP"], ["WTA", "WTA"]])}${scelte("Ordine", "ordine", [["ora", "Per orario"], ["prob", "Più probabili"]])}</div>`;
   if (!tutte.length) return testa + (vecchie() ? sospesi() : vuoto("Nessuna partita in programma con queste linee."));
   // una colonna per linea, over sopra e under sotto; nei set una riga sola. Sul telefono una riga per linea
-  const casella = (r, c) => { const su = c?.selezione === r.selezione; return `<label class="linea ${C.tinta(r.prob / 100)}${su ? " scelta" : ""}" style="--h:${Math.round(r.prob)}%">${che === "set" ? `<small>${esc(testoScelta(r))}</small>` : ""}<span>${spunta(r)}<b>${fmtPct(r.prob)}</b></span><small>≈${fmtN(100 / r.prob)}</small>${su ? '<em>consigliato</em>' : ""}</label>`; };
+  const casella = (r, c) => { const su = c?.selezione === r.selezione; return `<label class="linea ${C.tinta(r.prob / 100)}${su ? " scelta" : ""}" style="--h:${Math.round(r.prob)}%">${che === "set" ? `<small>${esc(testoScelta(r))}</small>` : ""}<span>${spunta(r)}<b>${fmtPct(r.prob)}</b></span><small>≈${fmtQuota(100 / r.prob)}</small>${su ? '<em>consigliato</em>' : ""}</label>`; };
   const griglia = (p, c) => { const o = lineeDi(p, che, "o"), u = lineeDi(p, che, "u");
     return che === "set" ? `<div class="linee-t">${o.map((r, i) => casella(r, c) + casella(u[i], c)).join("")}</div>`
       : `<div class="matrice" style="--n:${o.length}"><i></i><i>Over</i><i>Under</i>${o.map((r, i) => `<strong>${C.decimale(r.linea)}</strong>${casella(r, c)}${casella(u[i], c)}`).join("")}</div>`; };

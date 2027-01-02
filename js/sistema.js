@@ -5,6 +5,7 @@
 // Le probabilita' vengono dalla griglia dei risultati (modelloCalcio), le quote sono Bet365 (sezione calcio_dati). La quota di un
 // gruppo multi esiti e' stimata dalle quote dei suoi risultati esatti, 1 / somma(1 / quota), quella del multigol da Over/Under e risultati
 // esatti: quelle di Sisal si scrivono a mano.
+import { arrotondaQuota } from "./slip.js";
 import { modelloCalcio, somma, gruppiMulti, risultatiEsatti, MULTI_ESITI, num, righe, chiave, indice1x2 } from "./mercati.js";
 
 export const SEMPLICI = ["1", "X", "2", "1X", "X2", "12", "GG", "NG", "O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5"];
@@ -53,7 +54,7 @@ export function quoteEsatti(cella) {
 export function quotaGruppo(gruppo, esatti) {
   let t = 0;
   for (const s of gruppo.split(" / ")) { if (!(esatti[s] > 1)) return null; t += 1 / esatti[s]; }
-  return Math.round(100 / t) / 100;
+  return arrotondaQuota(1 / t);
 }
 
 // Quante reti dice il bookmaker: {gol totali: probabilita'}. Fino a 3 gol dalle linee Over/Under, il resto diviso come i risultati esatti,
@@ -113,7 +114,7 @@ export function partiteSistema(sections) {
     const reti = retiBook((x) => num(d[`Q.${x}`]), esatti);
     for (const f of MULTIGOL) {
       const id = `T${f}`, b = reti && reti.reduce((a, x, k) => a + (vince(id, k, 0) ? x : 0), 0);
-      es[id] = { p: somma(g, (i, j) => vince(id, i, j)), q: b ? Math.max(1.01, Math.round(100 / (b * MARGINE_MULTIGOL)) / 100) : null };
+      es[id] = { p: somma(g, (i, j) => vince(id, i, j)), q: b ? Math.max(1.01, arrotondaQuota(1 / (b * MARGINE_MULTIGOL))) : null };
     }
     const ang = cornerPartita(d["Q.altre"]);
     Object.assign(es, ang.es);

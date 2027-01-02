@@ -3,6 +3,7 @@ import { $, esc, state, save, azioni, cambi, scritture, disegna, toast, chiedi, 
 import { normalizza, iniziali, descrivi, applica, consigli, ORDINI, SENZA_MAX } from "../strategia.js";
 import { mercatiPerSport, cambia, descrivi as descriviTipi, esitiDi, esitiScelti, cambiaEsito } from "../tipi.js";
 import { load } from "./base.js";
+import { scriviQuota } from "../slip.js";
 
 // Strategie salvate: {attiva, elenco}. Alla prima apertura nascono dai criteri di prima (Bolletta automatica e tipi).
 function carica() {
@@ -21,7 +22,7 @@ const salva = () => save("pronos.strategie", state.strat);
 export const attiva = () => state.strat.elenco.find((x) => x.nome === state.strat.attiva) || state.strat.elenco[0];
 
 const QMAX = 5; // il cursore della quota arriva a 5,00: oltre vuol dire "senza limite"
-const fmtQ = (q) => (q > QMAX ? "senza limite" : Number(q).toFixed(2).replace(".", ","));
+const fmtQ = (q) => (q > QMAX ? "senza limite" : scriviQuota(q));
 
 // Quanti consigli darebbe la strategia (una scelta per partita) e su quante scelte.
 const conta = (s) => `${plur(consigli(state.pool, s).length, "consiglio", "consigli")} · ${plur(applica(state.pool, s).length, "scelta", "scelte")}`;
