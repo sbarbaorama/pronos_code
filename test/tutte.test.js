@@ -26,7 +26,7 @@ test("tuttePartite calcio: modello dove c'e', stime segnate dove l'app calcola",
   assert.deepEqual([inter.v.p1, inter.v.px, inter.v.p2], [75, 15, 10]);
   assert.equal(inter.v.q1, 1.25);
   assert.ok(!inter.stima.has("q1") && inter.stima.has("qx") && inter.stima.has("qo15"));
-  assert.equal(inter.v.qx, 6.67);
+  assert.equal(inter.v.qx, 6.667);
   assert.deepEqual([inter.v.posC, inter.v.posO], [1, 18]);
   assert.equal(inter.pron.sel, "Inter");
   assert.ok(roma.stima.has("p1") && roma.stima.has("q1"));
@@ -70,7 +70,7 @@ test("tuttePartite basket: vincente e over/under in colonne separate, punti tota
     scelte: [{ selezione: "Over 215.5", mercato: "Totale punti", prob: 70, quota: 1.4 }, { selezione: "Lakers", mercato: "Vincente", prob: 62 }] }]);
   assert.equal(r.vinc.sel, "Lakers");
   assert.equal(r.vinc.stimaQ, true);
-  assert.equal(r.vinc.quota, 1.61);
+  assert.equal(r.vinc.quota, 1.613);
   assert.equal(r.ou.sel, "Over 215.5");
   assert.equal(r.v.tot, 221.4);
 });
@@ -103,7 +103,7 @@ test("tuttePartite volley: tutte le partite della VM, quota del bookmaker dove c
   assert.equal(righe.length, 2);
   const [fb, pg] = righe;
   assert.equal(fb.ref, "a");                                   // la riga del pool resta una sola
-  assert.deepEqual([fb.v.p1, fb.v.p2, fb.v.q1], [62, 38, 1.61]);
+  assert.deepEqual([fb.v.p1, fb.v.p2, fb.v.q1], [62, 38, 1.613]);
   assert.ok(fb.stima.has("q1") && fb.stima.has("q2"));          // nessuna quota del bookmaker: calcolate
   assert.equal(fb.vinc.prob, 62);                               // probabilita' del modello, non dalla quota
   assert.equal(fb.vinc.stimaQ, true);
@@ -120,7 +120,7 @@ test("tuttePartite volley: anche le partite senza giocata hanno la scelta per la
   ]);
   const [a, b] = tuttePartite("volley", [tv], []).sort((x, y) => x.partita.localeCompare(y.partita));
   assert.deepEqual([a.vinc.scelta.selezione, a.vinc.scelta.mercato, a.vinc.scelta.prob, a.vinc.scelta.quota], ["Jastrzebski", "Testa a testa", 60, null]);
-  assert.equal(a.vinc.scelta.equa, 1.67);                     // la quota calcolata non diventa la quota della gamba
+  assert.equal(a.vinc.scelta.equa, 1.667);                     // la quota calcolata non diventa la quota della gamba
   assert.deepEqual([b.vinc.scelta.selezione, b.vinc.scelta.quota, b.vinc.scelta.sport, b.vinc.scelta.giorno], ["Modena", 1.22, "Pallavolo", "2026-12-08"]);
 });
 
