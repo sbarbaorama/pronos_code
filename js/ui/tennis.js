@@ -1,8 +1,8 @@
-// Il tennis: partite con le scelte per la multipla, pagina del match, classifiche, scheda del tennista e rendimento.
-// Sono tre voci del menu che non vengono da sezioni.json ma dai file della cartella tennis/, scritti dalla VM del tennis.
+// Il tennis: partite con le scelte per la multipla, set e game, pagina del match, classifiche e scheda del tennista. Il rendimento sta in
+// Archivio e Storico. Sono voci del menu che non vengono da sezioni.json ma dai file della cartella tennis/, scritti dalla VM del tennis.
 import { $, esc, ico, repo, state, save, load, azioni, scritture, spunta, inMultipla, reg, fmtN, fmtPct, quotaOEqua, vuoto, scheletro, plur, toast } from "./base.js";
 import * as C from "../tennis/calc.js";
-import { scelteDi, daGiocare } from "../tennis.js";
+import { scelteDi, lineeDi, daGiocare } from "../tennis.js";
 import { riempi, usaIndice } from "../tennis/foto.js";
 import { partita, scheda, bandiera, immagine, ritratto, punti, targa, corte, corto, adesso } from "../tennis/pagine.js";
 import { torneoDi } from "../tennis/tornei.js";
@@ -10,17 +10,19 @@ import { messaggioErrore } from "../repo.js";
 import { scriviCache, leggiCache } from "../cache.js";
 
 // pila: le pagine aperte sopra la sezione, l'ultima e' quella che si vede: {t: "partita", id} o {t: "tennista", tour, nome}
-const t = { elenco: null, schede: {}, errori: {}, pila: [], cerca: "", colonna: null, scheda: "confronto", periodo: null, conta: null, sup: "T", ...load("pronos.tennis", { tour: "", circuito: "ATP", classifica: "uff", ordine: "ora" }) };
-const RICORDA = ["tour", "circuito", "classifica", "ordine"];
-const PARTITE = "tennis_partite", TENNISTI = "tennis_tennisti", RENDIMENTO = "tennis_rendimento";
+const t = { elenco: null, schede: {}, errori: {}, pila: [], cerca: "", colonna: null, scheda: "confronto", periodo: null, conta: null, sup: "T", lato: "o", ...load("pronos.tennis", { tour: "", circuito: "ATP", classifica: "uff", ordine: "ora" }) };
+const RICORDA = ["tour", "circuito", "classifica", "ordine", "lato"];
+const PARTITE = "tennis_partite", TENNISTI = "tennis_tennisti", TOTALI = { tennis_set: "set", tennis_game: "game" };
 export const eTennis = (id) => String(id).startsWith("tennis_");
 export const partiteTennis = () => daGiocare(state.tennis);
 export const scelteTennis = () => partiteTennis().flatMap(scelteDi);
+export const lineeTennis = () => partiteTennis().flatMap((p) => ["set", "game"].flatMap((che) => ["o", "u"].flatMap((l) => lineeDi(p, che, l))));
 // Le voci del menu, solo se la VM pubblica il tennis. conta = il numero accanto al nome.
 export function sezioniTennis() {
   if (!state.tennis) return [];
   const righe = partiteTennis(), voce = (id, titolo, r, conta) => ({ id, sport: "tennis", titolo, colonne: [], righe: r, conta });
-  return [voce(PARTITE, "Partite", righe, righe.length), voce(TENNISTI, "Tennisti e classifiche", [], ""), voce(RENDIMENTO, "Rendimento", [], "")];
+  const con = (che) => righe.filter((p) => p.tot?.[che]?.length);
+  return [voce(PARTITE, "Partite", righe, righe.length), ...Object.entries(TOTALI).map(([id, che]) => voce(id, `Over / under ${che}`, con(che), con(che).length)), voce(TENNISTI, "Tennisti e classifiche", [], "")];
 }
 export const chiudiPagine = () => { t.pila = []; };
 
@@ -61,7 +63,20 @@ function renderPartite() {
     <div class="t-tel">${conScelte.map(([p, s]) => `<article class="pc-t"><div class="t-capo">${volti(p)}<div>${apri(p, `${esc(C.cognome(p.gioca.nome))} - ${esc(C.cognome(p.contro.nome))}`)}<small>${targa(p.torneo, p.tour, p.sup)} ${corto(p.inizio)}</small></div><b>${C.perc(p.p)}</b></div><div class="tre">${s.map((r, i) => (r ? `<label>${spunta(r)}<small>${["Vincente", "Set", "Game"][i]}</small><b>${esc(testoScelta(r).replace(/ (set|game)$/, ""))}</b><small>${fmtPct(r.prob)}, ${quotaOEqua(r)}</small></label>` : "<span></span>")).join("")}</div></article>`).join("")}</div>` : vuoto("Nessuna partita trovata.")}</section>`;
 }
 
-const dietro = () => { const u = t.pila.at(-2); return u ? (u.t === "partita" ? "Partita" : u.nome) : { [TENNISTI]: "Tennisti", [RENDIMENTO]: "Rendimento" }[state.sec] ?? "Partite"; };
+// Over e under su set o game: il consiglio del modello e tutte le linee vicine, ognuna con la sua spunta.
+function renderTotali(che) {
+  const doc = state.tennis, q = state.q.trim().toLowerCase(), scelta = (p) => scelteDi(p).find((r) => r.che === che);
+  const tutte = daGiocare(doc, new Date(), t.tour).filter((p) => p.tot?.[che]?.length), lista = C.ordina(tutte, "ora").filter((p) => q.length < 2 || `${p.gioca.nome} ${p.contro.nome} ${p.torneo}`.toLowerCase().includes(q));
+  if (t.ordine === "prob") lista.sort((a, b) => (scelta(b)?.prob ?? 0) - (scelta(a)?.prob ?? 0));
+  const testa = `<div class="intestazione"><h2>Over / under ${che}</h2><span class="conteggio">quote del ${ore(doc.quote_ts)}</span><span class="grow"></span>${scelte("Lato", "lato", [["o", "Over"], ["u", "Under"]])}${scelte("Circuito", "tour", [["", "Tutti"], ["ATP", "ATP"], ["WTA", "WTA"]])}${scelte("Ordine", "ordine", [["ora", "Per orario"], ["prob", "Più probabili"]])}</div>`;
+  if (!tutte.length) return testa + (vecchie() ? sospesi() : vuoto("Nessuna partita in programma con queste linee."));
+  const casella = (r) => `<label class="linea" style="--h:${Math.round(r.prob)}%">${spunta(r)}<small>${t.lato === "o" ? "Over" : "Under"} ${C.decimale(r.linea)}</small><b>${fmtPct(r.prob)}</b><small>${quotaOEqua(r)}</small></label>`;
+  const consiglio = (r) => (r ? `<label class="consiglio">${spunta(r)}<span><small>Il modello consiglia</small><b>${esc(testoScelta(r))}</b><small>${fmtPct(r.prob)}, ${quotaOEqua(r)}</small></span></label>` : '<p class="consiglio aiuto">Il consiglio esce al prossimo giro della VM.</p>');
+  return `${testa}<p class="aiuto">Spunta la linea che vuoi mettere nella multipla. La quota del bookmaker non arriva: con ≈ c'è la quota giusta calcolata, quella vera la scrivi nella multipla.</p>
+    <div class="totali ${che}">${lista.map((p) => `<article><div class="pt">${volti(p)}<div class="pt-t">${apri(p, `${esc(p.gioca.nome)} - ${esc(p.contro.nome)}`)}<small>${targa(p.torneo, p.tour, p.sup)} ${corto(p.inizio)}</small></div></div>${consiglio(scelta(p))}<div class="linee-t">${lineeDi(p, che, t.lato).map(casella).join("")}</div></article>`).join("") || vuoto("Nessuna partita trovata.")}</div>`;
+}
+
+const dietro = () => { const u = t.pila.at(-2); return u ? (u.t === "partita" ? "Partita" : u.nome) : { [TENNISTI]: "Tennisti", tennis_set: "Over / under set", tennis_game: "Over / under game" }[state.sec] ?? "Partite"; };
 function paginaPartita(id) {
   const lista = C.ordina(daGiocare(state.tennis), t.ordine), i = lista.findIndex((p) => p.id === id), p = lista[i];
   const passo = (x, s, nome) => `<button type="button" class="icona" ${x ? `data-az="tn-partita" data-accanto="1" data-id="${esc(x.id)}"` : "disabled"} aria-label="${nome}">${s}</button>`;
@@ -101,7 +116,7 @@ function paginaTennista({ tour, nome }) {
     prossima: daGiocare(state.tennis).find((p) => p.tour === tour && [p.gioca.scheda, p.contro.scheda].includes(nome)) });
 }
 
-// ------------------------------------------------ rendimento (qui e in Archivio)
+// ------------------------------------------------ rendimento (in Archivio e in Storico)
 
 const euro = (x) => `${x < 0 ? "−" : x > 0 ? "+" : ""}${fmtN(Math.abs(x))} €`, resa = (x) => `${x < 0 ? "−" : "+"}${fmtN(Math.abs(x) * 100, 1)}%`;
 export function bloccoRendimento() {
@@ -109,26 +124,18 @@ export function bloccoRendimento() {
   if (!a) return "";
   const { vince: v } = a, dal = new Date(state.tennis.archivio.dal * 1000).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
   const riquadro = (k) => { const r = a[k]; return `<div><h4>${ico(ICO[k])}${NOME[k]}</h4><b>${r.n ? C.perc(r.vinti / r.n) : "–"}</b><small>${r.n ? `${r.vinti} su ${r.n}, previsti ${C.perc(r.attesi)}` : "nessuno concluso, per ora"}</small>${r.n ? `<div class="barra-r"><i style="width:${(100 * r.vinti) / r.n}%"></i><u style="left:${r.attesi * 100}%"></u></div>` : ""}</div>`; };
+  const x = state.tennis.totali_passato, pa = state.tennis.rendimento?.passato;
+  const prova = ["ATP", "WTA"].map((c) => `<tr><th scope="row">${c}</th><td>${pa?.[c]?.n ? `${C.perc(pa[c].vinti / pa[c].n)}, previsti ${C.perc(pa[c].attesi)}, resa ${resa(pa[c].resa)}` : "–"}</td>${["set", "game"].map((k) => { const r = x?.[c]?.[k]; return `<td>${r ? `${C.perc(r.vinti / r.n)}, previsti ${C.perc(r.attesi)}` : "–"}</td>`; }).join("")}</tr>`).join("");
   return `<section class="blocco tn"><div class="blocco-testa"><h3>Rendimento del tennis</h3>${v.n ? `<span class="conteggio">dal ${dal}</span>` : ""}</div>
     <div class="rend"><div class="tot"><h4>In tutto</h4><b>${v.n ? euro(v.utile) : "–"}</b><small>${v.n ? `1 € su ogni vincente alla quota vista: ${plur(v.n, "pronostico", "pronostici")}, resa ${resa(v.utile / v.n)}` : "il conto parte con il primo pronostico concluso"}</small></div>${["vince", "set", "game"].map(riquadro).join("")}</div>
-    <p class="aiuto">La barra è quanti ne sono usciti, il segno rosso quanti ne prevedeva il modello. Su set e game non c'è un conto in euro, perché la quota del bookmaker non arriva.${v.n && v.n < 300 ? " Sono ancora pochi: il risultato dipende molto dalla fortuna." : ""}</p></section>`;
+    <p class="aiuto">La barra è quanti ne sono usciti, il segno rosso quanti ne prevedeva il modello. Su set e game non c'è un conto in euro, perché la quota del bookmaker non arriva.${v.n && v.n < 300 ? " Sono ancora pochi: il risultato dipende molto dalla fortuna." : ""}</p>
+    ${pa || x ? `<details class="prova"><summary>La prova sul passato</summary><div class="tabella-box auto"><table class="griglia t-prova"><thead><tr><th></th><th>Chi vince</th><th>Set</th><th>Game</th></tr></thead><tbody>${prova}</tbody></table></div><p class="aiuto">Le stesse regole sulle partite già giocate. Chi vince: 2023-2026 con le quote bet365, e in quegli anni si perdeva. Set e game: 2018-2026, senza quote da confrontare.</p></details>` : ""}</section>`;
 }
-const SEGNO = { vinto: ["✓", "won", "centrato"], perso: ["✗", "lost", "sbagliato"], rimborsato: ["–", "void", "rimborsato"] };
-function renderRendimento() {
-  const righe = (state.tennis.archivio?.righe ?? []).filter((r) => !t.tour || r.tour === t.tour), x = state.tennis.totali_passato, pa = state.tennis.rendimento?.passato;
-  const esito = (testo, p, e) => `<td class="ar-c ${SEGNO[e]?.[1] ?? ""}"><i class="ar-s" role="img" aria-label="${SEGNO[e]?.[2] ?? "da finire"}">${SEGNO[e]?.[0] ?? "·"}</i><b>${testo}</b><small>${C.perc(p)}</small></td>`;
-  const tot = (r) => (r ? esito(`${r[1] === "o" ? "Over" : "Under"} ${C.decimale(r[0])}`, r[2], r[3]) : '<td class="ar-c manca">–</td>');
-  const prova = ["ATP", "WTA"].map((c) => `<tr><th scope="row">${c}</th><td>${pa?.[c]?.n ? `${C.perc(pa[c].vinti / pa[c].n)}, previsti ${C.perc(pa[c].attesi)}, resa ${resa(pa[c].resa)}` : "–"}</td>${["set", "game"].map((k) => { const r = x?.[c]?.[k]; return `<td>${r ? `${C.perc(r.vinti / r.n)}, previsti ${C.perc(r.attesi)}` : "–"}</td>`; }).join("")}</tr>`).join("");
-  return `<div class="intestazione"><h2>Rendimento</h2><span class="grow"></span>${scelte("Circuito", "tour", [["", "Tutti"], ["ATP", "ATP"], ["WTA", "WTA"]])}<button type="button" class="no-tel" data-az="tn-archivio">Apri l'Archivio</button></div>${bloccoRendimento()}
-    <section class="blocco"><div class="blocco-testa"><h3>Partita per partita</h3><span class="conteggio">${righe.length}</span></div>${righe.length ? `<div class="tabella-box auto"><table class="griglia ar-tab t-esiti"><thead><tr><th>Partita</th><th>Chi vince</th><th>Set</th><th>Game</th></tr></thead><tbody>${righe.slice(0, 100).map((r) => `<tr><td class="ar-p"><b>${esc(C.cognome(r.gioca))} - ${esc(C.cognome(r.contro))}</b><small>${ore(r.inizio)}, ${esc(torneoDi(r.torneo, r.tour).nome)}</small><small>${esc(r.punti || "in attesa del risultato")}</small></td>${esito(esc(C.cognome(r.gioca)), r.p, r.esito)}${tot(r.set)}${tot(r.game)}</tr>`).join("")}</tbody></table></div>` : vuoto("I pronostici compaiono qui quando inizia la partita.")}</section>
-    ${pa || x ? `<section class="blocco"><div class="blocco-testa"><h3>La prova sul passato</h3></div><div class="tabella-box auto"><table class="griglia t-prova"><thead><tr><th></th><th>Chi vince</th><th>Set</th><th>Game</th></tr></thead><tbody>${prova}</tbody></table></div><p class="aiuto">Le stesse regole sulle partite già giocate. Chi vince: 2023-2026 con le quote bet365, e in quegli anni si perdeva. Set e game: 2018-2026, senza quote da confrontare.</p></section>` : ""}`;
-}
-
 // ------------------------------------------------ pagina e dati
 
 export function renderTennis() {
   const box = $("v-sezione"), su = t.pila.at(-1), cerca = document.activeElement?.id === "tn-cerca" ? document.activeElement.selectionStart : null;
-  box.innerHTML = `<div class="tn">${su ? (su.t === "partita" ? paginaPartita(su.id) : paginaTennista(su)) : { [TENNISTI]: renderTennisti, [RENDIMENTO]: renderRendimento }[state.sec]?.() ?? renderPartite()}</div>`;
+  box.innerHTML = `<div class="tn">${su ? (su.t === "partita" ? paginaPartita(su.id) : paginaTennista(su)) : state.sec === TENNISTI ? renderTennisti() : TOTALI[state.sec] ? renderTotali(TOTALI[state.sec]) : renderPartite()}</div>`;
   riempi(box, repo());
   if (cerca !== null) { const i = $("tn-cerca"); i?.focus({ preventScroll: true }); i?.setSelectionRange(cerca, cerca); }
   caricaIndice();
@@ -184,7 +191,34 @@ function vai(pagina, accanto = false) {
 azioni["tn-partita"] = (d) => { if (partiteTennis().some((p) => p.id === d.id)) { t.scheda = d.accanto ? t.scheda : "confronto"; vai({ t: "partita", id: d.id }, Boolean(d.accanto)); } else toast("Questo pronostico non è più valido: la partita è iniziata."); };
 azioni["tn-tennista"] = (d) => { Object.assign(t, { sup: "T", periodo: null, conta: null }); vai({ t: "tennista", tour: d.t, nome: d.n }); };
 azioni["tn-indietro"] = () => { t.pila.pop(); renderTennis(); scrollTo(0, t.pila.at(-1)?.y ?? t.y ?? 0); };
-azioni["tn-archivio"] = () => azioni.archivioTennis();
+// Il grafico della classifica: la posizione del mese sotto il mouse, sotto il dito o scelto con le frecce.
+function leggiStoria(el, mese) {
+  const punti = JSON.parse(el.dataset.punti), i = Math.max(0, Math.min(punti.length - 1, mese - punti[0][0])), [m, v, nota] = punti[i], filo = el.querySelector(".st-filo"), punto = el.querySelector(".st-punto"), e = el.querySelector(".st-etichetta");
+  const x = (100 * (m + .5)) / el.dataset.mesi, quando = new Date(Date.UTC(Number(el.dataset.inizio), m, 15)).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+  filo.style.left = punto.style.left = e.style.left = `${x}%`;
+  punto.style.top = `${(100 * (v - 1)) / (el.dataset.fondo - 1)}%`;
+  e.innerHTML = `<b>${v}°</b> ${quando}${nota ? "" : "<small>nessuna partita, resta la posizione di prima</small>"}`;
+  e.classList.toggle("sx", x > 50);
+  filo.hidden = punto.hidden = e.hidden = false;
+  el.setAttribute("aria-valuenow", m); el.setAttribute("aria-valuetext", `${v}°, ${quando}`);
+}
+const nascondiStoria = (el) => el.querySelectorAll(".st-area > :not(svg)").forEach((x) => { x.hidden = true; });
+function sulGrafico(e) {
+  const el = e.target.closest?.(".storia");
+  if (!el) return;
+  const r = el.querySelector(".st-area").getBoundingClientRect();
+  leggiStoria(el, Math.floor(((e.clientX - r.left) / r.width) * el.dataset.mesi));
+}
+$("v-sezione").addEventListener("pointermove", sulGrafico);
+$("v-sezione").addEventListener("pointerdown", sulGrafico);
+$("v-sezione").addEventListener("pointerout", (e) => { const el = e.target.closest?.(".storia"); if (el && e.pointerType === "mouse" && !el.contains(e.relatedTarget)) nascondiStoria(el); });
+$("v-sezione").addEventListener("focusout", (e) => { if (e.target.matches?.(".storia")) nascondiStoria(e.target); });
+$("v-sezione").addEventListener("keydown", (e) => {
+  const passo = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -12, PageUp: 12, Home: -9999, End: 9999 }[e.key];
+  if (!passo || !e.target.matches(".storia")) return;
+  e.preventDefault();
+  leggiStoria(e.target, Number(e.target.getAttribute("aria-valuenow")) + passo);
+});
 azioni.tn = (d) => {
   t[d.c] = d.c === "colonna" && t.colonna === d.v ? null : d.v;
   if (d.c === "classifica" || d.c === "circuito") t.colonna = null;

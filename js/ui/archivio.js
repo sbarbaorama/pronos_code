@@ -205,7 +205,6 @@ const cambia = (nuovo) => { Object.assign(vista, { n: PASSO }, nuovo); ricorda()
 azioni["ar-modo"] = (d) => cambia({ modo: d.v, q: "" });
 cambi["ar-arco"] = (d, el) => apriArco(el.value);
 azioni["ar-sport"] = (d) => cambia({ sport: d.v });
-azioni.archivioTennis = () => { Object.assign(vista, { modo: "partita", sport: "Tennis", q: "", giorno: "" }); ricorda(); azioni.vista({ v: "archivio" }); };
 function scegliColonne(l) {
   if (l.length) tolte[vista.sport] = l; else delete tolte[vista.sport];
   save("pronos.archiviocolonne", tolte);

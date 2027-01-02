@@ -12,7 +12,7 @@ const SCHEDA = {
   calcio_corner: ["Corner", "i:campionati", "Altri mercati"], [CARTELLINI]: ["Cartellini", "i:cartellini", "Altri mercati"], [COMBO]: ["Combo e handicap", "1+2", "Altri mercati"],
   tutte_basket: ["Tutte le partite", "i:oggi", "Panoramica"], basket_favorite: ["Favorite", "1-2", "Chi vince"],
   tutte_volley: ["Tutte le partite", "i:oggi", "Panoramica"], [FAVORITE]: ["Favorite convenienti", "€", "Chi vince"], volley_giocate: ["Favorite del giorno", "1-2", "Chi vince"],
-  tennis_partite: ["Partite", "i:oggi", "Pronostici"], tennis_tennisti: ["Tennisti e classifiche", "i:classifiche", "Giocatori"], tennis_rendimento: ["Rendimento", "i:storico", "Come va"],
+  tennis_partite: ["Tutte le partite", "i:oggi", "Panoramica"], tennis_set: ["Over / under set", "2.5", "Set e game"], tennis_game: ["Over / under game", "22.5", "Set e game"], tennis_tennisti: ["Tennisti e classifiche", "i:classifiche", "Giocatori"],
   bollette: ["Bollette del giorno", "i:crea", "Pronte"], calcio_candidate: ["Calcio", "i:calcio", "Partite candidate"],
   basket_candidate: ["Basket", "i:basket", "Partite candidate"], volley_candidate: ["Pallavolo", "i:volley", "Partite candidate"],
 };

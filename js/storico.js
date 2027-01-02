@@ -3,7 +3,7 @@ import { norm } from "./alias.js";
 import { esitoDi, posMercato } from "./tipi.js";
 import { finita } from "./model.js";
 
-export const NOMI = { betwin: "Calcio (Betwin)", basketbet: "Basket (BasketBet)", volleybet: "Pallavolo (VolleyBet)", mista: "Bollette miste", totalcorner: "TotalCorner live", mercati: "Mercati calcolati dall'app" };
+export const NOMI = { betwin: "Calcio (Betwin)", basketbet: "Basket (BasketBet)", volleybet: "Pallavolo (VolleyBet)", mista: "Bollette miste", totalcorner: "TotalCorner live", mercati: "Mercati calcolati dall'app", tennis: "Tennis" };
 export const PERIODI = [["7", "7 giorni"], ["30", "30 giorni"], ["90", "90 giorni"], ["tutto", "Tutto"]];
 const uno = (n) => Math.round(n * 10) / 10;
 
@@ -39,7 +39,7 @@ export function perMercato(pron, periodo) {
 // Tutti i progetti insieme: una riga per sport e tipo (il mercato; "Bollette" per le multiple; "Live · ..." per i
 // segnali di TotalCorner), con dentro gli esiti (Over 2.5, No Goal, 1 casa...). Centrati su vinte + perse (i nulli
 // non contano); utile in unita' puntando 1 su ogni scelta con quota; "recenti" = gli ultimi 7 giorni.
-const SPORT_ORDINE = ["Calcio", "Basket", "Pallavolo", "Misto"];
+const SPORT_ORDINE = ["Calcio", "Basket", "Pallavolo", "Tennis", "Misto"];
 const GIORNI = { 7: 7, 30: 30, 90: 90 };
 const meno = (oggi, n) => { const d = new Date(`${oggi}T12:00:00`); d.setDate(d.getDate() - n + 1); return d.toISOString().slice(0, 10); };
 const vuota = () => ({ chiusi: 0, vinte: 0, nulle: 0, somma: 0, conProb: 0, profitto: 0, conQuota: 0, rec: { chiusi: 0, vinte: 0 }, fonti: new Set() });

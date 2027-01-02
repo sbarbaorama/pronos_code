@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scelteDi, daGiocare, progettoTennis, conTennis } from "../js/tennis.js";
+import { scelteDi, lineeDi, esitiLinee, daGiocare, progettoTennis, conTennis } from "../js/tennis.js";
 import { torneoDi } from "../js/tennis/tornei.js";
-import { graduatoria, commento, meglioDi } from "../js/tennis/calc.js";
+import { graduatoria, commento, meglioDi, storico } from "../js/tennis/calc.js";
 import { partita, scheda } from "../js/tennis/pagine.js";
 import { archivio, perTipologia, inFila } from "../js/archivio.js";
 import { indiceEsiti, esitoGamba } from "../js/storico.js";
@@ -75,4 +75,29 @@ test("tennis: classifica ufficiale e del modello", () => {
   assert.deepEqual(graduatoria(l, "mod").map((x) => x.nome), ["A", "B", "C"]);
   assert.equal(meglioDi({}, "x", "12", "T", "ace"), null);
   assert.match(commento(p, 2026, inizio).perche, /Gauff all'84%/);
+});
+
+test("tennis: le linee di set e game, over e under, con la stessa chiave della scelta consigliata", () => {
+  assert.deepEqual(lineeDi(p, "game", "u").map((r) => [r.selezione, r.prob]), [["Under 18.5 game", 40], ["Under 19.5 game", 50], ["Under 20.5 game", 60]]);
+  const [set] = lineeDi(p, "set", "u"), { linea, ...resto } = set;
+  assert.deepEqual([linea, resto], [2.5, scelteDi(p)[1]]);
+  assert.deepEqual(lineeDi({ ...p, tot: null }, "game", "o"), []);
+});
+
+test("tennis: l'esito di una linea qualsiasi viene dal punteggio, solo a partita finita", () => {
+  const e = (punti, s) => esitiLinee(punti).find((x) => x.selezione === s)?.esito;
+  assert.deepEqual(["Over 22.5 game", "Over 23.5 game", "Under 2.5 set"].map((s) => e("6-4 7-6", s)), ["won", "lost", "won"]);
+  assert.equal(e("0-6 6-3 6-7", "Over 2.5 set"), "won");
+  for (const x of ["6-4 2-1", "6-4", "", null, "6-4 4-6"]) assert.deepEqual(esitiLinee(x), []);
+  const indice = indiceEsiti(conTennis(null, doc, { linee: true })), gamba = (s) => esitoGamba({ e: "Jannik Sinner - Ben Shelton", m: "Totale game", s, q: progettoTennis(doc).pronostici[0].quando }, indice);
+  assert.deepEqual([gamba("Over 20.5 game"), gamba("Under 22.5 game")], ["won", "lost"]);
+});
+
+test("tennis: il grafico della classifica ha la scala delle posizioni e tiene quella di prima nei mesi vuoti", () => {
+  const g = storico([202203, [null, 12, 16, null, 27, 3]]);
+  assert.deepEqual(g.punti, [[3, 12, true], [4, 16, true], [5, 16, false], [6, 27, true], [7, 3, true]]);
+  assert.deepEqual(g.tacche.map(([v]) => v), [1, 5, 10, 15, 20, 25, 30]);
+  assert.deepEqual([g.migliore, g.peggiore, g.ultimo, g.mesi, g.anni], [3, 27, 3, 12, [2022]]);
+  assert.deepEqual(storico([202201, [1, 1]]).tacche.map(([v]) => v), [1, 2]);
+  assert.ok(storico([202201, [480, 37]]).tacche.at(-1)[0] >= 480);
 });
